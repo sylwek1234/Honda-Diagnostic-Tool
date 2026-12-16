@@ -111,3 +111,10 @@ hvfr sim
 ## Ostrzezenie
 
 Uzytek na wlasna odpowiedzialnosc. Operacje zapisu ECU (faza 2) wymagaja backupu ROM.
+
+## ROM images
+
+Stock ECU ROM (512 kB, ECU Keihin 38770-MJM, soft MJMA307) - dump from a VFR800F RC79, checksum validated @ 0x7FFF8:
+
+oms/honda_keihin_spc560_01017A0103_MJMA307_4839ee08.bin - SHA-256 539f3af6c7424c05284c93e3d25babca67f3697b5894164a8863fca41f09db6c`r
+
