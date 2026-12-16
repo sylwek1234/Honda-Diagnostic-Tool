@@ -1,0 +1,113 @@
+# Honda Diagnostic Tool
+
+Diagnostyka Honda VFR800F (RC79, 2014-2017) - ECU Keihin 38770-MJM (rodzina PEP/SPC, 512 kB)
+przez protokol **Honda K-Line** (10400 bps, wlasnosciowy - NIE OBD2).
+
+GPL-3.0-or-later. Czesciowa referencja protokolu: HondaECU (GPL-3.0).
+
+## Autor
+
+**Sylwester Kajor**
+- E-mail: sylwek.kajor@gmail.com
+- Kraj: POLSKA
+- *I love my Honda VFR 800F* 💙
+
+## Licencja
+
+Program udostepniany na licencji **GNU GPL v3 lub nowszej** (GPL-3.0-or-later).
+Pelny tekst licencji znajdziesz w pliku [LICENSE](LICENSE).
+
+- Mozesz swobodnie uzywac, kopiowac, modyfikowac i rozpowszechniac program.
+- Rozpowszechniajac program (lub modyfikacje) musisz zachowac licencje GPL-3.0
+  i udostepnic kod zrodlowy.
+- Program dostarczany jest BEZ JAKIEJKOLWIEK GWARANCJI.
+
+Copyright (C) 2026 Sylwester Kajor
+
+## Status
+
+- [x] Warstwa ramek K-Line (checksum, budowa/parsowanie, retry, echo)
+- [x] Transport szeregowy (KKL FTDI / COM) + wybudzanie ECU (break 70 ms / 120 ms)
+- [x] Symulator ECU (pelny stos dziala bez motocykla; wirtualny ROM z checksuma)
+- [x] Protokol: wake, init, tryb diagnostyczny, ECM ID, tabele live (0x11 auto-detekcja), O2 (0x20/0x21), DTC read/clear (eksperymentalne)
+- [x] CLI: `hvfr scan` / `hvfr sim` / `hvfr test --port COMx`
+- [x] **GUI (PySide6 + pyqtgraph): dashboard live, wykres RPM/ECT, DTC, log ramek; `hvfr-gui [--sim]`**
+- [x] **ROM read/backup: security access, odczyt 8B/chunk, walidacja checksumy, postep/anulowanie, zapis czesciowy**
+- [x] 28 testow jednostkowych (pytest) - PASS
+- [x] **Historia sesji (SQLite): telemetria, zdarzenia DTC, eksport CSV - zakladka "Historia"**
+- [x] **Baza DTC (PL) z plikiem nadpisan uzytkownika (dtc_overrides.json) - wstepna, do potwierdzenia SM RC79**
+- [x] **Skaner tabel 0x00-0xFF (zakladka "Skaner tabel") -> JSON+TXT, samosprawiany po zerwaniu sesji**
+- [x] **Flash ECU write: init/erase/write 128B/post-write + recover, checksuma pliku (fix), bramka napiecia 12,5 V, przycisk aktywny po walidowanym backupie**
+- [x] 48 testow jednostkowych (pytest) - PASS
+- [ ] Pelna baza DTC z Service Manual RC79 - po sesji na motocyklu
+- [ ] Weryfikacja write na prawdziwym ECU (pierwsze wgranie = re-flash wlasnego backupu)
+
+## Przenoszenie na inny komputer / laptop offline
+
+**Wariant A - samodzielny EXE (zalecany, np. laptop w garazu bez sieci):**
+1. Na komputerze z internetem: `build-exe.bat` (dwuklik) -> `C:\HVFR\dist\HondaVFR800FDiagnostic.exe`
+2. Skopiuj EXE na docelowy komputer (pendrive) - dziala bez Pythona i bez sieci
+3. (opcjonalnie) plik `SIM.bat` obok EXE uruchamia tryb symulatora
+4. Sterownik FTDI - Windows zwykle sam po wpieciu KKL
+
+**Wariant B - instalacja z kodu:**
+1. Skopiuj folder projektu (bez `.venv`) na lokalny dysk, np. `C:\HVFR`
+2. Dwuklik `install.bat` (wymaga Pythona 3.9+ na docelowym komputerze)
+3. Skopiuj tez `backups\*.bin` (backupy ROM)
+
+## Backup ROM (v0.2.0)
+
+GUI: panel "ROM/mapa" -> rozmiar 512 kB (VFR800F MJM) -> "Zgraj ROM (backup)..."
+- security access (klucz "HelloHowAreYou") + odczyt po 8 B (protokol z HondaECU, GPL)
+- pasek postepu + anulowanie (plik czesciowy zostaje zapisany)
+- po zakonczeniu: walidacja checksumy ROM (0x7FFF8 dla 512 kB)
+- czas: ~10-40 min przy 10400 bps; zaplon ON, laptop na baterii
+
+## Instalacja (Windows 10)
+
+1. **Python 3.11/3.12** - https://www.python.org/downloads/ (zaznacz "Add Python to PATH")
+2. **Sterownik FTDI VCP** - Windows 10 zwykle instaluje sam po wpieciu KKL;
+   jak nie: https://ftdichip.com/drivers/ (Virtual COM Port)
+3. Projekt (w katalogu projektu):
+
+```
+py -3 -m venv .venv
+.venv\Scripts\pip install -e .[gui]
+```
+
+## GUI (M3)
+
+```
+hvfr-gui            # prawdziwy sprzet - wybierz port COM w oknie
+hvfr-gui --sim      # wirtualne ECU - caly GUI bez motocykla
+```
+
+- pasek polaczenia (port, echo, status)
+- **menu `Język / Language` -> Polski / English** (wybor zapamietuje sie w
+  `%LOCALAPPDATA%\HVFR\config.json`, zmiana wymaga restartu aplikacji)
+- dashboard live: RPM (duzy), ECT, TPS, napiecie, MAP, IAT, predkosc, wtrysk, zaplon
+- wykres RPM/ECT (pyqtgraph)
+- DTC: odczyt + kasowanie (z potwierdzeniem)
+- log ramek TX/RX (hex) + przycisk "Zapisz log..." (TXT)
+
+## Uzycie (CLI)
+
+```
+# lista portow COM
+hvfr scan
+
+# test polaczenia z ECU (wake + init + ECM ID + probka live + DTC)
+hvfr test --port COM3
+
+# demonstracja na symulatorze (bez sprzetu)
+hvfr sim
+```
+
+## Sprzet
+
+- Interfejs KKL/FTDI (przezroczysty K-line, np. kabel VAG-COM 409) + adapter Honda 4-pin -> OBD2
+- UWAGA: laptop na baterii podczas polaczenia (petla masy przez ladowarki)
+
+## Ostrzezenie
+
+Uzytek na wlasna odpowiedzialnosc. Operacje zapisu ECU (faza 2) wymagaja backupu ROM.

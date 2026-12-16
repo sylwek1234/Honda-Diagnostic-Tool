@@ -1,0 +1,23 @@
+# --- binaries and user data (never publish ROM images or sessions) ---
+backups/
+data/
+sesje/
+dist/
+build/
+*.bin
+*.hvfr
+*.zip
+
+# --- python ---
+.venv/
+__pycache__/
+*.py[cod]
+
+# --- private / local artifacts ---
+*.blokada*
+archiwum_*
+DOKUMENTACJA-handoff.md
+test-log.txt
+*.bak
+
+*.egg-info/

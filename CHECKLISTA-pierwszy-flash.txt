@@ -1,0 +1,60 @@
+﻿================================================================================
+   HONDA VFR800F (RC79) — CHECKLISTA PIERWSZEGO ZAPISU FLASH ECU
+   HondaVFR800F RC79 Diagnostic Tool v0.8.5+  ·  wydrukuj i zabierz do garażu
+================================================================================
+
+PLIK (przed wyjazdem)
+  [ ] Custom .bin w  C:\HVFR\backups\            (512 kB, checksuma OK — GUI sprawdza)
+  [ ] Kopia bina na  W:\BACKUP\Honda VFR800F Diagnostic\backups\
+  [ ] Kopia bina na pendrive (awaryjnie, na wypadek padniętego laptopa)
+  [ ] Plik zwalidowany: dokładnie 524 288 B (512 kB), checksuma @0x7FFF8 zgodna,
+      soft ID 01 01 7A 01 03, Model Code zgodny
+
+LAPTOP (przed podłączeniem)
+  [ ] Odłącz ładowarkę laptopa! (pętla mas przez zasilacze)
+  [ ] Ustaw plan zasilania: USPANIE = NIGDY (zmiana na baterii tez: nigdy)
+  [ ] Wyłącz wygaszacz ekranu i automatyczne blokowanie
+  [ ] Zamknij inne programy; nie używaj huba USB — kabel wprost do portu
+  [ ] Bateria laptopa naładowana w 100%
+
+MOTOCYKL
+  [ ] Zapłon ON, silnik OFF (przez CAŁY proces)
+  [ ] Akumulator naładowany — napięcie na LIVE w GUI >= 12,9 V
+      (program odrzuci zapis ponizej 12,5 V — i słusznie)
+  [ ] ECU pod kanapą dostępne, kabel KKL + adapter 4-pin podpięte
+  [ ] Nic nie modyfikuj w instalacji podczas zabiegu
+
+PODŁĄCZENIE I KONTROLA
+  [ ] hvfr-gui -> Połącz -> LIVE dane płyną (RPM/ECT/BAT się aktualizują)
+  [ ] BAT >= 12,9 V na dashboardzie
+  [ ] Zakładka ROM / Flash: przycisk "Wgraj ROM..." AKTYWNY
+      (GUI sam znalazł bin w backups\ i sprawdził checksumę)
+  [ ] Zakładka Log ramek otwarta — obserwuj przebieg
+
+ZAPIS FLASH (klik "Wgraj ROM...")
+  [ ] Potwierdzenie 1: PRZECZYTAJ — plik + ostrzeżenia
+  [ ] Potwierdzenie 2 (OSTATNIE): laptop na baterii, zapłon ON, nic nie odłączasz
+  [ ] Etapy w GUI: inicjalizacja -> czyszczenie (erase, ~12 s + odpytywanie)
+      -> zapis (128 B/blok, ~20-40 min @ 10400 bps) -> finalizacja
+  [ ] Status na dole po prawej: "zapis FLASH w toku — NIE PRERYWAJ!"
+  [ ] NIE WYŁĄCZAJ: zapłonu, kabla, laptopa, ekranu. Nie dotykaj niczego.
+  [ ] Krótkie zaniknięcie odpowiedzi ECU w trakcie jest normalne — cierpliwość
+
+PO ZAKOŃCZENIU
+  [ ] Komunikat "FLASH OK" + weryfikacja head/tail w podsumowaniu
+  [ ] Rozłącz -> Połącz ponownie: ECM ID ten sam, LIVE działa, DTC odczyt
+  [ ] Odpal motocykl — jeździ? (najpierw krótki test na stole chłodnym)
+  [ ] Flash count +1 (widać w komunikatach sesji/logu)
+
+AWARYJNIE
+  * Błąd w trakcie zapisu: NIE ponawiaj ślepo. Przeczytaj komunikat.
+    Program ma ścieżkę recover (7B) — użyj wg instrukcji na ekranie.
+  * ECU nie budzi się po nieudanym zapisie = wymaga reflasu przez BOOT
+    (serwis mapowania; nasz plik .bin = dane ratunkowe do wgrania)
+  * Utrata zasilania w trakcie erase/write = ryzyko uszkodzenia ECU
+    — dlatego tyle bramek i potwierdzeń przed startem.
+
+ZASADA ZŁOTA
+  Nie odłączasz niczego do końca. Nie przerywasz. Cierpliwie czekasz.
+================================================================================
+

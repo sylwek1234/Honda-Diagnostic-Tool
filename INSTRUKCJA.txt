@@ -1,0 +1,100 @@
+================================================================================
+ HONDA DIAGNOSTIC TOOL v0.9.16 — INSTRUKCJA / MANUAL
+================================================================================
+
+PL — SZYBKI START
+-----------------
+1. Wymagania: Windows 10+, kabel KKL VAG-COM 409 (FTDI) + adapter Honda 4-pin
+   -> OBD2 (złącze diagnostyczne pod siedzeniem kierowcy (prawa strona kanapy); K-line = pin 7).
+2. Uruchom HondaDiagnosticTool.exe.
+   SmartScreen: "Więcej informacji" -> "Uruchom mimo to" (jednorazowo).
+3. SIM.bat = TRYB SYMULATORA — cały program bez motocykla (do nauki/przeglądu).
+4. Wybierz port COM -> Połącz. Zapłon ON, silnik OFF.
+5. Laptop NA BATERII (pętla mas przez ładowarki!). Kabel wprost do USB, bez huba.
+6. Dashboard = dane live (RPM, ECT, TPS, IAT, MAP, napięcie, wtrysk, zapłon) +
+   wykres RPM/ECT. Nic nie klikasz — dane płyną same.
+7. Błędy (DTC): Odczytaj / Kasuj (z potwierdzeniem). Opisy po polsku.
+8. Skaner tabel: auto-skan uruchamia się SAM przy pierwszym Połącz
+   (~2-5 min, raz na ECU). Wyniki w zakładce Skaner tabel.
+9. Historia: sesje nagrywają się same podczas połączenia.
+   Odtwórz = podgląd sesji jak wideo (przewijanie, pauza).
+   Eksport sesji do pliku (.hvfr) / Importuj sesję — przenoszenie między komputerami.
+10. Log ramek: każda TX/RX (hex) + przycisk "Zapisz log...".
+11. Język: menu "Język / Language" -> Polski / English.
+12. ROM / Flash: odczyt wymaga Security Access (program SAM przeprowadzi Cię przez
+    cykl zapłonu: wyłącz -> włącz — hasło idzie w oknie rozruchu ECU).
+    Wgraj ROM wymaga pliku .bin z poprawną checksumą w C:\HVFR\backups\.
+    ZAWSZE miej backup. Użytek na własną odpowiedzialność.
+
+PL — MASZ INNY MODEL HONDY? POMÓŻ DODAĆ WSPARCIE!
+-------------------------------------------------
+Program działa na rodzinie Keihin K-Line (PEP/SPC). Jeśli Twoje ECU ma inny
+numer części / inny soft — NAJPROŚCIEJ: Historia -> "Pakiet diagnostyczny
+(ZIP)..." — program sam zbierze wszystkie pliki z listy poniżej. Albo zbierz
+je ręcznie i wyślij do autora (sylwek.kajor@gmail.com):
+
+  1. ECM ID (soft) — widoczny od razu w logu po połączeniu:
+     linia "sesja #N | soft ECU: XXXX | ..."
+  2. Auto-skan tabel — uruchamia się sam po pierwszym Połącz:
+     %LOCALAPPDATA%\HVFR\scans\scan_auto_*.json i *.txt
+  3. Log ramek (najnowszy plik):
+     %LOCALAPPDATA%\HVFR\frames_YYYYMMDD_HHMMSS.log
+  4. Baza sesji (telemetria — potrzebna do zbudowania dekoderów; przejedź kilka
+     minut na różnych obrotach i temperaturach):
+     %LOCALAPPDATA%\HVFR\sessions.db
+     (wygodniej: Historia -> Eksport sesji do pliku .hvfr i wyślij ten plik)
+  5. Zdjęcie etykiety ECU (numer części Honda + kod Keihina) + model i rok motocykla
+  6. Jeśli masz: plik .bin odczytany/zapisany z Twojego ECU
+
+Spakuj do ZIP i wyślij. Na tej podstawie dodam dekodery i pełne wsparcie
+Twojego modelu — i trafi ono do kolejnej wersji programu.
+
+EN — QUICK START
+----------------
+1. Requirements: Windows 10+, KKL VAG-COM 409 cable (FTDI) + Honda 4-pin -> OBD2
+   adapter (diagnostic connector under the rider seat; K-line = pin 7).
+2. Run HondaDiagnosticTool.exe.
+   SmartScreen: "More info" -> "Run anyway" (one time).
+3. SIM.bat = SIMULATOR MODE — the whole app without the bike.
+4. Select COM port -> Connect. Ignition ON, engine OFF.
+5. Laptop on BATTERY (ground loop through chargers!). Cable straight into USB.
+6. Dashboard = live data (RPM, ECT, TPS, IAT, MAP, voltage, injector, ignition)
+   + RPM/ECT chart. Data flows automatically.
+7. Faults (DTC): Read / Clear (with confirmation).
+8. Table scanner: auto-runs on first Connect (~2-5 min, once per ECU).
+9. History: sessions record themselves while connected.
+   Replay = video-style review (seek bar, pause/resume).
+   Export session to file (.hvfr) / Import session — move between computers.
+10. Frame log: every TX/RX (hex) + "Save log..." button.
+11. Language: "Język / Language" menu -> English / Polski.
+12. ROM / Flash: read needs Security Access (the app guides you through an
+    ignition cycle: OFF -> ON — the password is sent during ECU boot).
+    Write ROM needs a checksum-valid .bin in C:\HVFR\backups\.
+    ALWAYS keep a backup. Use at your own risk.
+
+EN — HAVE A DIFFERENT HONDA MODEL? HELP ADD SUPPORT!
+----------------------------------------------------
+The tool works on the Keihin K-Line (PEP/SPC) family. If your ECU has a
+different part number / soft — EASIEST: History -> "Diagnostics package
+(ZIP)..." — the app collects all the files below for you. Or collect them
+manually and send to the author (sylwek.kajor@gmail.com):
+
+  1. ECM ID (soft) — shown in the log right after connecting:
+     line "session #N | ECU soft: XXXX | ..."
+  2. Auto table scan — runs itself after the first Connect:
+     %LOCALAPPDATA%\HVFR\scans\scan_auto_*.json and *.txt
+  3. Frame log (newest file):
+     %LOCALAPPDATA%\HVFR\frames_YYYYMMDD_HHMMSS.log
+  4. Sessions DB (telemetry — needed to build decoders; ride a few minutes at
+     different RPMs and temperatures):
+     %LOCALAPPDATA%\HVFR\sessions.db
+     (easier: History -> Export session to .hvfr and send that file)
+  5. A photo of the ECU label (Honda part number + Keihin code) + bike model/year
+  6. If you have: a .bin read from / written to your ECU
+
+Pack into a ZIP and send. Decoders and full support for your model will be
+added — and shipped in the next program release.
+
+================================================================================
+ GPL-3.0 · Author: Sylwester Kajor <sylwek.kajor@gmail.com> · I love my Honda VFR 800F 💙
+================================================================================
