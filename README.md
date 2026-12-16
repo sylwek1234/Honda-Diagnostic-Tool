@@ -116,5 +116,19 @@ Uzytek na wlasna odpowiedzialnosc. Operacje zapisu ECU (faza 2) wymagaja backupu
 
 Stock ECU ROM (512 kB, ECU Keihin 38770-MJM, soft MJMA307) - dump from a VFR800F RC79, checksum validated @ 0x7FFF8:
 
-oms/honda_keihin_spc560_01017A0103_MJMA307_4839ee08.bin - SHA-256 539f3af6c7424c05284c93e3d25babca67f3697b5894164a8863fca41f09db6c`r
 
+oms/honda_keihin_spc560_01017A0103_MJMA307_4839ee08.bin - SHA-256 539f3af6c7424c05284c93e3d25babca67f3697b5894164a8863fca41f09db6c`r
+
+
+
+## Looking for an XDF (call for help / APEL)
+
+**We are looking for an XDF (TunePro definition) for the Honda ECU 38770-MJM-D14 (soft MJMA307, 512 kB, checksum @ 0x7FFF8).**
+Maybe you have one? Any lead helps - even a partial or D13 (MJMA305) definition would speed up reverse engineering
+(the validated stock dump is in [roms/](roms/) for diffing).
+
+Polish: Szukamy pliku XDF (definicje TunePro) do ECU 38770-MJM-D14 (soft MJMA307, 512 kB, checksuma @ 0x7FFF8).
+Jesli ktos ma - daj znac! Przyda sie nawet czesciowa definicja albo XDF do D13 (MJMA305) - stockowy dump
+jest w [roms/](roms/) do porownania (diff).
+
+**Contact:** open a GitHub Issue or e-mail sylwek.kajor@gmail.com
