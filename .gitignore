@@ -21,3 +21,10 @@ test-log.txt
 *.bak
 
 *.egg-info/
+
+# --- android ---
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+*.apk

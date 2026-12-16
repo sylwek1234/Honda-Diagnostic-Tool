@@ -1,0 +1,119 @@
+package pl.hvfr.hondadtool.core
+
+import pl.hvfr.hondadtool.transport.Transport
+import kotlin.system.measureNanoTime
+
+/**
+ * Honda ECU session: wake-up, init, live tables, DTC (PEP/SPC family).
+ * Port of core/protocol/honda.py.
+ */
+class HondaEcu(private val link: KLineLink) {
+    var initialized = false
+    var liveTable: Int? = null
+    var lastActivityMs = 0L
+
+    companion object {
+        // Candidate "main" live tables, richest first (HondaECU auto-detects alike)
+        val LIVE_TABLE_CANDIDATES = listOf(0x11, 0x17, 0x13, 0x10)
+        val O2_TABLES = mapOf(1 to 0x20, 2 to 0x21)
+        private const val MAX_IDLE_MS = 1200L
+    }
+
+    /** Wake the ECU (break pulse + wake frame) and enter diagnostic mode. */
+    fun wakeAndInit(attempts: Int = 3): Boolean {
+        repeat(attempts) {
+            link.transport.wakePulse()
+            val wake = try {
+                link.sendRequest(
+                    byteArrayOf(Frames.WAKE_TYPE.toByte()),
+                    byteArrayOf(Frames.TYPE_DIAG.toByte()),
+                    retriesOverride = 0, timeoutOverrideMs = 600,
+                )
+            } catch (e: MaxRetriesError) {
+                return@repeat
+            }
+            if (wake.rdata.getOrNull(0)?.toInt() != Frames.TYPE_DIAG) return@repeat
+            link.sendRequest(
+                byteArrayOf(Frames.TYPE_DIAG.toByte()),
+                byteArrayOf(Frames.CMD_ENTER_DIAG.toByte(), Frames.DIAG_MODE_NORMAL.toByte()),
+                retriesOverride = 2,
+            )
+            initialized = true
+            lastActivityMs = nowMs()
+            return true
+        }
+        initialized = false
+        return false
+    }
+
+    /** Keep-alive: re-initialise when idle too long (ECU sleeps after ~2 s). */
+    fun ensureAwake() {
+        if (!initialized || nowMs() - lastActivityMs > MAX_IDLE_MS) {
+            if (!wakeAndInit()) throw MaxRetriesError("ECU did not wake up")
+        }
+    }
+
+    private fun tableRequest(cmd: Int, tid: Int, extra: ByteArray = ByteArray(0)): ByteArray {
+        ensureAwake()
+        val reqData = byteArrayOf(cmd.toByte(), tid.toByte()) + extra
+        val result = link.sendRequest(byteArrayOf(Frames.TYPE_DIAG.toByte()), reqData)
+        lastActivityMs = nowMs()
+        return result.payloadFor(reqData)
+    }
+
+    fun ecmId(): ByteArray = tableRequest(Frames.CMD_READ_TABLE, 0x00)
+
+    fun readTable(tableId: Int): ByteArray = tableRequest(Frames.CMD_READ_TABLE, tableId)
+
+    fun readRange(tableId: Int, start: Int, end: Int): ByteArray =
+        tableRequest(Frames.CMD_READ_RANGE, tableId, byteArrayOf(start.toByte(), end.toByte()))
+
+    fun detectLiveTable(): Int {
+        for (tid in LIVE_TABLE_CANDIDATES) {
+            val payload = readTable(tid)
+            if (payload.size == (Decode.LIVE_PAYLOAD_SIZES[tid] ?: -1)) {
+                liveTable = tid
+                return tid
+            }
+        }
+        throw MaxRetriesError("no supported live table found (0x10/0x11/0x13/0x17)")
+    }
+
+    fun readLive(tableId: Int? = null): Map<String, Double?> {
+        val tid = tableId ?: liveTable ?: detectLiveTable()
+        val payload = readTable(tid)
+        if (payload.size != (Decode.LIVE_PAYLOAD_SIZES[tid] ?: -1)) {
+            liveTable = null
+            throw MaxRetriesError("unexpected payload size for table 0x%02X".format(tid))
+        }
+        return Decode.decodeLive(tid, payload)
+    }
+
+    fun readO2(side: Int = 1): Map<String, Double?> {
+        val tid = O2_TABLES[side] ?: 0x20
+        val payload = tableRequest(Frames.CMD_READ_TABLE, tid)
+        if (payload.size != 3) throw MaxRetriesError("unexpected O2 payload for table 0x%02X".format(tid))
+        return Decode.decodeO2(tid, payload)
+    }
+
+    /** Read DTCs from the ECM ID table (byte 5 = count, bytes 6.. = codes). */
+    fun readDtcs(): List<Int> {
+        val payload = ecmId()
+        if (payload.size < 6) return emptyList()
+        val count = minOf(payload[5].toInt() and 0xFF, 64)
+        return payload.copyOfRange(6, minOf(6 + count, payload.size))
+            .map { it.toInt() and 0xFF }
+            .filter { it != 0 }
+    }
+
+    /** Clear stored DTCs (experimental command). */
+    fun clearDtcs() {
+        ensureAwake()
+        val reqData = byteArrayOf(Frames.CMD_CLEAR_DTC.toByte())
+        val result = link.sendRequest(byteArrayOf(Frames.TYPE_DIAG.toByte()), reqData)
+        lastActivityMs = nowMs()
+        result.payloadFor(reqData)  // any valid frame = acknowledgement
+    }
+
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000L
+}
