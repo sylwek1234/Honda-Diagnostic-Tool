@@ -210,7 +210,7 @@ fun App() {
     val prefs = remember { ctx.getSharedPreferences("hvfr_settings", Context.MODE_PRIVATE) }
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
-    var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", false)) }
+    var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }

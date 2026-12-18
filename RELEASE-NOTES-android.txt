@@ -1,4 +1,4 @@
-Wersja 0.9.55 (usunięcie purgeHwBuffers po wake pulse):
-- analiza drugiego logu app_debug(1).log: adapter nadał ramkę WAKE (FE 04 72 8C), ale nie nadszedł żaden bajt odpowiedzi z motocykla
-- usunięto wywołanie purgeHwBuffers(true, true) tuż po impulsie wakePulse, które w sterowniku FTDI mogło kasować odpowiedź ECU przychodzącą w trakcie fazy HIGH
-- zachowano czysty stan bufora przed nadaniem ramki
+Wersja 0.9.56 (Echo adaptera KKL domyślnie włączone):
+- ustawiono domyślną wartość „Echo adaptera KKL (odbicie TX)” na WŁĄCZONE (echo_mode = true, zgodne ze standardowym kablem VAG KKL FTDI)
+- aplikacja filtruje echo własnego nadania przed odczytem ramki odpowiedzi ECU
+- możliwość wyłączenia echa w Ustawieniach w razie używania kabli z separacją optyczną

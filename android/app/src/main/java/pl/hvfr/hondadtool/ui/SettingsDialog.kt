@@ -83,7 +83,7 @@ fun SettingsDialog(
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text("Echo adaptera KKL (odbicie TX)", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Domyślnie wyłączone (odpowiedzi czytane bezpośrednio). Włącz, jeśli Twój adapter KKL zwrotnie transmituje własne nadanie na linii RX.",
+                            "Domyślnie włączone (aplikacja najpierw odrzuca echo nadanej ramki, jak w kablach VAG KKL). Wyłącz, jeśli używasz adaptera z separacją linii.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
