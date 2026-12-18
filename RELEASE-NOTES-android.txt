@@ -1,5 +1,4 @@
-Wersja 0.9.57 (naprawa odczytu bufora USB FTDI: bufor odbiorczy 64 B + Latency Timer):
-- odkrycie przyczyny braku odbioru danych z FTDI na Androidzie: wewnętrzny bufor usb-serial-for-android dla układów FTDI wymaga bufora >= 64 bajtów (rozmiar pakietu USB endpointu FTDI) w celu odfiltrowania 2-bajtowego nagłówka modemu; przekazywanie bufora 4 B powodowało rzucenie IOException i zerowanie odczytu
-- zwiększono bufor roboczy p.read(slice) do min. 64 bajtów
-- włączono niski Latency Timer (2 ms) w układzie FTDI dla natychmiastowego przekazywania bajtów K-Line do aplikacji
-- pełna kompatybilność z kablem KKL działającym na laptopie
+Wersja 0.9.59 (układ przycisków w Logu diagnostycznym):
+- naprawa układu górnego paska w oknie Logu diagnostycznego: przyciski były poza ekranem na wąskich telefonach
+- nowy układ dwurzędowy: rząd 1 = tytuł + niebieski „Wyślij na serwer”; rząd 2 = trzy równe przyciski „Kopiuj” / „Udostępnij” / „Zamknij” rozłożone na całą szerokość
+- większa czytelna czcionka przycisków (12 sp)

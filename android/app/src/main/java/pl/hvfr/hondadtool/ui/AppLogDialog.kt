@@ -21,13 +21,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** Fullscreen diagnostic log viewer with share and copy buttons. */
+/** Fullscreen diagnostic log viewer with upload to server, share and copy buttons. */
 @Composable
 fun AppLogDialog(
     logText: String,
     onDismiss: () -> Unit,
     onShare: () -> Unit,
+    onUploadServer: () -> Unit,
     onClear: () -> Unit,
+    uploadStatus: String = "",
 ) {
     val ctx = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -48,35 +50,57 @@ fun AppLogDialog(
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
-                        Text(
-                            "Log diagnostyczny",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                "Log diagnostyczny",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Button(
+                                onClick = onUploadServer,
+                                shape = btnShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0A84FF),
+                                    contentColor = Color.White,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(34.dp),
+                            ) {
+                                Text("Wyślij na serwer", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             OutlinedButton(
                                 onClick = {
                                     clipboardManager.setText(AnnotatedString(logText))
                                     Toast.makeText(ctx, "Skopiowano do schowka", Toast.LENGTH_SHORT).show()
                                 },
                                 shape = btnShape,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier.height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(34.dp),
                             ) {
                                 Text("Kopiuj", fontSize = 12.sp)
                             }
                             OutlinedButton(
                                 onClick = onShare,
                                 shape = btnShape,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier.height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(34.dp),
                             ) {
                                 Text("Udostępnij", fontSize = 12.sp)
                             }
@@ -87,12 +111,32 @@ fun AppLogDialog(
                                     containerColor = btnDark,
                                     contentColor = Color.White,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(34.dp),
                             ) {
                                 Text("Zamknij", fontSize = 12.sp)
                             }
                         }
+                    }
+                }
+
+                if (uploadStatus.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (uploadStatus.contains("pomyślnie", ignoreCase = true)) Color(0xFF1B4332)
+                                else MaterialTheme.colorScheme.errorContainer
+                            )
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            uploadStatus,
+                            color = if (uploadStatus.contains("pomyślnie", ignoreCase = true)) Color(0xFF69F0AE)
+                            else MaterialTheme.colorScheme.onErrorContainer,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
 
