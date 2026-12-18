@@ -7,7 +7,7 @@ import kotlin.system.measureNanoTime
  * Honda ECU session: wake-up, init, live tables, DTC (PEP/SPC family).
  * Port of core/protocol/honda.py.
  */
-class HondaEcu(private val link: KLineLink) {
+class HondaEcu(val link: KLineLink) {
     var initialized = false
     var liveTable: Int? = null
     var lastActivityMs = 0L

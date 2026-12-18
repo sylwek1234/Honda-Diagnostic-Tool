@@ -49,6 +49,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
 import pl.hvfr.hondadtool.core.DtcDb
+import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
 import pl.hvfr.hondadtool.session.DtcEvent
@@ -215,6 +216,16 @@ fun App() {
     var historyMsg by remember { mutableStateOf("") }
     var replay by remember { mutableStateOf<ReplayState?>(null) }
     var replayJob by remember { mutableStateOf<Job?>(null) }
+
+    // ROM / Flash operation state
+    var readActive by remember { mutableStateOf(false) }
+    var readCancelReq by remember { mutableStateOf(false) }
+    var readProgress by remember { mutableStateOf(0) }
+    var readStatus by remember { mutableStateOf("") }
+    var flashActive by remember { mutableStateOf(false) }
+    var flashProgress by remember { mutableStateOf(0) }
+    var flashStatus by remember { mutableStateOf("") }
+    var lastReadBackup by remember { mutableStateOf<File?>(null) }
 
     // self-update state (dialog opened from the top-bar menu)
     var menuOpen by remember { mutableStateOf(false) }
@@ -562,6 +573,112 @@ fun App() {
         }
     }
 
+    fun startRomRead(sizeKb: Int) {
+        val s = liveSession
+        if (!connected || busy || s == null || readActive || flashActive) return
+        readActive = true
+        readCancelReq = false
+        readProgress = 0
+        readStatus = "Rozpoczynam odczyt $sizeKb kB..."
+        busy = true
+
+        val backupsDir = File(ctx.filesDir, "backups")
+        backupsDir.mkdirs()
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+        val outFile = File(backupsDir, "ROM_${sizeKb}k_$stamp.bin")
+
+        scope.launch {
+            try {
+                val report: Flasher.ReadReport = ioLock.withLock {
+                    withContext(Dispatchers.IO) {
+                        Flasher.readFlash(
+                            ecu = s.ecu,
+                            outFile = outFile,
+                            romSizeKb = sizeKb,
+                            chunk = 8,
+                            retries = 3,
+                            withSecurity = true,
+                            onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
+                                scope.launch(Dispatchers.Main) {
+                                    readProgress = pct
+                                    readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
+                                }
+                                readCancelReq
+                            },
+                        )
+                    }
+                }
+                if (report.aborted) {
+                    readStatus = "Odczyt przerwany przez użytkownika (${report.bytesRead} B)"
+                } else {
+                    val cs = report.checksum
+                    val csText = if (cs != null && cs.ok) "Suma 0x%02X zgodna ✓".format(cs.stored)
+                    else if (cs != null) "BŁĄD sumy: zapisana 0x%02X, obl 0x%02X".format(cs.stored, cs.computed)
+                    else "Zakończono (${report.seconds} s)"
+                    readStatus = "Zgrano ROM do ${outFile.name} (${report.seconds} s). $csText"
+                    lastReadBackup = outFile
+                }
+            } catch (e: Exception) {
+                readStatus = "BŁĄD odczytu: ${e.message?.take(100)}"
+            } finally {
+                readActive = false
+                busy = false
+            }
+        }
+    }
+
+    fun startFlashWrite(binBytes: ByteArray, fileName: String, recover: Boolean) {
+        val s = liveSession
+        if (!connected || busy || s == null || flashActive || readActive) return
+        flashActive = true
+        flashProgress = 0
+        flashStatus = if (recover) "Rozpoczynam Recovery (7B)..." else "Inicjalizacja zapisu..."
+        busy = true
+
+        scope.launch {
+            try {
+                val report: Flasher.WriteReport = ioLock.withLock {
+                    withContext(Dispatchers.IO) {
+                        Flasher.writeFlash(
+                            ecu = s.ecu,
+                            binBytes = binBytes,
+                            romSizeKb = binBytes.size / 1024,
+                            fixChecksum = false,
+                            recoverInit = recover,
+                            onStatus = { stage: String, pct: Int, _: Int ->
+                                scope.launch(Dispatchers.Main) {
+                                    flashProgress = pct
+                                    flashStatus = stage
+                                }
+                            },
+                        )
+                    }
+                }
+                flashStatus = "Sukces! Zapisano ${report.blocksWritten} bloków w ${report.seconds} s." +
+                    if (report.checksumFixed) " (Suma kontrolna skorygowana)" else ""
+            } catch (e: Exception) {
+                flashStatus = "BŁĄD zapisu: ${e.message?.take(100)}"
+            } finally {
+                flashActive = false
+                busy = false
+            }
+        }
+    }
+
+    fun shareBackupBin(file: File) {
+        runCatching {
+            Sharing.shareFile(
+                ctx = ctx,
+                file = file,
+                mime = "application/octet-stream",
+                title = "Kopia ROM motocykla (${file.name})",
+                text = "Zrzut ROM wygenerowany przez aplikację Honda Diagnostic Tool (${file.name})",
+            )
+        }.onFailure {
+            status = "Błąd udostępniania pliku: ${it.message?.take(80)}"
+        }
+    }
+
     fun readDtcs() {
         val session = liveSession
         if (!connected || busy || session == null) return
@@ -847,7 +964,7 @@ fun App() {
                         .height(if (landscape) 30.dp else 38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf("📈" to "LIVE", "⚠" to "DTC").forEachIndexed { i, (icon, label) ->
+                    listOf("📈" to "LIVE", "⚠" to "DTC", "💾" to "ROM / Flash").forEachIndexed { i, (icon, label) ->
                         val selected = tab == i
                         Box(
                             Modifier
@@ -912,12 +1029,29 @@ fun App() {
                         replayPlaying = rp?.playing == true,
                         onReplayStop = onReplayStopUi,
                     )
-                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         DtcTab(
                             connected, dtcs,
                             canShare = dtcRead,
                             onRead = { readDtcs() },
                             onShare = { shareDtcRead() },
+                        )
+                    }
+                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        RomFlashTab(
+                            connected = connected,
+                            busy = busy,
+                            onStartRead = { startRomRead(it) },
+                            onCancelRead = { readCancelReq = true },
+                            onStartWrite = { bytes, name, recover -> startFlashWrite(bytes, name, recover) },
+                            onShareFile = { shareBackupBin(it) },
+                            readProgress = readProgress,
+                            readStatus = readStatus,
+                            flashProgress = flashProgress,
+                            flashStatus = flashStatus,
+                            readActive = readActive,
+                            flashActive = flashActive,
+                            lastReadBackup = lastReadBackup,
                         )
                     }
                 }
@@ -945,11 +1079,26 @@ fun App() {
                         replayPlaying = rp?.playing == true,
                         onReplayStop = onReplayStopUi,
                     )
-                    else -> DtcTab(
+                    1 -> DtcTab(
                         connected, dtcs,
                         canShare = dtcRead,
                         onRead = { readDtcs() },
                         onShare = { shareDtcRead() },
+                    )
+                    else -> RomFlashTab(
+                        connected = connected,
+                        busy = busy,
+                        onStartRead = { startRomRead(it) },
+                        onCancelRead = { readCancelReq = true },
+                        onStartWrite = { bytes, name, recover -> startFlashWrite(bytes, name, recover) },
+                        onShareFile = { shareBackupBin(it) },
+                        readProgress = readProgress,
+                        readStatus = readStatus,
+                        flashProgress = flashProgress,
+                        flashStatus = flashStatus,
+                        readActive = readActive,
+                        flashActive = flashActive,
+                        lastReadBackup = lastReadBackup,
                     )
                 }
             }

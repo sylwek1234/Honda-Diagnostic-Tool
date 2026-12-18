@@ -1,5 +1,6 @@
-Wersja 0.9.48 (automatyczne żądanie zgody USB / USB Permission):
-- dodano automatyczne systemowe okno dialogowe z pytaniem o zgodę na USB (UsbManager.requestPermission)
-- po kliknięciu „Połącz z ECU” (lub wybraniu portu z listy) aplikacja sprawdza zgodę USB; jeśli jej brak, natychmiast prosi system Android o zgodę
-- po zatwierdzeniu zgody przez użytkownika aplikacja łączy się automatycznie z kablem FTDI i motocyklem bez konieczności ponownego klikania
-- obsługa BroadcastReceiver dla ACTION_USB_PERMISSION z obsługą Androida 13+ (RECEIVER_NOT_EXPORTED)
+Wersja 0.9.49 (nowa zakładka ROM / Flash: odczyt, weryfikacja i zapis ROM):
+- nowa zakładka na dolnej listwie: „💾 ROM / Flash” (obok LIVE i DTC)
+- odczyt pamięci ROM (backup): wybór rozmiaru (512 kB, 256 kB, 1 MB), automatyczne odblokowanie Security Access (Keihin 0x27 HelloHowAreYou), pasek postępu z ETA, weryfikacja sumy kontrolnej i udostępnianie zgranego pliku .bin
+- wgrywanie pamięci Flash: systemowy wybór pliku .bin, weryfikacja rozmiaru oraz sumy kontrolnej (0x7FFF8 dla 512 kB), 2-stopniowe potwierdzenie ostrzegawcze, sekwencja kasowania (do_erase) i zapis bloków 128 B z sumami carry+honda
+- tryb awaryjny (Recovery 7B): ratunkowe programowanie ECU po nieudanym zapisie
+- 25/25 testów jednostkowych PASS (w tym testy weryfikacji sumy kontrolnej FlasherTest)

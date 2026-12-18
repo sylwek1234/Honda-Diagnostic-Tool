@@ -6,4 +6,6 @@
     <files-path name="sessions" path="sessions/" />
     <!-- generated full session logs and DTC reports -->
     <files-path name="share" path="share/" />
+    <!-- dumped ROM backups (.bin) -->
+    <files-path name="backups" path="backups/" />
 </paths>

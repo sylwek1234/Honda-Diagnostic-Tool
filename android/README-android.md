@@ -41,8 +41,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 (np. `C:\HVFR-android`).
 
 ## Roadmapa
-- [ ] Odczyt ROM (backup) — security z cyklem zapłonu, AUTO rozmiar
+- [x] Odczyt ROM (backup) — security access, wybór rozmiaru, weryfikacja sumy kontrolnej (od 0.9.49)
 - [x] Replay sesji (zapis `.hvfr`, historia, odtwarzanie, udostępnianie; od 0.9.43)
-- [ ] Flash write (świadomie, z ostrzeżeniami)
+- [x] Flash write (weryfikacja pliku i sumy kontrolnej, potwierdzenia, recovery 7B; od 0.9.49)
 
 GPL-3.0-or-later.

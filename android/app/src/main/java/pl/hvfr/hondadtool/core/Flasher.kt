@@ -1,0 +1,326 @@
+package pl.hvfr.hondadtool.core
+
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * ROM-level operations on top of an initialised HondaECU session.
+ * Direct Kotlin port of core/flash.py (read_flash, write_flash, validate_rom_checksum).
+ */
+object Flasher {
+    val FLASH_READ_TYPE = byteArrayOf(0x82.toByte(), 0x82.toByte(), 0x00.toByte())
+    val SECURITY_TYPE = byteArrayOf(0x27.toByte())
+    val SECURITY_KEYS = listOf(
+        byteArrayOf(0xE0.toByte()) + "HelloHo".toByteArray(Charsets.US_ASCII),
+        byteArrayOf(0xE0.toByte()) + "wAreYou".toByteArray(Charsets.US_ASCII),
+    )
+
+    val WRITE_INIT_TYPE = byteArrayOf(0x7D.toByte())
+    val RECOVER_INIT_TYPE = byteArrayOf(0x7B.toByte())
+    val WRITE_TYPE = byteArrayOf(0x7E.toByte())
+
+    val CHECKSUM_ADDRESSES = mapOf(256 to 0x3FFF8, 512 to 0x7FFF8, 1024 to 0xFFFF8)
+    const val MIN_FLASH_VOLTAGE = 12.5
+
+    data class ChecksumResult(val stored: Int, val computed: Int, val ok: Boolean)
+
+    data class ReadReport(
+        val path: String,
+        val bytesRead: Int,
+        val totalBytes: Int,
+        val seconds: Double,
+        val aborted: Boolean,
+        val checksum: ChecksumResult?,
+    )
+
+    data class WriteReport(
+        val blocksWritten: Int,
+        val seconds: Double,
+        val checksumFixed: Boolean,
+    )
+
+    /** Return (stored, computed, stored == computed) for a full ROM image. */
+    fun validateRomChecksum(data: ByteArray, checksumAddress: Int): ChecksumResult {
+        if (checksumAddress !in data.indices) {
+            return ChecksumResult(0, 0, false)
+        }
+        val stored = data[checksumAddress].toInt() and 0xFF
+        val withoutChecksum = ByteArray(data.size - 1)
+        System.arraycopy(data, 0, withoutChecksum, 0, checksumAddress)
+        System.arraycopy(data, checksumAddress + 1, withoutChecksum, checksumAddress, data.size - checksumAddress - 1)
+        val computed = Frames.checksumHonda(withoutChecksum)
+        return ChecksumResult(stored, computed, stored == computed)
+    }
+
+    /** Unlock flash reading with the well-known Keihin diagnostic key. */
+    fun securityAccess(ecu: HondaEcu): Boolean {
+        var ok = true
+        for (key in SECURITY_KEYS) {
+            try {
+                ecu.link.sendRequest(SECURITY_TYPE, key, retriesOverride = 1, timeoutOverrideMs = 600)
+            } catch (_: Exception) {
+                ok = false
+            }
+        }
+        return ok
+    }
+
+    /**
+     * Dump the ECU ROM to `outFile`.
+     * [onProgress]: (doneBytes, totalBytes, percent, etaSeconds) -> Boolean (return true to abort).
+     */
+    fun readFlash(
+        ecu: HondaEcu,
+        outFile: File,
+        romSizeKb: Int = 512,
+        chunk: Int = 8,
+        retries: Int = 3,
+        startOffset: Int = 0,
+        withSecurity: Boolean = true,
+        onProgress: ((Int, Int, Int, Int) -> Boolean)? = null,
+    ): ReadReport {
+        val romSize = romSizeKb * 1024
+        val checksumAddress = CHECKSUM_ADDRESSES[romSizeKb] ?: (romSize - 8)
+        ecu.ensureAwake()
+
+        var secOk = false
+        if (withSecurity) {
+            secOk = securityAccess(ecu)
+            if (!secOk && ecu.wakeAndInit()) {
+                secOk = securityAccess(ecu)
+            }
+        }
+
+        val started = System.currentTimeMillis()
+        var aborted = false
+        var recovered = false
+        var addr = startOffset
+        var curChunk = chunk
+
+        outFile.parentFile?.mkdirs()
+        val raf = RandomAccessFile(outFile, "rw")
+        try {
+            if (startOffset > 0) {
+                raf.seek(startOffset.toLong())
+            } else {
+                raf.setLength(0)
+            }
+
+            while (addr < romSize && !aborted) {
+                val chunkNow = minOf(curChunk, romSize - addr)
+                val addrBuf = ByteBuffer.allocate(3).order(ByteOrder.LITTLE_ENDIAN)
+                addrBuf.put((addr and 0xFF).toByte())
+                addrBuf.put(((addr shr 8) and 0xFF).toByte())
+                val data = byteArrayOf(((addr shr 16) and 0xFF).toByte()) + addrBuf.array() + byteArrayOf(chunkNow.toByte())
+
+                val result = try {
+                    ecu.link.sendRequest(FLASH_READ_TYPE, data, retriesOverride = retries, timeoutOverrideMs = 1000)
+                } catch (e: Exception) {
+                    if (!recovered) {
+                        val woke = try { ecu.wakeAndInit() } catch (_: Exception) { false }
+                        if (woke) {
+                            recovered = true
+                            runCatching { securityAccess(ecu) }
+                            continue
+                        }
+                    }
+                    throw e
+                }
+
+                val raw = result.rdata
+                if (raw.size < chunkNow) {
+                    if (chunkNow > 1) {
+                        curChunk = chunkNow - 1
+                        continue
+                    }
+                    throw IllegalStateException("ECU przesłał za mało bajtów: ${raw.size} < $chunkNow")
+                }
+
+                val payload = raw.copyOfRange(raw.size - chunkNow, raw.size)
+                raf.write(payload)
+                addr += chunkNow
+
+                val elapsedSec = maxOf((System.currentTimeMillis() - started) / 1000.0, 0.001)
+                val rate = (addr - startOffset) / elapsedSec
+                val etaSec = if (rate > 0) ((romSize - addr) / rate).toInt() else 0
+                val pct = (addr * 100L / romSize).toInt().coerceIn(0, 100)
+
+                if (onProgress != null && onProgress(addr, romSize, pct, etaSec)) {
+                    aborted = true
+                }
+            }
+        } finally {
+            raf.close()
+        }
+
+        val seconds = (System.currentTimeMillis() - started) / 1000.0
+        var csResult: ChecksumResult? = null
+        if (!aborted && addr >= 512 && outFile.isFile) {
+            val bytes = outFile.readBytes()
+            if (bytes.size >= romSize) {
+                csResult = validateRomChecksum(bytes, checksumAddress)
+            }
+        }
+
+        return ReadReport(
+            path = outFile.absolutePath,
+            bytesRead = addr - startOffset,
+            totalBytes = romSize,
+            seconds = seconds,
+            aborted = aborted,
+            checksum = csResult,
+        )
+    }
+
+    /** Enter the flash-write session (seed/key handshake 'PGM-FI'). */
+    fun doInitWrite(ecu: HondaEcu) {
+        val link = ecu.link
+        link.sendRequest(WRITE_INIT_TYPE, byteArrayOf(0x01, 0x01, 0x02), retriesOverride = 3, timeoutOverrideMs = 2000)
+        link.sendRequest(WRITE_INIT_TYPE, byteArrayOf(0x01, 0x01, 0x03), retriesOverride = 3, timeoutOverrideMs = 2000)
+        link.sendRequest(WRITE_INIT_TYPE, byteArrayOf(0x01, 0x02) + "PGM".toByteArray(Charsets.US_ASCII), retriesOverride = 3, timeoutOverrideMs = 2000)
+        link.sendRequest(WRITE_INIT_TYPE, byteArrayOf(0x01, 0x03) + "-FI".toByteArray(Charsets.US_ASCII), retriesOverride = 3, timeoutOverrideMs = 2000)
+    }
+
+    /** Enter the recovery session (for ECUs stuck after a failed write). */
+    fun doInitRecover(ecu: HondaEcu) {
+        val link = ecu.link
+        link.sendRequest(RECOVER_INIT_TYPE, byteArrayOf(0x00, 0x01, 0x02), retriesOverride = 3, timeoutOverrideMs = 2000)
+        link.sendRequest(RECOVER_INIT_TYPE, byteArrayOf(0x00, 0x01, 0x03), retriesOverride = 3, timeoutOverrideMs = 2000)
+        link.sendRequest(RECOVER_INIT_TYPE, byteArrayOf(0x00, 0x02, 0x76, 0x03, 0x17), retriesOverride = 3, timeoutOverrideMs = 2000)
+        link.sendRequest(RECOVER_INIT_TYPE, byteArrayOf(0x00, 0x03, 0x75, 0x05, 0x13), retriesOverride = 3, timeoutOverrideMs = 2000)
+    }
+
+    /** Erase sequence before writing blocks. */
+    fun doErase(ecu: HondaEcu, waitSeconds: Double = 12.0, onStatus: ((String) -> Unit)? = null) {
+        val link = ecu.link
+        fun step(data: ByteArray) {
+            link.sendRequest(WRITE_TYPE, data, retriesOverride = 3, timeoutOverrideMs = 2000)
+        }
+
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        onStatus?.invoke("Kasowanie: czekam ${waitSeconds.toInt()} s...")
+        Thread.sleep((waitSeconds * 1000).toLong())
+        step(byteArrayOf(0x01, 0x02))
+        step(byteArrayOf(0x01, 0x03, 0x00, 0x00))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        step(byteArrayOf(0x01, 0x0B, 0x00, 0x00, 0x00, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        step(byteArrayOf(0x01, 0x0E, 0x01, 0x90.toByte()))
+        step(byteArrayOf(0x01, 0x01, 0x01))
+        step(byteArrayOf(0x01, 0x04, 0xFF.toByte()))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        onStatus?.invoke("Kasowanie: potwierdzenie...")
+        while (true) {
+            val r = link.sendRequest(WRITE_TYPE, byteArrayOf(0x01, 0x05), retriesOverride = 3, timeoutOverrideMs = 2000)
+            if (r.rdata.size > 1 && r.rdata[1] == 0x00.toByte()) {
+                break
+            }
+            Thread.sleep(100)
+        }
+        step(byteArrayOf(0x01, 0x01, 0x00))
+    }
+
+    /** Write ROM in 128-byte blocks. */
+    fun writeBlocks(ecu: HondaEcu, image: ByteArray, onProgress: ((Int, Int) -> Unit)? = null) {
+        val link = ecu.link
+        val nBlocks = image.size / 128
+        for (i in 0 until nBlocks) {
+            val startWord = ByteBuffer.allocate(2).order(ByteOrder.BIG_ENDIAN).putShort((8 * i).toShort()).array()
+            val endWord = if (i + 1 < nBlocks) {
+                ByteBuffer.allocate(2).order(ByteOrder.BIG_ENDIAN).putShort((8 * (i + 1)).toShort()).array()
+            } else byteArrayOf(0x00, 0x00)
+
+            val chunk = image.copyOfRange(i * 128, (i + 1) * 128)
+            val x = startWord + chunk + endWord
+            val carry = Frames.checksumCarry(x).toByte()
+            val csum = Frames.checksumHonda(x).toByte()
+            val payload = byteArrayOf(0x01, 0x06) + x + byteArrayOf(carry, csum)
+
+            val result = link.sendRequest(WRITE_TYPE, payload, retriesOverride = 3, timeoutOverrideMs = 2000)
+            if (result.raw.getOrNull(1)?.toInt() != 5) {
+                throw IllegalStateException("Błąd zapisu bloku $i/$nBlocks: ECU odrzucił ramkę")
+            }
+            if (i % 2 == 0) {
+                link.sendRequest(WRITE_TYPE, byteArrayOf(0x01, 0x08), retriesOverride = 2, timeoutOverrideMs = 2000)
+            }
+            onProgress?.invoke(i + 1, nBlocks)
+        }
+    }
+
+    fun doPostWrite(ecu: HondaEcu) {
+        val link = ecu.link
+        fun step(data: ByteArray) {
+            link.sendRequest(WRITE_TYPE, data, retriesOverride = 3, timeoutOverrideMs = 2000)
+        }
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        step(byteArrayOf(0x01, 0x09))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        step(byteArrayOf(0x01, 0x0A))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        step(byteArrayOf(0x01, 0x0C))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+        step(byteArrayOf(0x01, 0x0D))
+        step(byteArrayOf(0x01, 0x01, 0x00))
+    }
+
+    /** Full flash process from bin file. */
+    fun writeFlash(
+        ecu: HondaEcu,
+        binBytes: ByteArray,
+        romSizeKb: Int = 512,
+        fixChecksum: Boolean = false,
+        recoverInit: Boolean = false,
+        onStatus: ((String, Int, Int) -> Unit)? = null,
+    ): WriteReport {
+        val romSize = romSizeKb * 1024
+        val checksumAddress = CHECKSUM_ADDRESSES[romSizeKb] ?: (romSize - 8)
+        if (binBytes.size != romSize) {
+            throw IllegalArgumentException("Rozmiar pliku ${binBytes.size} B różni się od wymaganego $romSize B")
+        }
+
+        val cs = validateRomChecksum(binBytes, checksumAddress)
+        var image = binBytes
+        var checksumFixed = false
+        if (!cs.ok) {
+            if (!fixChecksum) {
+                throw IllegalStateException("Błąd sumy kontrolnej: zapisana 0x%02X, wyliczona 0x%02X".format(cs.stored, cs.computed))
+            }
+            val copy = binBytes.copyOf()
+            copy[checksumAddress] = cs.computed.toByte()
+            image = copy
+            checksumFixed = true
+        }
+
+        ecu.ensureAwake()
+        if (!recoverInit) {
+            securityAccess(ecu)
+        }
+
+        val started = System.currentTimeMillis()
+        onStatus?.invoke(if (recoverInit) "Tryb awaryjny (7B)..." else "Inicjalizacja zapisu...", 0, 100)
+        if (recoverInit) {
+            doInitRecover(ecu)
+        } else {
+            doInitWrite(ecu)
+        }
+
+        doErase(ecu, waitSeconds = 12.0) { msg ->
+            onStatus?.invoke(msg, 5, 100)
+        }
+
+        onStatus?.invoke("Zapisywanie bloków ROM...", 10, 100)
+        writeBlocks(ecu, image) { done, total ->
+            val pct = 10 + (done * 85 / total)
+            onStatus?.invoke("Zapisywanie bloku $done z $total...", pct, 100)
+        }
+
+        onStatus?.invoke("Finalizacja zapisu...", 98, 100)
+        doPostWrite(ecu)
+        onStatus?.invoke("Zakończono pomyślnie!", 100, 100)
+
+        val seconds = (System.currentTimeMillis() - started) / 1000.0
+        return WriteReport(image.size / 128, seconds, checksumFixed)
+    }
+}
