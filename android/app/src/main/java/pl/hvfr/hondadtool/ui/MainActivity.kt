@@ -877,7 +877,7 @@ fun App() {
                         Spacer(Modifier.width(12.dp))
                         Text(
                             "Status: $status",
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f),
@@ -960,7 +960,7 @@ fun App() {
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Log diagnostyczny (błędy)…") },
+                                text = { Text("Log komunikacji") },
                                 onClick = {
                                     menuOpen = false
                                     appLogText = AppLogger.getRecentLog()
@@ -1269,11 +1269,11 @@ fun App() {
                         ctx = ctx,
                         file = f,
                         mime = "text/plain",
-                        title = "Log diagnostyczny aplikacji",
-                        text = "Log diagnostyczny (komunikacja USB / błędy) Honda Diagnostic Tool",
+                        title = "Log komunikacji aplikacji",
+                        text = "Log komunikacji (USB / K-Line) Honda Diagnostic Tool",
                     )
                 } else {
-                    Sharing.shareText(ctx, "Log diagnostyczny", appLogText)
+                    Sharing.shareText(ctx, "Log komunikacji", appLogText)
                 }
             },
             onUploadServer = {
@@ -1371,10 +1371,10 @@ fun LiveTab(
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // -- status: single line (connection buttons live in the top-bar menu) --
+            // -- status: up to 3 lines so long error messages stay fully visible --
             Text(
                 "Status: $status",
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth(),
