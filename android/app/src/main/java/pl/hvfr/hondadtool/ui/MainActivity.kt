@@ -14,7 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,27 +38,37 @@ import pl.hvfr.hondadtool.transport.UsbSerialTransport
 import pl.hvfr.hondadtool.update.Installer
 import pl.hvfr.hondadtool.update.Updater
 import java.io.File
+import kotlin.math.roundToInt
+
+/** How many samples the live loop keeps in memory (~9 min at 150 ms). */
+const val MAX_SAMPLES = 3600
+/** How many samples fit on one chart screen (~22 s at 150 ms). */
+const val CHART_WINDOW = 150
+const val RPM_MAX = 12000f
+val RPM_COLOR = Color(0xFFFF453A)
+val METRIC_COLOR = Color(0xFF0A84FF)
 
 data class LiveSample(
     val rpm: Int, val ect: Double, val tps: Double,
     val map: Int, val bat: Double, val speed: Int, val inj: Double,
 )
 
-/** Second chart: metric selectable by the user next to the fixed RPM chart. */
+/** Second (blue) series on the chart: selectable by the user next to the fixed red RPM. */
 enum class LiveMetric(
     val label: String,
+    val short: String,
     val unit: String,
     val yMin: Float,
     val yMax: Float,
     val decimals: Int,
     val pick: (LiveSample) -> Float,
 ) {
-    ECT("ECT — temperatura cieczy", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
-    TPS("TPS — przepustnica", "%", 0f, 100f, 0, { it.tps.toFloat() }),
-    MAP("MAP — ciśnienie", "mBar", 0f, 1000f, 0, { it.map.toFloat() }),
-    BAT("Akumulator", "V", 8f, 16f, 1, { it.bat.toFloat() }),
-    SPEED("Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
-    INJ("Wtrysk", "ms", 0f, 10f, 1, { it.inj.toFloat() }),
+    ECT("ECT — temperatura cieczy", "ECT", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
+    TPS("TPS — przepustnica", "TPS", "%", 0f, 100f, 0, { it.tps.toFloat() }),
+    MAP("MAP — ciśnienie", "MAP", "mBar", 0f, 1000f, 0, { it.map.toFloat() }),
+    BAT("Akumulator", "Akumulator", "V", 8f, 16f, 1, { it.bat.toFloat() }),
+    SPEED("Prędkość", "Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
+    INJ("Wtrysk", "Wtrysk", "ms", 0f, 10f, 1, { it.inj.toFloat() }),
 }
 
 /** Active ECU session (transport + protocol object) shared by the live loop and DTC read. */
@@ -81,14 +93,21 @@ fun App() {
     var devices by remember { mutableStateOf<List<UsbDevice>>(emptyList()) }
     var dtcs by remember { mutableStateOf<List<Int>>(emptyList()) }
     var samples by remember { mutableStateOf(listOf<LiveSample>()) }
+    var sampleTotal by remember { mutableStateOf(0) }      // absolute samples since connect
     var liveMetric by remember { mutableStateOf(LiveMetric.ECT) }
+
+    // chart view state: pause freezes the chart; samples keep being recorded
+    var chartPaused by remember { mutableStateOf(false) }
+    var chartEndAbs by remember { mutableStateOf(0) }      // absolute index of the window end
 
     var liveSession by remember { mutableStateOf<LiveSession?>(null) }
     var sessionJob by remember { mutableStateOf<Job?>(null) }
     var sessionToken by remember { mutableStateOf(0L) }
     val ioLock = remember { Mutex() }
 
-    // self-update state
+    // self-update state (dialog opened from the top-bar menu)
+    var menuOpen by remember { mutableStateOf(false) }
+    var showUpdates by remember { mutableStateOf(false) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
     var updateStatus by remember { mutableStateOf("") }
@@ -112,6 +131,9 @@ fun App() {
         busy = false
         status = "rozłączono"
         samples = emptyList()
+        sampleTotal = 0
+        chartEndAbs = 0
+        chartPaused = false
     }
 
     fun connect(useSim: Boolean, device: UsbDevice?) {
@@ -157,7 +179,11 @@ fun App() {
                                 inj = d["injector_ms"] ?: 0.0,
                             )
                             withContext(Dispatchers.Main) {
-                                samples = (samples + s).takeLast(600)
+                                // data is ALWAYS recorded; the chart only follows when not paused
+                                val next = samples + s
+                                sampleTotal += 1
+                                samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                if (!chartPaused) chartEndAbs = sampleTotal
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -201,6 +227,16 @@ fun App() {
                 busy = false
             }
         }
+    }
+
+    fun toggleChartPause() {
+        chartPaused = !chartPaused
+        if (!chartPaused) chartEndAbs = sampleTotal   // resume: jump back to live
+    }
+
+    fun seekChart(endAbs: Int) {
+        chartPaused = true                            // touching the scrollbar auto-pauses
+        chartEndAbs = endAbs.coerceIn(0, sampleTotal)
     }
 
     fun checkUpdates(silent: Boolean) {
@@ -284,7 +320,27 @@ fun App() {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Honda Diagnostic Tool") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Honda Diagnostic Tool") },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Text("⋮", fontSize = 24.sp)
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Aktualizacje…") },
+                                onClick = {
+                                    menuOpen = false
+                                    showUpdates = true
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        },
         bottomBar = {
             NavigationBar {
                 listOf("LIVE", "DTC").forEachIndexed { i, label ->
@@ -307,9 +363,13 @@ fun App() {
             when (tab) {
                 0 -> LiveTab(
                     samples = samples,
+                    sampleTotal = sampleTotal,
+                    chartEndAbs = chartEndAbs,
+                    chartPaused = chartPaused,
+                    onTogglePause = { toggleChartPause() },
+                    onSeek = { seekChart(it) },
                     liveMetric = liveMetric,
                     onMetricChange = { liveMetric = it },
-                    versionName = BuildConfig.VERSION_NAME,
                     devices = devices,
                     connected = connected,
                     busy = busy,
@@ -318,28 +378,86 @@ fun App() {
                     onConnectSim = { connect(true, null) },
                     onConnectUsb = { connect(false, it) },
                     onDisconnect = { disconnect() },
-                    updateChecking = updateChecking,
-                    updateInfo = updateInfo,
-                    updateStatus = updateStatus,
-                    updateProgress = updateProgress,
-                    updateBusy = updateBusy,
-                    hasApk = downloadedApk?.isFile == true,
-                    onCheckUpdate = { checkUpdates(silent = false) },
-                    onDownloadUpdate = { downloadUpdate() },
-                    onInstallUpdate = { installDownloaded() },
                 )
                 else -> DtcTab(connected, dtcs, onRead = { readDtcs() })
             }
         }
+    }
+
+    // -- updates dialog (opened from the top-bar menu) ------------------------
+    val info = updateInfo
+    if (showUpdates) {
+        AlertDialog(
+            onDismissRequest = { showUpdates = false },
+            title = { Text("Aktualizacje") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Zainstalowana wersja: ${BuildConfig.VERSION_NAME}")
+                    if (updateStatus.isNotEmpty()) {
+                        Text(updateStatus, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (updateProgress in 0..100) {
+                        LinearProgressIndicator(
+                            progress = { updateProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (info != null) {
+                        val notes = info.notesPl.ifBlank { info.notesEn }
+                        if (notes.isNotBlank()) {
+                            Text(notes, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text(
+                        "Źródło: http://88.156.223.110/android/ (weryfikacja SHA-256). " +
+                            "Android poprosi o zgodę na instalację nieznanej aplikacji.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { checkUpdates(silent = false) },
+                        enabled = !updateChecking,
+                    ) {
+                        Text(if (updateChecking) "Sprawdzam..." else "Sprawdź aktualizacje")
+                    }
+                    if (info != null) {
+                        Button(
+                            onClick = {
+                                if (downloadedApk?.isFile == true) installDownloaded() else downloadUpdate()
+                            },
+                            enabled = !updateBusy,
+                        ) {
+                            Text(
+                                when {
+                                    downloadedApk?.isFile == true -> "Zainstaluj ${info.version}"
+                                    updateBusy -> "Pobieram..."
+                                    else -> "Pobierz ${info.version}"
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUpdates = false }) { Text("Zamknij") }
+            },
+        )
     }
 }
 
 @Composable
 fun LiveTab(
     samples: List<LiveSample>,
+    sampleTotal: Int,
+    chartEndAbs: Int,
+    chartPaused: Boolean,
+    onTogglePause: () -> Unit,
+    onSeek: (Int) -> Unit,
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
-    versionName: String,
     devices: List<UsbDevice>,
     connected: Boolean,
     busy: Boolean,
@@ -348,19 +466,10 @@ fun LiveTab(
     onConnectSim: () -> Unit,
     onConnectUsb: (UsbDevice) -> Unit,
     onDisconnect: () -> Unit,
-    updateChecking: Boolean,
-    updateInfo: Updater.UpdateInfo?,
-    updateStatus: String,
-    updateProgress: Int,
-    updateBusy: Boolean,
-    hasApk: Boolean,
-    onCheckUpdate: () -> Unit,
-    onDownloadUpdate: () -> Unit,
-    onInstallUpdate: () -> Unit,
 ) {
     val last = samples.lastOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // -- connection controls (moved here from the old Connection tab) ------
+        // -- connection controls ----------------------------------------------
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Status: $status", style = MaterialTheme.typography.titleMedium)
@@ -419,188 +528,215 @@ fun LiveTab(
             }
         }
 
-        // -- chart 1: RPM ------------------------------------------------------
-        LiveChart(
-            title = "RPM",
-            unit = "obr/min",
-            values = samples.map { it.rpm.toFloat() },
-            yMin = 0f,
-            yMax = 12000f,
-            decimals = 0,
-            color = Color(0xFF1C6DD0),
-        )
-
-        // -- chart 2: selectable metric ---------------------------------------
-        var menuOpen by remember { mutableStateOf(false) }
+        // -- second (blue) value selector -------------------------------------
+        var metricMenuOpen by remember { mutableStateOf(false) }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Drugi wykres:", style = MaterialTheme.typography.labelLarge)
+            Text("Druga wartość:", style = MaterialTheme.typography.labelLarge)
             Box {
-                OutlinedButton(onClick = { menuOpen = true }) {
-                    Text("${liveMetric.label} ▾")
+                OutlinedButton(onClick = { metricMenuOpen = true }) {
+                    Text("${liveMetric.short} ▾")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = metricMenuOpen, onDismissRequest = { metricMenuOpen = false }) {
                     LiveMetric.entries.forEach { m ->
                         DropdownMenuItem(
                             text = { Text(m.label) },
                             onClick = {
                                 onMetricChange(m)
-                                menuOpen = false
+                                metricMenuOpen = false
                             },
                         )
                     }
                 }
             }
         }
-        LiveChart(
-            title = liveMetric.label,
-            unit = liveMetric.unit,
-            values = samples.map { liveMetric.pick(it) },
-            yMin = liveMetric.yMin,
-            yMax = liveMetric.yMax,
-            decimals = liveMetric.decimals,
-            color = Color(0xFFD0581C),
-        )
 
-        // -- self-update card ------------------------------------------------
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "Aktualizacje — zainstalowana wersja $versionName",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                if (updateStatus.isNotEmpty()) {
-                    Text(updateStatus, style = MaterialTheme.typography.bodySmall)
-                }
-                if (updateProgress in 0..100) {
-                    LinearProgressIndicator(
-                        progress = { updateProgress / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(onClick = onCheckUpdate, enabled = !updateChecking) {
-                        Text(if (updateChecking) "Sprawdzam..." else "Sprawdź aktualizacje")
-                    }
-                    if (updateInfo != null) {
-                        Button(
-                            onClick = if (hasApk) onInstallUpdate else onDownloadUpdate,
-                            enabled = !updateBusy,
-                        ) {
-                            Text(
-                                when {
-                                    hasApk -> "Zainstaluj ${updateInfo.version}"
-                                    updateBusy -> "Pobieram..."
-                                    else -> "Pobierz ${updateInfo.version}"
-                                }
-                            )
-                        }
-                    }
-                }
-                if (updateInfo != null) {
-                    val notes = updateInfo.notesPl.ifBlank { updateInfo.notesEn }
-                    if (notes.isNotBlank()) {
-                        Text(notes, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Text(
-                    "Aktualizacje pochodzą z http://88.156.223.110/android/ (weryfikacja SHA-256). " +
-                        "Android poprosi o zgodę na instalację nieznanej aplikacji.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+        // -- one chart: red RPM + blue selected value, pause + scrollbar ------
+        DualLiveChart(
+            samples = samples,
+            totalSamples = sampleTotal,
+            endAbs = chartEndAbs,
+            paused = chartPaused,
+            metric = liveMetric,
+            onTogglePause = onTogglePause,
+            onSeek = onSeek,
+        )
     }
 }
 
 /**
- * Line chart with visible axes, grid and tick labels (min/mid/max values on the
- * Y axis, "oldest -> now" on X). Shows the last 150 samples.
+ * Single chart on a black background with two Y axes:
+ *  - red  = RPM (left axis, 0..RPM_MAX)
+ *  - blue = selected metric (right axis, its own range/unit)
+ *
+ * Shows a window of CHART_WINDOW samples ending at [endAbs] (or at the newest
+ * sample when not paused). Pause / "Wznów" button + horizontal scrollbar
+ * (touching the scrollbar auto-pauses; recording keeps running in background).
  */
 @Composable
-fun LiveChart(
-    title: String,
-    unit: String,
-    values: List<Float>,
-    yMin: Float,
-    yMax: Float,
-    decimals: Int,
-    color: Color,
+fun DualLiveChart(
+    samples: List<LiveSample>,
+    totalSamples: Int,
+    endAbs: Int,
+    paused: Boolean,
+    metric: LiveMetric,
+    onTogglePause: () -> Unit,
+    onSeek: (Int) -> Unit,
 ) {
-    val shown = values.takeLast(150)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(10.dp)) {
-            Text("$title [$unit]", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth().height(170.dp)) {
-                // Y axis labels: yMax at top, yMin at bottom (5 ticks)
+    val base = (totalSamples - samples.size).coerceAtLeast(0)
+    val lo = minOf(totalSamples, base + CHART_WINDOW)
+    val hi = totalSamples
+    val curEnd = (if (paused) endAbs else totalSamples).coerceIn(lo, hi)
+    val winStart = maxOf(base, curEnd - CHART_WINDOW)
+    val from = (winStart - base).coerceIn(0, samples.size)
+    val to = (curEnd - base).coerceIn(from, samples.size)
+    val shown = if (to > from) samples.subList(from, to) else emptyList()
+    val rpmVals = shown.map { it.rpm.toFloat() }
+    val metVals = shown.map { metric.pick(it) }
+
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Black),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("■ RPM", color = RPM_COLOR, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "■ ${metric.short} [${metric.unit}]",
+                    color = METRIC_COLOR,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(Modifier.weight(1f))
+                if (paused) {
+                    Text("PAUZA", color = Color(0xFFFFD60A), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().height(190.dp)) {
+                // left axis: RPM (red)
                 Column(
-                    Modifier.fillMaxHeight().width(46.dp),
+                    Modifier.fillMaxHeight().width(42.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End,
                 ) {
                     for (i in 4 downTo 0) {
-                        val v = yMin + (yMax - yMin) * (i / 4f)
                         Text(
-                            "%.${decimals}f".format(v),
+                            "%.0f".format(RPM_MAX * i / 4f),
+                            color = RPM_COLOR,
                             fontSize = 10.sp,
-                            color = Color(0xFF666666),
                         )
                     }
                 }
                 Spacer(Modifier.width(4.dp))
                 Canvas(Modifier.weight(1f).fillMaxHeight()) {
-                    val axisColor = Color(0xFF444444)
-                    val gridColor = Color(0x22666666)
                     val w = size.width
                     val h = size.height
-                    // horizontal grid + Y ticks (4 intervals)
-                    for (i in 0..4) {
+                    val grid = Color(0x33FFFFFF)
+                    val axisColor = Color(0xCCFFFFFF)
+                    for (i in 1..3) {
                         val y = h * i / 4f
-                        if (i in 1..3) drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
-                        drawLine(axisColor, Offset(0f, y), Offset(7f, y), strokeWidth = 2f)
-                    }
-                    // vertical grid + X ticks
-                    for (i in 0..4) {
+                        drawLine(grid, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
                         val x = w * i / 4f
-                        if (i in 1..3) drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
-                        drawLine(axisColor, Offset(x, h), Offset(x, h - 7f), strokeWidth = 2f)
+                        drawLine(grid, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
                     }
-                    // axes: Y (left) and X (bottom)
-                    drawLine(axisColor, Offset(0f, 0f), Offset(0f, h), strokeWidth = 2.5f)
-                    drawLine(axisColor, Offset(0f, h), Offset(w, h), strokeWidth = 2.5f)
+                    drawRect(axisColor, topLeft = Offset.Zero, size = Size(w, h), style = Stroke(width = 2f))
 
-                    if (shown.size >= 2) {
-                        val n = shown.size
-                        val span = (yMax - yMin).coerceAtLeast(1f)
+                    if (rpmVals.size >= 2) {
+                        val n = rpmVals.size
+                        val span = (metric.yMax - metric.yMin).coerceAtLeast(1f)
                         fun px(i: Int) = w * i / (n - 1).toFloat()
-                        fun py(v: Float) = h - ((v - yMin) / span).coerceIn(0f, 1f) * h
+                        fun pyRpm(v: Float) = h - (v / RPM_MAX).coerceIn(0f, 1f) * h
+                        fun pyMet(v: Float) = h - ((v - metric.yMin) / span).coerceIn(0f, 1f) * h
                         for (i in 1 until n) {
                             drawLine(
-                                color,
-                                Offset(px(i - 1), py(shown[i - 1])),
-                                Offset(px(i), py(shown[i])),
-                                strokeWidth = 2.5f,
+                                RPM_COLOR,
+                                Offset(px(i - 1), pyRpm(rpmVals[i - 1])),
+                                Offset(px(i), pyRpm(rpmVals[i])),
+                                strokeWidth = 3f,
                             )
                         }
-                        drawCircle(color, radius = 4f, center = Offset(px(n - 1), py(shown[n - 1])))
+                        for (i in 1 until n) {
+                            drawLine(
+                                METRIC_COLOR,
+                                Offset(px(i - 1), pyMet(metVals[i - 1])),
+                                Offset(px(i), pyMet(metVals[i])),
+                                strokeWidth = 3f,
+                            )
+                        }
+                        drawCircle(RPM_COLOR, radius = 4f, center = Offset(px(n - 1), pyRpm(rpmVals[n - 1])))
+                        drawCircle(METRIC_COLOR, radius = 4f, center = Offset(px(n - 1), pyMet(metVals[n - 1])))
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                // right axis: selected metric (blue)
+                Column(
+                    Modifier.fillMaxHeight().width(44.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    for (i in 4 downTo 0) {
+                        val v = metric.yMin + (metric.yMax - metric.yMin) * (i / 4f)
+                        Text(
+                            "%.${metric.decimals}f".format(v),
+                            color = METRIC_COLOR,
+                            fontSize = 10.sp,
+                        )
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 50.dp, top = 2.dp)) {
-                Text(
-                    if (shown.size > 1) "−${shown.size} próbek" else "brak danych",
-                    fontSize = 10.sp,
-                    color = Color(0xFF666666),
-                )
+
+            Row(Modifier.fillMaxWidth().padding(start = 46.dp, end = 48.dp)) {
+                Text("−${shown.size} próbek", color = Color(0xFFAAAAAA), fontSize = 10.sp)
                 Spacer(Modifier.weight(1f))
-                Text("teraz", fontSize = 10.sp, color = Color(0xFF666666))
+                Text("teraz", color = Color(0xFFAAAAAA), fontSize = 10.sp)
             }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = onTogglePause, enabled = totalSamples > 0) {
+                    Text(if (paused) "▶ Wznów" else "⏸ Pauza")
+                }
+                if (hi > lo) {
+                    Slider(
+                        value = curEnd.toFloat(),
+                        onValueChange = { onSeek(it.roundToInt()) },
+                        valueRange = lo.toFloat()..hi.toFloat(),
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = METRIC_COLOR,
+                            inactiveTrackColor = Color(0xFF555555),
+                        ),
+                    )
+                } else {
+                    Slider(
+                        value = 0f,
+                        onValueChange = {},
+                        valueRange = 0f..1f,
+                        enabled = false,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = METRIC_COLOR,
+                            inactiveTrackColor = Color(0xFF555555),
+                        ),
+                    )
+                }
+            }
+            Text(
+                "Próbki w buforze: ${samples.size} / $MAX_SAMPLES",
+                color = Color(0xFFAAAAAA),
+                fontSize = 10.sp,
+            )
         }
     }
 }

@@ -9,10 +9,10 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 
 ## Zakres MVP
 - Połączenie (przyciski w zakładce **LIVE**): FTDI przez OTG lub wbudowany **SYMULATOR** (fazy jazdy) — działa bez kabla i bez ECU
-- LIVE (zakładka): kafelki + **dwa wykresy z osiami i podziałką**: RPM (0–12000 obr/min) oraz drugi do wyboru (ECT / TPS / MAP / Akumulator / Prędkość / Wtrysk)
+- LIVE (zakładka): kafelki + **jeden wykres na czarnym tle** z dwiema seriami i osobnymi osiami: RPM — czerwony (lewa oś 0–12000 obr/min), druga wybrana wartość — niebieski (prawa oś: ECT / TPS / MAP / Akumulator / Prędkość / Wtrysk)
+- Wykres: przycisk **⏸ Pauza / ▶ Wznów** + **poziomy suwak przewijania** (ruch suwakiem sam włącza pauzę; próbki dalej się rejestrują, wykres stoi); bufor 3600 próbek (~9 min), okno 150 próbek (~22 s)
 - DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję)
-- **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + przycisk
-  „Sprawdź aktualizacje” na dole zakładki LIVE → pobranie APK z SHA-256 → systemowy instalator
+- **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`

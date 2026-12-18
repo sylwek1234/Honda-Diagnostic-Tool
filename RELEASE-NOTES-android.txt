@@ -1,4 +1,5 @@
-Wersja 0.9.37 (UI Androida):
-- przyciski połączenia (Odśwież, SYMULATOR, lista USB, Rozłącz) przeniesione z zakładki Połączenie do zakładki LIVE (zakładka Połączenie usunięta)
-- dwa wykresy w zakładce LIVE z widocznymi osiami, siatką i podziałką: RPM (0–12000) oraz drugi do wyboru (ECT, TPS, MAP, Akumulator, Prędkość, Wtrysk)
-- kartę Aktualizacje przeniesiono na dół zakładki LIVE
+Wersja 0.9.38 (UI Androida):
+- Aktualizacje przeniesione z zakładki LIVE do menu (⋮ w górnym pasku → „Aktualizacje…” otwiera okno z wersją, statusem, notatkami i przyciskami Sprawdź/Pobierz/Zainstaluj)
+- jeden wykres na czarnym tle z dwiema seriami: RPM — czerwony (lewa oś 0–12000), druga wybrana wartość — niebieski (prawa oś z własną podziałką)
+- przycisk ⏸ Pauza / ▶ Wznów oraz poziomy suwak przewijania wykresu (ruch suwakiem automatycznie włącza pauzę; dane nadal są rejestrowane w tle, wykres stoi)
+- bufor próbek 3600 (~9 min przy 150 ms), okno wykresu 150 próbek (~22 s)
