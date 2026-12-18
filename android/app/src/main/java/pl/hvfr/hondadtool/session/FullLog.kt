@@ -1,7 +1,22 @@
 package pl.hvfr.hondadtool.session
 
 import pl.hvfr.hondadtool.core.DtcDb
+import java.io.File
 import java.util.Locale
+
+/** Text log files kept on disk (default on; can be disabled in Settings). */
+class LogArchive(val dir: File) {
+    fun fileFor(id: Long): File = File(dir, logFileName(id))
+
+    fun save(session: SavedSession, appVersion: String, generated: String = nowStamp()): File {
+        dir.mkdirs()
+        val f = fileFor(session.meta.id)
+        f.writeText(FullLog.build(session, appVersion, generated), Charsets.UTF_8)
+        return f
+    }
+}
+
+fun logFileName(id: Long): String = "session_$id.log"
 
 /** Human-readable full session log (metadata + DTC events + every sample). */
 object FullLog {

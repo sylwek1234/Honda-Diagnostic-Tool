@@ -37,18 +37,23 @@ class UsbSerialTransport(
     override fun open() {
         if (isOpen) return
         val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
-            ?: throw KLineOpenError("no USB-serial driver for ${device.deviceName}")
+            ?: throw KLineOpenError("brak sterownika USB dla ${device.deviceName}")
         val connection = manager.openDevice(device)
-            ?: throw KLineOpenError("USB permission not granted for ${device.deviceName}")
+            ?: throw KLineOpenError("Brak zgody na USB dla ${device.deviceName} (odłącz i podłącz kabel OTG, aby Android zapytał o zgodę)")
         val p = driver.ports[0]
         p.open(connection)
         p.setParameters(baudrate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+        runCatching { p.dtr = true }
+        runCatching { p.rts = true }
+        runCatching { p.purgeHwBuffers(true, true) }
         port = p
     }
 
     override fun close() {
         port?.let { p ->
             try {
+                runCatching { p.dtr = false }
+                runCatching { p.rts = false }
                 p.close()
             } catch (_: Exception) {
             }
@@ -58,6 +63,7 @@ class UsbSerialTransport(
 
     override fun write(data: ByteArray) {
         val p = port ?: throw KLineOpenError("transport not open")
+        runCatching { p.purgeHwBuffers(true, false) }
         p.write(data, 1000)
         // Let the transmission drain before reading the reply/echo.
         Thread.sleep((data.size * BYTE_TIME_MS * 1.2 + 2).toLong())
@@ -66,20 +72,36 @@ class UsbSerialTransport(
     override fun read(n: Int, timeoutMs: Int): ByteArray {
         val p = port ?: throw KLineOpenError("transport not open")
         val buf = ByteArray(n)
+        val slice = ByteArray(n)
+        val deadline = System.currentTimeMillis() + timeoutMs
         var got = 0
-        try {
-            got = p.read(buf, n, maxOf(timeoutMs, 10))
-        } catch (_: Exception) {
+        while (got < n) {
+            val remainMs = (deadline - System.currentTimeMillis()).toInt()
+            if (remainMs <= 0) break
+            val readNow = try {
+                p.read(slice, maxOf(remainMs, 10))
+            } catch (_: Exception) {
+                0
+            }
+            if (readNow <= 0) {
+                Thread.sleep(2)
+            } else {
+                val take = minOf(readNow, n - got)
+                System.arraycopy(slice, 0, buf, got, take)
+                got += take
+            }
         }
         return buf.copyOf(got.coerceAtLeast(0))
     }
 
     override fun wakePulse() {
         val p = port ?: throw KLineOpenError("transport not open")
+        runCatching { p.purgeHwBuffers(true, true) }
         p.setBreak(true)
         Thread.sleep(BREAK_MS.toLong())
         p.setBreak(false)
         Thread.sleep(WAKE_HIGH_MS.toLong())
+        runCatching { p.purgeHwBuffers(true, true) }
     }
 }
 

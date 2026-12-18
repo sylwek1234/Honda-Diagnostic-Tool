@@ -1,8 +1,8 @@
-Wersja 0.9.43 (sesje, historia, pełny log, udostępnianie DTC):
-- automatyczny zapis sesji live (próbki, metadane, zdarzenia DTC) do historii w formacie .hvfr zgodnym z wersją Windows; zapis przy rozłączeniu, cykliczny checkpoint i ręcznie „Zapisz sesję” w menu ⋮
-- menu ⋮: „Zapisz sesję”, „Historia sesji…”, „Pełny log sesji (udostępnij)”
-- Historia sesji: lista zapisanych sesji z liczbą próbek i DTC oraz przyciski Odtwórz, Udostępnij (.hvfr) i Pełny log
-- odtwarzanie zapisanej sesji na wykresie i parametrach: Pauza/Wznów, Stop, suwak przewijania przez całą sesję, tempo wg mediany odstępów próbek
-- pełny log sesji (tekst): metadane, zdarzenia DTC z opisami, wszystkie próbki ze znacznikami czasu; udostępnianie przez systemowy arkusz (FileProvider)
-- DTC: przycisk „Udostępnij DTC” (raport z kodami, hex i opisami) oraz opisy kodów na liście
-- testy JVM: 23/23 (7 FramesTest + 9 UpdaterTest + 7 SessionTest)
+Wersja 0.9.44 (naprawa połączenia USB, menu, Ustawienia, styl wykresu):
+- naprawa połączenia z motocyklem przez USB-OTG/FTDI: pętla czytania z obsługą fragmentarycznych pakietów USB, sterowanie liniami DTR/RTS i czyszczenie buforów sprzętowych FTDI po impulsie budzenia (wake-pulse)
+- zapisywanie sesji włączone na stałe (domyślnie ON) z możliwością wyłączenia w nowym oknie Ustawień
+- zapisywanie pełnego logu tekstowego sesji włączone na stałe (domyślnie ON, zapis do pamięci urządzenia) z możliwością wyłączenia w Ustawieniach
+- nowe menu ⋮: na 1. pozycji „Połącz z ECU” (automatyczne wykrycie podłączonego kabla FTDI), na 2. „Symulator”, 3. „Ustawienia…”, 4. „Aktualizacje…”
+- zmiana koloru przycisków na wykresie: neutralny grafit (Color(0xFF2C2C2E)), usunięty fioletowy odcień
+- etykieta drugiej wybranej wartości nad wykresem wyrównana do prawej krawędzi
+- ukryty napis „Próbki w buforze” pod wykresem

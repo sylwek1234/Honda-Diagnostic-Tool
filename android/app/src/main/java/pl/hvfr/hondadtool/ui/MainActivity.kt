@@ -48,6 +48,7 @@ import pl.hvfr.hondadtool.core.KLineLink
 import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
 import pl.hvfr.hondadtool.session.FullLog
+import pl.hvfr.hondadtool.session.LogArchive
 import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.SavedSession
 import pl.hvfr.hondadtool.session.SessionMeta
@@ -71,6 +72,9 @@ const val CHART_WINDOW = 150
 const val RPM_MAX = 12000f
 val RPM_COLOR = Color(0xFFFF453A)
 val METRIC_COLOR = Color(0xFF0A84FF)
+/** Neutral dark slate for buttons and controls on the chart (replaces violet/purple). */
+val BUTTON_BG = Color(0xFF2C2C2E)
+val BUTTON_CONTENT = Color(0xFFFFFFFF)
 /** Slightly rounded corners for all buttons (instead of pill-shaped defaults). */
 val BUTTON_SHAPE = RoundedCornerShape(8.dp)
 
@@ -191,6 +195,11 @@ fun App() {
 
     // persistent session history (filesDir/sessions/*.hvfr) + replay state
     val sessionStore = remember { SessionStore(File(ctx.filesDir, "sessions"), BuildConfig.VERSION_NAME) }
+    val logArchive = remember { LogArchive(File(ctx.filesDir, "logs")) }
+    val prefs = remember { ctx.getSharedPreferences("hvfr_settings", Context.MODE_PRIVATE) }
+    var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
+    var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
+    var showSettings by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
     var dtcRead by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -214,12 +223,20 @@ fun App() {
         devices = runCatching { UsbSerialTransport.listAdapters(ctx) }.getOrElse { emptyList() }
     }
 
+    suspend fun persistSnapshot(snap: SavedSession, withLog: Boolean) {
+        sessionStore.save(snap)
+        if (withLog) {
+            logArchive.save(snap, BuildConfig.VERSION_NAME)
+        }
+    }
+
     /** Snapshot [rec] on the main thread and persist it in the background. */
     fun scheduleSave(rec: SessionRecorder, ended: String?, announce: Boolean) {
         val snap = rec.toSession(ended)
+        val withLog = saveLogs
         scope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) { sessionStore.save(snap) }
+                withContext(Dispatchers.IO) { persistSnapshot(snap, withLog) }
             }
             if (announce) {
                 result.onSuccess {
@@ -240,7 +257,7 @@ fun App() {
         runCatching { s?.transport?.close() }
         val rec = recorder
         recorder = null
-        if (rec != null && (rec.samples.isNotEmpty() || rec.dtcEvents.isNotEmpty())) {
+        if (saveSessions && rec != null && (rec.samples.isNotEmpty() || rec.dtcEvents.isNotEmpty())) {
             scheduleSave(rec, nowStamp(), announce = false)
         }
         connected = false
@@ -250,6 +267,131 @@ fun App() {
         sampleTotal = 0
         chartEndAbs = 0
         chartPaused = false
+    }
+
+    fun connect(useSim: Boolean, device: UsbDevice?) {
+        if (busy) return
+        disconnect()
+        val recordSessions = saveSessions
+        val token = System.nanoTime()
+        sessionToken = token
+        busy = true
+        status = if (useSim) "łączę z symulatorem..." else "łączę USB..."
+        sessionJob = scope.launch {
+            try {
+                val transport: Transport = if (useSim) {
+                    SimTransport()
+                } else {
+                    val manager =
+                        ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
+                    UsbSerialTransport(manager, device ?: throw IllegalStateException("brak urządzenia USB"))
+                }
+                withContext(Dispatchers.IO) {
+                    transport.open()
+                    val ecu = HondaEcu(KLineLink(transport))
+                    if (!ecu.wakeAndInit()) {
+                        throw IllegalStateException("ECU nie odpowiedział (czy zapłon jest ON?)")
+                    }
+                    val table = ecu.detectLiveTable()
+                    val ecm = runCatching {
+                        ecu.ecmId().joinToString(" ") { "%02X".format(it) }
+                    }.getOrDefault("")
+                    val rec = if (recordSessions) {
+                        sessionStore.newRecorder(if (useSim) "SYMULATOR" else "USB", ecm)
+                    } else null
+                    val session = LiveSession(transport, ecu)
+                    withContext(Dispatchers.Main) {
+                        liveSession = session
+                        recorder = rec
+                        connected = true
+                        busy = false
+                        status = "połączono (${if (useSim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
+                    }
+                    while (isActive) {
+                        try {
+                            val d = ioLock.withLock { ecu.readLive() }
+                            val s = LiveSample(
+                                rpm = (d["rpm"] ?: 0.0).toInt(),
+                                ect = d["ect_c"] ?: 0.0,
+                                tps = d["throttle_pct"] ?: 0.0,
+                                map = (d["map_mbar"] ?: 0.0).toInt(),
+                                bat = d["battery_v"] ?: 0.0,
+                                speed = (d["speed_kmh"] ?: 0.0).toInt(),
+                                inj = d["injector_ms"] ?: 0.0,
+                                ign = d["ignition_deg"] ?: 0.0,
+                            )
+                            val ts = System.currentTimeMillis() / 1000.0
+                            withContext(Dispatchers.Main) {
+                                if (saveSessions && rec != null && recorder === rec) {
+                                    // data is ALWAYS recorded; the paused view is never touched here
+                                    rec.samples.add(s.toRecord(ts))
+                                    val next = samples + s
+                                    sampleTotal += 1
+                                    samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                    // periodic checkpoint so a killed app keeps most of the session
+                                    if (rec.samples.size % 100 == 0) {
+                                        val snap = rec.toSession(ended = null)
+                                        val withLog = saveLogs
+                                        scope.launch(Dispatchers.IO) {
+                                            runCatching { persistSnapshot(snap, withLog) }
+                                        }
+                                    }
+                                } else {
+                                    val next = samples + s
+                                    sampleTotal += 1
+                                    samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            try {
+                                ecu.wakeAndInit()
+                            } catch (_: Exception) {
+                            }
+                        }
+                        delay(150)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    val r = recorder
+                    recorder = null
+                    if (saveSessions && r != null && (r.samples.isNotEmpty() || r.dtcEvents.isNotEmpty())) {
+                        scheduleSave(r, nowStamp(), announce = false)
+                    }
+                    status = "BŁĄD: ${e.message?.take(120)}"
+                    connected = false
+                    liveSession = null
+                }
+            } finally {
+                if (sessionToken == token) busy = false
+            }
+        }
+    }
+
+    fun connectUsb() {
+        if (busy) return
+        val found = runCatching { UsbSerialTransport.listAdapters(ctx) }.getOrElse { emptyList() }
+        devices = found
+        val dev = found.firstOrNull()
+        if (dev == null) {
+            status = "Nie znaleziono adaptera FTDI — podłącz kabel USB-OTG i spróbuj ponownie"
+        } else {
+            connect(useSim = false, device = dev)
+        }
+    }
+
+    fun updateSaveSessions(value: Boolean) {
+        saveSessions = value
+        prefs.edit().putBoolean("save_sessions", value).apply()
+    }
+
+    fun updateSaveLogs(value: Boolean) {
+        saveLogs = value
+        prefs.edit().putBoolean("save_logs", value).apply()
     }
 
     fun refreshHistory() {
@@ -373,7 +515,8 @@ fun App() {
     fun saveActiveSession() {
         val rec = recorder
         if (rec == null) {
-            status = "Brak aktywnej sesji — połącz się, aby nagrać sesję"
+            status = if (!saveSessions) "Zapis sesji wyłączony w Ustawieniach"
+            else "Brak aktywnej sesji — połącz się, aby nagrać sesję"
             return
         }
         scheduleSave(rec, if (connected) null else nowStamp(), announce = true)
@@ -398,101 +541,6 @@ fun App() {
                 status = "Brak zapisanych sesji do pełnego logu"
             } else {
                 shareFullLog(latest)
-            }
-        }
-    }
-
-    fun connect(useSim: Boolean, device: UsbDevice?) {
-        if (busy) return
-        disconnect()
-        val token = System.nanoTime()
-        sessionToken = token
-        busy = true
-        status = if (useSim) "łączę z symulatorem..." else "łączę USB..."
-        sessionJob = scope.launch {
-            try {
-                val transport: Transport = if (useSim) {
-                    SimTransport()
-                } else {
-                    val manager =
-                        ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
-                    UsbSerialTransport(manager, device ?: throw IllegalStateException("brak urządzenia USB"))
-                }
-                withContext(Dispatchers.IO) {
-                    transport.open()
-                    val ecu = HondaEcu(KLineLink(transport))
-                    if (!ecu.wakeAndInit()) {
-                        throw IllegalStateException("ECU nie odpowiedział (czy zapłon jest ON?)")
-                    }
-                    val table = ecu.detectLiveTable()
-                    val ecm = runCatching {
-                        ecu.ecmId().joinToString(" ") { "%02X".format(it) }
-                    }.getOrDefault("")
-                    val rec = sessionStore.newRecorder(if (useSim) "SYMULATOR" else "USB", ecm)
-                    val session = LiveSession(transport, ecu)
-                    withContext(Dispatchers.Main) {
-                        liveSession = session
-                        recorder = rec
-                        connected = true
-                        busy = false
-                        status = "połączono (${if (useSim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
-                    }
-                    while (isActive) {
-                        try {
-                            val d = ioLock.withLock { ecu.readLive() }
-                            val s = LiveSample(
-                                rpm = (d["rpm"] ?: 0.0).toInt(),
-                                ect = d["ect_c"] ?: 0.0,
-                                tps = d["throttle_pct"] ?: 0.0,
-                                map = (d["map_mbar"] ?: 0.0).toInt(),
-                                bat = d["battery_v"] ?: 0.0,
-                                speed = (d["speed_kmh"] ?: 0.0).toInt(),
-                                inj = d["injector_ms"] ?: 0.0,
-                                ign = d["ignition_deg"] ?: 0.0,
-                            )
-                            val ts = System.currentTimeMillis() / 1000.0
-                            withContext(Dispatchers.Main) {
-                                if (recorder === rec) {
-                                    // data is ALWAYS recorded; the paused view is never touched here
-                                    rec.samples.add(s.toRecord(ts))
-                                    val next = samples + s
-                                    sampleTotal += 1
-                                    samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
-                                    // periodic checkpoint so a killed app keeps most of the session
-                                    if (rec.samples.size % 100 == 0) {
-                                        val snap = rec.toSession(ended = null)
-                                        scope.launch(Dispatchers.IO) {
-                                            runCatching { sessionStore.save(snap) }
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            try {
-                                ecu.wakeAndInit()
-                            } catch (_: Exception) {
-                            }
-                        }
-                        delay(150)
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    val r = recorder
-                    recorder = null
-                    if (r != null && (r.samples.isNotEmpty() || r.dtcEvents.isNotEmpty())) {
-                        scheduleSave(r, nowStamp(), announce = false)
-                    }
-                    status = "BŁĄD: ${e.message?.take(120)}"
-                    connected = false
-                    liveSession = null
-                }
-            } finally {
-                if (sessionToken == token) busy = false
             }
         }
     }
@@ -656,13 +704,14 @@ fun App() {
                             Text("⋮", fontSize = if (landscape) 20.sp else 24.sp)
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            // 1. Połącz z ECU / Rozłącz
                             if (!connected) {
                                 DropdownMenuItem(
-                                    text = { Text("SYMULATOR") },
+                                    text = { Text("Połącz z ECU") },
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
-                                        connect(true, null)
+                                        connectUsb()
                                     },
                                 )
                             } else {
@@ -674,32 +723,35 @@ fun App() {
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text("Odśwież USB") },
-                                enabled = !busy,
-                                onClick = {
-                                    menuOpen = false
-                                    refreshDevices()
-                                },
-                            )
-                            devices.forEach { dev ->
+                            // 2. Symulator
+                            if (!connected) {
                                 DropdownMenuItem(
-                                    text = { Text("Połącz USB: ${dev.deviceName}") },
+                                    text = { Text("Symulator") },
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
-                                        connect(false, dev)
+                                        connect(true, null)
                                     },
                                 )
                             }
-                            HorizontalDivider()
+                            // 3. Ustawienia
                             DropdownMenuItem(
-                                text = { Text("Zapisz sesję") },
+                                text = { Text("Ustawienia…") },
                                 onClick = {
                                     menuOpen = false
-                                    saveActiveSession()
+                                    showSettings = true
                                 },
                             )
+                            // 4. Aktualizacje
+                            DropdownMenuItem(
+                                text = { Text("Aktualizacje…") },
+                                onClick = {
+                                    menuOpen = false
+                                    showUpdates = true
+                                },
+                            )
+                            HorizontalDivider()
+                            // Narzędzia sesji i USB
                             DropdownMenuItem(
                                 text = { Text("Historia sesji…") },
                                 onClick = {
@@ -716,14 +768,31 @@ fun App() {
                                     shareCurrentFullLog()
                                 },
                             )
-                            HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("Aktualizacje…") },
+                                text = { Text("Zapisz sesję teraz") },
                                 onClick = {
                                     menuOpen = false
-                                    showUpdates = true
+                                    saveActiveSession()
                                 },
                             )
+                            DropdownMenuItem(
+                                text = { Text("Odśwież listę USB") },
+                                enabled = !busy,
+                                onClick = {
+                                    menuOpen = false
+                                    refreshDevices()
+                                },
+                            )
+                            devices.forEach { dev ->
+                                DropdownMenuItem(
+                                    text = { Text("Wybierz port: ${dev.deviceName}") },
+                                    enabled = !busy,
+                                    onClick = {
+                                        menuOpen = false
+                                        connect(false, dev)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -948,6 +1017,17 @@ fun App() {
                     Text("Zamknij")
                 }
             },
+        )
+    }
+
+    // -- settings dialog (opened from the top-bar menu) ---------------------
+    if (showSettings) {
+        SettingsDialog(
+            saveSessions = saveSessions,
+            onSaveSessionsChange = { updateSaveSessions(it) },
+            saveLogs = saveLogs,
+            onSaveLogsChange = { updateSaveLogs(it) },
+            onDismiss = { showSettings = false },
         )
     }
 }
@@ -1181,13 +1261,6 @@ fun DualLiveChart(
                     fontSize = if (fillHeight) 11.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "■ ${metric.short} [${metric.unit}]",
-                    color = METRIC_COLOR,
-                    fontSize = if (fillHeight) 11.sp else 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
                 Spacer(Modifier.weight(1f))
                 if (replayActive || paused) {
                     Text(
@@ -1200,7 +1273,14 @@ fun DualLiveChart(
                         fontSize = if (fillHeight) 11.sp else 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    Spacer(Modifier.width(10.dp))
                 }
+                Text(
+                    "■ ${metric.short} [${metric.unit}]",
+                    color = METRIC_COLOR,
+                    fontSize = if (fillHeight) 11.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
 
             Row(
@@ -1307,6 +1387,12 @@ fun DualLiveChart(
                     onClick = onTogglePause,
                     enabled = totalSamples > 0,
                     shape = BUTTON_SHAPE,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BUTTON_BG,
+                        contentColor = BUTTON_CONTENT,
+                        disabledContainerColor = BUTTON_BG.copy(alpha = 0.4f),
+                        disabledContentColor = BUTTON_CONTENT.copy(alpha = 0.4f),
+                    ),
                     contentPadding = PaddingValues(
                         horizontal = if (fillHeight) 10.dp else 16.dp,
                         vertical = 0.dp,
@@ -1334,19 +1420,16 @@ fun DualLiveChart(
                     Button(
                         onClick = onReplayStop,
                         shape = BUTTON_SHAPE,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BUTTON_BG,
+                            contentColor = BUTTON_CONTENT,
+                        ),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = if (fillHeight) Modifier.height(32.dp) else Modifier,
                     ) {
                         Text("■ Stop", fontSize = if (fillHeight) 11.sp else 13.sp)
                     }
                 }
-            }
-            if (!fillHeight) {
-                Text(
-                    "Próbki w buforze: ${samples.size} / $MAX_SAMPLES",
-                    color = Color(0xFFAAAAAA),
-                    fontSize = 10.sp,
-                )
             }
         }
     }
