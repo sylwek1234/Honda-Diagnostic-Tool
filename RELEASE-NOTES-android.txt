@@ -1,5 +1,6 @@
-Wersja 0.9.46 (automatyczny zapis sesji, nowoczesny widok Historii sesji):
-- usunięto zbędny przycisk „Zapisz sesję teraz” z menu ⋮ (sesje zapisują się automatycznie na stałe)
-- nowy, czytelny wygląd okna „Historia sesji”: estetyczne karty sesji (ElevatedCard), kolorowe plakietki źródła (USB / SYMULATOR), liczniki próbek i błędów DTC oraz czytelniejsze przyciski akcji (Odtwórz w ciemnym graficie, Udostępnij .hvfr, Log txt)
-- menu ⋮: 1. Połącz z ECU, 2. Symulator, 3. Ustawienia…, 4. Aktualizacje… oraz Historia sesji i Log sesji
-- zapisywanie sesji (.hvfr) oraz pełnego logu tekstowego włączone na stałe (domyślnie ON) z opcją wyłączenia w Ustawieniach
+Wersja 0.9.47 (pełnoekranowa i przejrzysta Historia sesji):
+- okno „Historia sesji” na cały ekran urządzenia (pełna przestrzeń, wygodne przewijanie)
+- usunięto zbędne ramki, cienie i ciężkie tła kart: proste, estetyczne i czytelne wiersze z delikatnym separatorem
+- wyraźna data, źródło (USB / Symulator), liczba próbek i DTC
+- 3 bezpośrednie przyciski przy każdej sesji: „▶ Odtwórz” (ciemny grafit), „Udostępnij” (.hvfr) oraz „Log sesji” (.txt)
+- czyste menu ⋮ z pozycjami: Połącz z ECU, Symulator, Ustawienia…, Aktualizacje…, Historia sesji…, Log sesji
