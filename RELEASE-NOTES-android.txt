@@ -1,4 +1,5 @@
-Wersja 0.9.59 (układ przycisków w Logu diagnostycznym):
-- naprawa układu górnego paska w oknie Logu diagnostycznego: przyciski były poza ekranem na wąskich telefonach
-- nowy układ dwurzędowy: rząd 1 = tytuł + niebieski „Wyślij na serwer”; rząd 2 = trzy równe przyciski „Kopiuj” / „Udostępnij” / „Zamknij” rozłożone na całą szerokość
-- większa czytelna czcionka przycisków (12 sp)
+Wersja 0.9.60 (poprawka zawieszania się instalatora aktualizacji):
+- naprawiono problem długiego stania na „Instaluję…” po pobraniu APK: okno aktualizacji jest teraz automatycznie zamykane w momencie przekazania pliku do systemowego instalatora, dzięki czemu instalacja rusza od razu (kluczowa zmiana: FLAG_ACTIVITY_NO_HISTORY + FLAG_ACTIVITY_CLEAR_TOP na Intent instalatora)
+- jeśli instalator zwróci błąd, okno aktualizacji otwiera się ponownie z komunikatem
+- poprawiono logowanie etapu przekazania APK do instalatora
+- dodatkowe logi w Logu diagnostycznym: „APK pobrany i zweryfikowany: ... uruchamiam instalator”

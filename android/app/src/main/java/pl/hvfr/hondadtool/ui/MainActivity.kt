@@ -769,8 +769,13 @@ fun App() {
                 .onFailure { updateStatus = "Nie udało się otworzyć ustawień: ${it.message?.take(80)}" }
             return
         }
+        // Close the update dialog first so the system installer takes over cleanly
+        showUpdates = false
         runCatching { Installer.installApk(ctx, file) }
-            .onFailure { updateStatus = "Błąd instalatora: ${it.message?.take(80)}" }
+            .onFailure {
+                updateStatus = "Błąd instalatora: ${it.message?.take(80)}"
+                showUpdates = true
+            }
     }
 
     fun downloadUpdate() {
@@ -802,7 +807,8 @@ fun App() {
                 }
                 downloadedApk = file
                 updateProgress = 100
-                updateStatus = "Pobrano wersję ${info.version}."
+                updateStatus = "Pobrano wersję ${info.version}. Uruchamiam instalator..."
+                AppLogger.log("UPDATE", "APK pobrany i zweryfikowany: ${file.name} (${file.length()} B), uruchamiam instalator")
                 installDownloaded()
             } catch (e: Exception) {
                 updateProgress = -1
