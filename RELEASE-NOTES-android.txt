@@ -1,4 +1,5 @@
-Wersja 0.9.56 (Echo adaptera KKL domyślnie włączone):
-- ustawiono domyślną wartość „Echo adaptera KKL (odbicie TX)” na WŁĄCZONE (echo_mode = true, zgodne ze standardowym kablem VAG KKL FTDI)
-- aplikacja filtruje echo własnego nadania przed odczytem ramki odpowiedzi ECU
-- możliwość wyłączenia echa w Ustawieniach w razie używania kabli z separacją optyczną
+Wersja 0.9.57 (naprawa odczytu bufora USB FTDI: bufor odbiorczy 64 B + Latency Timer):
+- odkrycie przyczyny braku odbioru danych z FTDI na Androidzie: wewnętrzny bufor usb-serial-for-android dla układów FTDI wymaga bufora >= 64 bajtów (rozmiar pakietu USB endpointu FTDI) w celu odfiltrowania 2-bajtowego nagłówka modemu; przekazywanie bufora 4 B powodowało rzucenie IOException i zerowanie odczytu
+- zwiększono bufor roboczy p.read(slice) do min. 64 bajtów
+- włączono niski Latency Timer (2 ms) w układzie FTDI dla natychmiastowego przekazywania bajtów K-Line do aplikacji
+- pełna kompatybilność z kablem KKL działającym na laptopie

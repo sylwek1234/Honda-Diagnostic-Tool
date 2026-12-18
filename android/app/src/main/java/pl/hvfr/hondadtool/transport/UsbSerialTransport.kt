@@ -47,6 +47,12 @@ class UsbSerialTransport(
         p.setParameters(baudrate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
         runCatching { p.dtr = true }
         runCatching { p.rts = true }
+        // FTDI chips have an internal latency timer (default 16ms). Set to 1ms or 2ms for instant packet delivery
+        runCatching {
+            val m = p.javaClass.getMethod("setLatencyTimer", Int::class.javaPrimitiveType)
+            m.invoke(p, 2)
+            AppLogger.log("USB", "Ustawiono FTDI Latency Timer na 2 ms")
+        }
         runCatching { p.purgeHwBuffers(true, true) }
         port = p
         AppLogger.log("USB", "Port ${device.deviceName} otwarty pomyślnie, DTR=true, RTS=true")
@@ -75,7 +81,7 @@ class UsbSerialTransport(
     override fun read(n: Int, timeoutMs: Int): ByteArray {
         val p = port ?: throw KLineOpenError("transport not open")
         val buf = ByteArray(n)
-        val slice = ByteArray(n)
+        val slice = ByteArray(maxOf(n, 64))
         val deadline = System.currentTimeMillis() + timeoutMs
         var got = 0
         while (got < n) {
@@ -83,7 +89,8 @@ class UsbSerialTransport(
             if (remainMs <= 0) break
             val readNow = try {
                 p.read(slice, maxOf(remainMs, 10))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLogger.log("USB_ERR", "Błąd odczytu portu: ${e.message}")
                 0
             }
             if (readNow <= 0) {
