@@ -1,8 +1,14 @@
 package pl.hvfr.hondadtool.ui
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -64,6 +70,8 @@ import pl.hvfr.hondadtool.update.Installer
 import pl.hvfr.hondadtool.update.Updater
 import java.io.File
 import kotlin.math.roundToInt
+
+private const val ACTION_USB_PERMISSION = "pl.hvfr.hondadtool.USB_PERMISSION"
 
 /** How many samples the live loop keeps in memory (~9 min at 150 ms). */
 const val MAX_SAMPLES = 3600
@@ -372,6 +380,25 @@ fun App() {
         }
     }
 
+    fun connectDeviceWithPermission(dev: UsbDevice) {
+        val manager = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+        if (manager.hasPermission(dev)) {
+            connect(useSim = false, device = dev)
+        } else {
+            status = "Prośba o zgodę na dostęp do kabla USB..."
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_MUTABLE
+            } else 0
+            val intent = PendingIntent.getBroadcast(
+                ctx,
+                0,
+                Intent(ACTION_USB_PERMISSION).setPackage(ctx.packageName),
+                flags,
+            )
+            manager.requestPermission(dev, intent)
+        }
+    }
+
     fun connectUsb() {
         if (busy) return
         val found = runCatching { UsbSerialTransport.listAdapters(ctx) }.getOrElse { emptyList() }
@@ -380,7 +407,7 @@ fun App() {
         if (dev == null) {
             status = "Nie znaleziono adaptera FTDI — podłącz kabel USB-OTG i spróbuj ponownie"
         } else {
-            connect(useSim = false, device = dev)
+            connectDeviceWithPermission(dev)
         }
     }
 
@@ -649,6 +676,37 @@ fun App() {
         }
     }
 
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == ACTION_USB_PERMISSION) {
+                    val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                    }
+                    val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                    if (granted && dev != null) {
+                        status = "Przyznano dostęp do USB — łączę z ECU..."
+                        connect(useSim = false, device = dev)
+                    } else {
+                        status = "Odmowa dostępu do USB — nie można połączyć z kablem"
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter(ACTION_USB_PERMISSION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ctx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter)
+        }
+        onDispose {
+            ctx.unregisterReceiver(receiver)
+        }
+    }
+
     LaunchedEffect(Unit) {
         refreshDevices()
         checkUpdates(silent = true)
@@ -772,7 +830,7 @@ fun App() {
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
-                                        connect(false, dev)
+                                        connectDeviceWithPermission(dev)
                                     },
                                 )
                             }

@@ -1,6 +1,5 @@
-Wersja 0.9.47 (pełnoekranowa i przejrzysta Historia sesji):
-- okno „Historia sesji” na cały ekran urządzenia (pełna przestrzeń, wygodne przewijanie)
-- usunięto zbędne ramki, cienie i ciężkie tła kart: proste, estetyczne i czytelne wiersze z delikatnym separatorem
-- wyraźna data, źródło (USB / Symulator), liczba próbek i DTC
-- 3 bezpośrednie przyciski przy każdej sesji: „▶ Odtwórz” (ciemny grafit), „Udostępnij” (.hvfr) oraz „Log sesji” (.txt)
-- czyste menu ⋮ z pozycjami: Połącz z ECU, Symulator, Ustawienia…, Aktualizacje…, Historia sesji…, Log sesji
+Wersja 0.9.48 (automatyczne żądanie zgody USB / USB Permission):
+- dodano automatyczne systemowe okno dialogowe z pytaniem o zgodę na USB (UsbManager.requestPermission)
+- po kliknięciu „Połącz z ECU” (lub wybraniu portu z listy) aplikacja sprawdza zgodę USB; jeśli jej brak, natychmiast prosi system Android o zgodę
+- po zatwierdzeniu zgody przez użytkownika aplikacja łączy się automatycznie z kablem FTDI i motocyklem bez konieczności ponownego klikania
+- obsługa BroadcastReceiver dla ACTION_USB_PERMISSION z obsługą Androida 13+ (RECEIVER_NOT_EXPORTED)
