@@ -9,8 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +87,47 @@ enum class LiveMetric(
 
 /** Active ECU session (transport + protocol object) shared by the live loop and DTC read. */
 class LiveSession(val transport: Transport, val ecu: HondaEcu)
+
+/** Slice of history currently shown on the chart. */
+data class ChartWindow(
+    val base: Int,          // absolute index of samples[0]
+    val lo: Int,            // minimum scrollbar value (absolute sample index)
+    val hi: Int,            // newest absolute sample index (scrollbar maximum)
+    val curEnd: Int,        // absolute end of the visible window (exclusive)
+    val winStart: Int,      // absolute start of the visible window
+    val shown: List<LiveSample>,
+)
+
+/**
+ * Pure window calculation for the live chart.
+ *
+ * The scrollbar spans the WHOLE buffer (1..totalSamples), so it works right
+ * after connecting. When paused, [endAbs] is kept exactly as it is — new
+ * samples keep being recorded without moving the view. The visible window is
+ * up to CHART_WINDOW samples ending at [curEnd]; only when the buffer
+ * overflows (~9 min) and old samples are evicted is the view clamped forward.
+ */
+fun chartWindow(
+    samples: List<LiveSample>,
+    totalSamples: Int,
+    endAbs: Int,
+    paused: Boolean,
+): ChartWindow {
+    val base = (totalSamples - samples.size).coerceAtLeast(0)
+    val hi = totalSamples
+    val lo = if (hi > 0) 1 else 0
+    val requested = if (paused) endAbs else hi
+    val curEnd = when {
+        hi == 0 -> 0
+        base > 0 && requested <= base -> minOf(hi, base + CHART_WINDOW)
+        else -> requested.coerceIn(minOf(hi, base + 1), hi)
+    }
+    val winStart = maxOf(base, curEnd - CHART_WINDOW)
+    val from = (winStart - base).coerceIn(0, samples.size)
+    val to = (curEnd - base).coerceIn(from, samples.size)
+    val shown = if (to > from) samples.subList(from, to) else emptyList()
+    return ChartWindow(base, lo, hi, curEnd, winStart, shown)
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -196,11 +237,10 @@ fun App() {
                                 ign = d["ignition_deg"] ?: 0.0,
                             )
                             withContext(Dispatchers.Main) {
-                                // data is ALWAYS recorded; the chart only follows when not paused
+                                // data is ALWAYS recorded; the paused view is never touched here
                                 val next = samples + s
                                 sampleTotal += 1
                                 samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
-                                if (!chartPaused) chartEndAbs = sampleTotal
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -247,8 +287,12 @@ fun App() {
     }
 
     fun toggleChartPause() {
-        chartPaused = !chartPaused
-        if (!chartPaused) chartEndAbs = sampleTotal   // resume: jump back to live
+        if (chartPaused) {
+            chartPaused = false                      // resume: follow live again
+        } else {
+            chartEndAbs = sampleTotal                // freeze the view at the current end
+            chartPaused = true
+        }
     }
 
     fun seekChart(endAbs: Int) {
@@ -342,16 +386,32 @@ fun App() {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(if (landscape) 38.dp else 46.dp)
+                        .height(if (landscape) 42.dp else 46.dp)
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "Honda Diagnostic Tool",
-                        fontSize = if (landscape) 14.sp else 16.sp,
+                        fontSize = if (landscape) 13.sp else 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        softWrap = false,
                     )
+                    if (landscape) {
+                        // Landscape: status line + second-value selector live in the title bar
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "Status: $status",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MetricSelector(liveMetric, { liveMetric = it }, compact = true)
+                        Spacer(Modifier.width(2.dp))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
                     Box {
                         IconButton(
                             onClick = { menuOpen = true },
@@ -579,7 +639,10 @@ fun LiveTab(
     status: String,
     landscape: Boolean,
 ) {
-    val last = samples.lastOrNull()
+    val view = chartWindow(samples, sampleTotal, chartEndAbs, chartPaused)
+    // When paused (or scrubbing) the values show the sample at the viewed window end,
+    // not the live one — the whole view freezes while recording continues in the background.
+    val last = view.shown.lastOrNull() ?: samples.lastOrNull()
     val cells = listOf(
         "RPM" to "${last?.rpm ?: "—"}",
         "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
@@ -593,32 +656,26 @@ fun LiveTab(
     )
 
     if (landscape) {
-        // Landscape: everything on one screen — parameters in a left column, chart on the right.
+        // Landscape: everything on one screen — parameters in a left column spread
+        // evenly over the full height (larger font), chart on the right.
+        // Status + second-value selector are in the top title bar.
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(
-                Modifier.width(158.dp).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                Modifier.width(172.dp).fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceEvenly,
             ) {
-                Text(
-                    "Status: $status",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 10.sp,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                MetricSelector(liveMetric, onMetricChange, compact = true)
                 cells.forEach { (name, value) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             name,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             value,
-                            fontSize = 11.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -758,14 +815,11 @@ fun DualLiveChart(
     modifier: Modifier = Modifier,
     fillHeight: Boolean = false,
 ) {
-    val base = (totalSamples - samples.size).coerceAtLeast(0)
-    val lo = minOf(totalSamples, base + CHART_WINDOW)
-    val hi = totalSamples
-    val curEnd = (if (paused) endAbs else totalSamples).coerceIn(lo, hi)
-    val winStart = maxOf(base, curEnd - CHART_WINDOW)
-    val from = (winStart - base).coerceIn(0, samples.size)
-    val to = (curEnd - base).coerceIn(from, samples.size)
-    val shown = if (to > from) samples.subList(from, to) else emptyList()
+    val view = chartWindow(samples, totalSamples, endAbs, paused)
+    val curEnd = view.curEnd
+    val lo = view.lo
+    val hi = view.hi
+    val shown = view.shown
     val rpmVals = shown.map { it.rpm.toFloat() }
     val metVals = shown.map { metric.pick(it) }
     val pad = if (fillHeight) 8.dp else 10.dp
@@ -885,9 +939,16 @@ fun DualLiveChart(
             }
 
             Row(Modifier.fillMaxWidth().padding(start = 46.dp, end = 48.dp)) {
-                Text("−${shown.size} próbek", color = Color(0xFFAAAAAA), fontSize = 10.sp)
+                val label = if (shown.isEmpty()) "−0 próbek"
+                else "${shown.size} próbek (${view.winStart + 1}–$curEnd z $hi)"
+                Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.weight(1f))
-                Text("teraz", color = Color(0xFFAAAAAA), fontSize = 10.sp)
+                Text(
+                    if (paused) "zatrzymane" else "teraz",
+                    color = Color(0xFFAAAAAA),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
             }
 
             Row(
@@ -933,9 +994,12 @@ fun DualLiveChart(
  * Wide, easy-to-grab horizontal scrollbar for the chart.
  *
  * 40 dp tall touch area across the full width, 26 dp visible thumb.
- * Gestures survive data updates (pointerInput keyed on Unit, latest values
- * read via rememberUpdatedState) so dragging never gets cancelled when new
- * samples arrive while paused.
+ * The position spans the whole sample history (lo..hi = 1..totalSamples).
+ *
+ * A single pointerInput handles both tap and drag (awaitEachGesture +
+ * manual pointer loop). The coroutine is keyed on Unit and reads the latest
+ * values through rememberUpdatedState, so incoming samples while paused
+ * never cancel or restart an ongoing drag.
  */
 @Composable
 fun ChartScrollbar(
@@ -951,29 +1015,33 @@ fun ChartScrollbar(
     val curValue by rememberUpdatedState(value)
     val curOnSeek by rememberUpdatedState(onSeek)
 
-    fun valueAt(x: Float): Int {
-        val l = curLo
-        val h = curHi
-        if (h <= l) return curValue
-        val frac = (x / widthPx).coerceIn(0f, 1f)
-        return (l + frac * (h - l)).roundToInt().coerceIn(l, h)
-    }
-
     Box(
         modifier
             .height(40.dp)
             .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(Unit) {
-                detectTapGestures { pos -> curOnSeek(valueAt(pos.x)) }
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { pos -> curOnSeek(valueAt(pos.x)) },
-                    onDrag = { change, _ ->
+                val thumbR = 13.dp.toPx()
+                fun seekAt(x: Float) {
+                    val l = curLo
+                    val h = curHi
+                    if (h <= l) return
+                    val usable = (widthPx - 2 * thumbR).coerceAtLeast(1f)
+                    val frac = ((x - thumbR) / usable).coerceIn(0f, 1f)
+                    curOnSeek((l + frac * (h - l)).roundToInt().coerceIn(l, h))
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val pointerId = down.id
+                    seekAt(down.position.x)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) break
                         change.consume()
-                        curOnSeek(valueAt(change.position.x))
-                    },
-                )
+                        seekAt(change.position.x)
+                    }
+                }
             },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -995,7 +1063,7 @@ fun ChartScrollbar(
                 cornerRadius = CornerRadius(trackH / 2f),
             )
 
-            val frac = if (curHi > curLo) {
+            val frac = if (enabled) {
                 ((curValue - curLo).toFloat() / (curHi - curLo)).coerceIn(0f, 1f)
             } else 0f
             val thumbX = thumbR + frac * usable

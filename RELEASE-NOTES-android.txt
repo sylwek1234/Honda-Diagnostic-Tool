@@ -1,3 +1,6 @@
-Wersja 0.9.41 (UI Androida):
-- tryb pionowy: parametry live w dwóch kolumnach (5 rzędów) i większa czcionka (nazwa 12 sp, wartość 14 sp)
-- tryb poziomy bez zmian (parametry w jednej kolumnie po lewej, wykres po prawej)
+Wersja 0.9.42 (UI Androida):
+- tryb poziomy: status połączenia i wybór drugiej wartości przeniesione na górny pasek tytułowy
+- tryb poziomy: parametry live po lewej rozłożone równomiernie na całą wysokość (SpaceEvenly) i większa czcionka (nazwa 12 sp, wartość 14 sp)
+- naprawiona pauza: po zatrzymaniu wykres stoi w miejscu, a parametry pokazują wartości z oglądanego momentu (próbki dalej są rejestrowane w tle)
+- naprawiony suwak przewijania: działa od pierwszych chwil po połączeniu (pełny zakres historii 1..liczba próbek), pojedynczy gest tap/przeciąganie bez przerywania przy napływających próbkach; ruszenie suwakiem automatycznie włącza pauzę i przewija wykres po całym buforze
+- podpis pod wykresem pokazuje zakres widocznych próbek (np. „150 próbek (1201–1350 z 1350)”) oraz stan „teraz” / „zatrzymane”
