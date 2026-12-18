@@ -214,6 +214,7 @@ fun App() {
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
+    var appLogUploadStatus by remember { mutableStateOf("") }
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
     var dtcRead by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -1269,10 +1270,20 @@ fun App() {
                     Sharing.shareText(ctx, "Log diagnostyczny", appLogText)
                 }
             },
+            onUploadServer = {
+                appLogUploadStatus = "Wysyłam log na serwer..."
+                scope.launch {
+                    val res = AppLogger.uploadToServer()
+                    appLogUploadStatus = res
+                    appLogText = AppLogger.getRecentLog()
+                }
+            },
             onClear = {
                 AppLogger.clear()
                 appLogText = AppLogger.getRecentLog()
+                appLogUploadStatus = ""
             },
+            uploadStatus = appLogUploadStatus,
         )
     }
 }

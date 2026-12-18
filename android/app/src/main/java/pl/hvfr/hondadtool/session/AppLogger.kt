@@ -1,18 +1,23 @@
 package pl.hvfr.hondadtool.session
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
  * Diagnostic event / error logger that persists runtime traces into filesDir/logs/app_debug.log.
- * Can be inspected in the app dialog and shared with one click.
+ * Can be inspected in the app dialog, shared locally or uploaded directly to the server.
  */
 object AppLogger {
     private val buffer = mutableListOf<String>()
     private const val MAX_MEMORY_LINES = 500
     private var logFile: File? = null
+    const val UPLOAD_URL = "http://88.156.223.110/android/upload_log.php"
 
     fun init(filesDir: File) {
         val dir = File(filesDir, "logs")
@@ -51,4 +56,39 @@ object AppLogger {
         buffer.clear()
         logFile?.delete()
     }
+
+    /**
+     * Upload current log directly to the server endpoint via HTTP POST.
+     * Returns a status message string for the UI.
+     */
+    suspend fun uploadToServer(): String = withContext(Dispatchers.IO) {
+        val text = getRecentLog()
+        try {
+            val conn = (URL(UPLOAD_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("Content-Type", "text/plain; charset=utf-8")
+            }
+            conn.outputStream.use { os ->
+                os.write(text.toByteArray(Charsets.UTF_8))
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val resp = conn.inputStream.bufferedReader().readText()
+                log("UPLOAD", "Log wysłany pomyślnie na serwer ($code): $resp")
+                "Wysłano na serwer pomyślnie ✓"
+            } else {
+                val err = "Błąd serwera HTTP $code"
+                log("UPLOAD_ERR", err)
+                err
+            }
+        } catch (e: Exception) {
+            val err = "Błąd wysyłania: ${e.message?.take(80)}"
+            log("UPLOAD_ERR", err)
+            err
+        }
+    }
 }
+

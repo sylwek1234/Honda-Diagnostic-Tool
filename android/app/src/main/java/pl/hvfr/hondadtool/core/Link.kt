@@ -75,6 +75,7 @@ class KLineLink(
                 AppLogger.log("RX_ERR", "Brak nagłówka odpowiedzi (timeout)")
                 return@repeat
             }
+            AppLogger.log("RX_HEAD", Frames.hexdump(head))
             val rmtype = head.copyOfRange(0, typeLen)
             val length = head[typeLen].toInt() and 0xFF
             // NOTE: the response TYPE header is NOT validated - Honda's
@@ -83,14 +84,14 @@ class KLineLink(
             // is frame length + checksum, exactly like the HondaECU reference.
             if (length < typeLen + 3) {
                 lastError = ProtocolError("błędna długość odpowiedzi $length (nagłówek ${Frames.hexdump(rmtype)})")
-                AppLogger.log("RX_ERR", "Zła długość: $length")
+                AppLogger.log("RX_ERR", "Zła długość: $length (nagłówek ${Frames.hexdump(rmtype)})")
                 return@repeat
             }
 
             val rest = readExact(length - typeLen - 1, timeoutMs)
             if (rest == null) {
-                lastError = KLineTimeout("ucięta odpowiedź z ECU ($length B)")
-                AppLogger.log("RX_ERR", "Ucięta ramka ($length B)")
+                lastError = KLineTimeout("ucięta odpowiedź z ECU (oczekiwano ${length - typeLen - 1} B reszty)")
+                AppLogger.log("RX_ERR", "Ucięta reszta ramki (brak ${length - typeLen - 1} B)")
                 return@repeat
             }
 
