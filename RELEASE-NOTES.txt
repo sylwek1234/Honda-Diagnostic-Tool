@@ -1,0 +1,7 @@
+Automatyczna aktualizacja z serwera (http://88.156.223.110/):
+- nowe menu "Aktualizacje" → "Sprawdź aktualizacje..."
+- automatyczne sprawdzanie nowej wersji przy starcie (można wyłączyć w menu)
+- pobieranie z weryfikacją SHA-256, podmiana EXE i restart aplikacji
+- możliwość pominięcia danej wersji ("Pomiń tę wersję")
+- pasek postępu pobierania z możliwością anulowania
+- stabilniejsze zamykanie okna podczas sprawdzania/pobierania

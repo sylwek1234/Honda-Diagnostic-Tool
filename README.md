@@ -55,6 +55,19 @@ Copyright (C) 2026 Sylwester Kajor
 2. Dwuklik `install.bat` (wymaga Pythona 3.9+ na docelowym komputerze)
 3. Skopiuj tez `backups\*.bin` (backupy ROM)
 
+## Automatyczna aktualizacja (EXE)
+
+Wersja EXE sama sprawdza serwer aktualizacji: **http://88.156.223.110/** (manifest: `/manifest.json`).
+
+- przy starcie (menu `Aktualizacje` -> `Sprawdzaj przy starcie` mozna wylaczyc)
+- recznie: menu `Aktualizacje` -> `Sprawdz aktualizacje...`
+- nowa wersja: pobranie z paskiem postepu, weryfikacja SHA-256, podmiana EXE i restart
+
+Publikacja nowej wersji (po zmianach na W: i podniesieniu `__version__`):
+`publish-update.bat` (build EXE -> upload na serwer -> manifest + strona pobierania).
+Klucz SSH do serwera: `%USERPROFILE%\.ssh\hvfr_update_ed25519` (poza repo).
+Zmienna `HVFR_UPDATE_URL` nadpisuje adres manifestu (np. do testow).
+
 ## Backup ROM (v0.2.0)
 
 GUI: panel "ROM/mapa" -> rozmiar 512 kB (VFR800F MJM) -> "Zgraj ROM (backup)..."

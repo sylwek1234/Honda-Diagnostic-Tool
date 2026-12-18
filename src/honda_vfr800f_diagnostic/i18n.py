@@ -36,6 +36,52 @@ STRINGS: dict[str, dict[str, str]] = {
     "menu.language": {"pl": "&Język / Language", "en": "&Language / Język"},
     "menu.lang_pl": {"pl": "&Polski", "en": "&Polski (Polish)"},
     "menu.lang_en": {"pl": "&Angielski (English)", "en": "&English"},
+    # -- self-update --------------------------------------------------------
+    "menu.updates": {"pl": "&Aktualizacje", "en": "&Updates"},
+    "menu.check_updates": {"pl": "&Sprawdź aktualizacje...", "en": "&Check for updates..."},
+    "menu.auto_updates": {"pl": "Sprawdzaj przy starcie", "en": "Check at startup"},
+    "upd.title": {"pl": "Aktualizacja", "en": "Update"},
+    "upd.checking": {"pl": "Sprawdzam aktualizacje...", "en": "Checking for updates..."},
+    "upd.latest": {
+        "pl": "Masz najnowszą wersję ({version}).",
+        "en": "You have the latest version ({version}).",
+    },
+    "upd.available": {
+        "pl": "Dostępna jest nowa wersja {new} (masz {current}).",
+        "en": "A new version {new} is available (you have {current}).",
+    },
+    "upd.notes": {"pl": "Co nowego:\n{notes}", "en": "What's new:\n{notes}"},
+    "upd.no_notes": {"pl": "Brak opisu zmian.", "en": "No release notes."},
+    "upd.now": {"pl": "Aktualizuj teraz", "en": "Update now"},
+    "upd.later": {"pl": "Później", "en": "Later"},
+    "upd.skip": {"pl": "Pomiń tę wersję", "en": "Skip this version"},
+    "upd.downloading": {"pl": "Pobieram aktualizację...", "en": "Downloading update..."},
+    "upd.cancel": {"pl": "Anuluj", "en": "Cancel"},
+    "upd.check_failed": {
+        "pl": "Nie udało się sprawdzić aktualizacji:\n{err}",
+        "en": "Could not check for updates:\n{err}",
+    },
+    "upd.download_failed": {
+        "pl": "Nie udało się pobrać aktualizacji:\n{err}",
+        "en": "Could not download the update:\n{err}",
+    },
+    "upd.cancelled": {"pl": "Pobieranie anulowane.", "en": "Download cancelled."},
+    "upd.ready": {
+        "pl": "Pobrano wersję {version}.\nZamknąć aplikację, podmienić plik i uruchomić ponownie?",
+        "en": "Version {version} downloaded.\nClose the app, replace the file and restart?",
+    },
+    "upd.installing": {
+        "pl": "Instaluję aktualizację i uruchamiam ponownie...",
+        "en": "Installing the update and restarting...",
+    },
+    "upd.install_failed": {
+        "pl": "Nie udało się zainstalować aktualizacji:\n{err}",
+        "en": "Could not install the update:\n{err}",
+    },
+    "upd.dev_mode": {
+        "pl": "Pobrano nową wersję do:\n{path}\n\nTa kopia działa ze źródeł (nie EXE) — automatyczna podmiana jest dostępna tylko w wersji EXE.",
+        "en": "New version downloaded to:\n{path}\n\nThis copy runs from source (not the EXE) — automatic replacement works only in the EXE build.",
+    },
     "restart.question": {
         "pl": "Zmiana języka wymaga ponownego uruchomienia aplikacji.\nZrestartować teraz?",
         "en": "Changing the language requires an application restart.\nRestart now?",
@@ -123,7 +169,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "dash.speed": {"pl": "Prędkość", "en": "Speed"},
     "dash.ignition": {"pl": "Kąt wyprzedzenia", "en": "Ignition advance"},
     "dash.fuel_lh": {"pl": "Spalanie chwilowe (szac.)", "en": "Instant fuel (est.)"},
-    "dash.fuel_l100": {"pl": "Spalanie (szac.)", "en": "Fuel consumption (est.)"},
+    "dash.fuel_l100": {"pl": "Spalanie szacunkowe", "en": "Fuel (est.)"},
     "unit.rpm": {"pl": "obr/min", "en": "rpm"},
     "plot.title_dyn": {
         "pl": "RPM (lewa oś) / prawa oś — ostatnie {w} próbek (przewijaj paskiem)",
@@ -475,9 +521,10 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "w.ecu_silent": {
         "pl": "error: ECU milczy po 12 próbach - czy zapłon jest ON? "
-              "Kliknij Połącz, aby spróbować ponownie.",
+              "Kliknij Połącz, aby spróbować ponownie. Bez kabla/ECU: "
+              "wybierz SYMULATOR z listy portów.",
         "en": "error: ECU silent after 12 attempts - is the ignition ON? "
-              "Click Connect to try again.",
+              "Click Connect to try again. Without cable/ECU: pick SYMULATOR in the port list.",
     },
     "w.session_line": {
         "pl": "sesja #{sid} | soft ECU: {ver} | baza: {db} | log ramek: {log}",

@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
+    QProgressDialog,
     QPushButton,
     QScrollBar,
     QSplitter,
@@ -43,10 +44,12 @@ try:
 except ImportError:  # pragma: no cover
     HAS_PYQTGRAPH = False
 
+from ..core import updater
 from ..core.dtc_db import describe, load_descriptions
 from .. import i18n
 from ..i18n import tr
 from .. import __app_name__, __author__, __email__, __license__, __version__
+from .update_worker import UpdateCheckThread, UpdateDownloadThread
 from .worker import EcuWorker
 
 # Dashboard tiles at explicit grid positions (row, col):
@@ -55,16 +58,16 @@ from .worker import EcuWorker
 DASH_TILES = [
     # key            label (i18n key)             unit        row  col
     ("rpm",          "dash.rpm",                  "obr/min",   0,   0),
-    ("ect_c",        "dash.ect",                  "°C",        0,   1),
-    ("throttle_pct", "dash.tps",                  "%",         0,   2),
-    ("iat_c",        "dash.iat",                  "°C",        0,   3),
-    ("injector_ms",  "dash.injector",             "ms",        1,   0),
-    ("battery_v",    "dash.battery",              "V",         1,   1),
-    ("map_mbar",     "MAP",                       "mBar",      1,   2),
-    ("speed_kmh",    "dash.speed",                "km/h",      1,   3),
-    ("ignition_deg", "dash.ignition",             "°",         2,   0),
+    ("throttle_pct", "dash.tps",                  "%",         1,   0),
+    ("map_mbar",     "MAP",                       "mBar",      2,   0),
+    ("injector_ms",  "dash.injector",             "ms",        0,   1),
+    ("ignition_deg", "dash.ignition",             "°",         1,   1),
     ("fuel_lh",      "dash.fuel_lh",              "L/h",       2,   1),
+    ("ect_c",        "dash.ect",                  "°C",        0,   2),
+    ("iat_c",        "dash.iat",                  "°C",        1,   2),
     ("fuel_l100",    "dash.fuel_l100",            "L/100 km",  2,   2),
+    ("battery_v",    "dash.battery",              "V",         0,   3),
+    ("speed_kmh",    "dash.speed",                "km/h",      1,   3),
 ]
 
 CH2_CHANNELS = (
@@ -126,6 +129,12 @@ class MainWindow(QMainWindow):
         self._replay_sid = None
         self._replay_timer: QTimer | None = None
         self._replay_paused = False
+        # self-update state
+        self._upd_check_thread = None
+        self._upd_dl_thread = None
+        self._upd_progress = None
+        self._upd_info = None
+        self._upd_manual = False
 
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
         self._db_path = str(Path(base) / "HVFR" / "sessions.db")
@@ -186,6 +195,7 @@ class MainWindow(QMainWindow):
         self._flash_status(
             tr("status.sim_mode") if sim_mode else tr("status.ready")
         )
+        self._schedule_auto_update_check()
 
     def _msg(self, icon, title: str, text: str) -> None:
         """Komunikat z zaznaczalnym tekstem (zamiast statycznych QMessageBox)."""
@@ -224,6 +234,16 @@ class MainWindow(QMainWindow):
         self.msg_label.setText("")
 
     def _build_menu(self) -> None:
+        upd_menu = self.menuBar().addMenu(tr("menu.updates"))
+        check_action = QAction(tr("menu.check_updates"), self)
+        check_action.triggered.connect(lambda: self._check_updates(manual=True))
+        upd_menu.addAction(check_action)
+        self._auto_upd_action = QAction(tr("menu.auto_updates"), self)
+        self._auto_upd_action.setCheckable(True)
+        self._auto_upd_action.setChecked(updater.get_auto_update())
+        self._auto_upd_action.toggled.connect(updater.set_auto_update)
+        upd_menu.addAction(self._auto_upd_action)
+
         help_menu = self.menuBar().addMenu(tr("menu.help"))
         about_action = QAction(tr("menu.about"), self)
         about_action.triggered.connect(self._show_about)
@@ -261,6 +281,129 @@ class MainWindow(QMainWindow):
                 author=__author__, email=__email__,
             ),
         )
+
+    # -- self-update -------------------------------------------------------
+    def _schedule_auto_update_check(self) -> None:
+        """Only the frozen EXE checks on its own (dev runs/tests stay offline)."""
+        if updater.is_frozen() and updater.get_auto_update():
+            QTimer.singleShot(4000, lambda: self._check_updates(manual=False))
+
+    @staticmethod
+    def _thread_running(thread) -> bool:
+        """True only for a live QThread (the C++ object may already be deleted)."""
+        if thread is None:
+            return False
+        try:
+            return thread.isRunning()
+        except RuntimeError:
+            return False
+
+    def _check_updates(self, manual: bool = True) -> None:
+        if self._thread_running(self._upd_check_thread):
+            return
+        self._upd_manual = manual
+        if manual:
+            self._flash_status(tr("upd.checking"), 20000)
+        thread = UpdateCheckThread(updater.manifest_url(), __version__, self)
+        thread.found.connect(self._on_update_found)
+        thread.failed.connect(self._on_update_check_failed)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(lambda: setattr(self, "_upd_check_thread", None))
+        self._upd_check_thread = thread
+        thread.start()
+
+    def _on_update_check_failed(self, err: str) -> None:
+        if self._upd_manual:
+            self._msg(QMessageBox.Warning, tr("upd.title"), tr("upd.check_failed", err=err))
+
+    def _on_update_found(self, info) -> None:
+        if info is None:
+            if self._upd_manual:
+                self._msg(QMessageBox.Information, tr("upd.title"),
+                          tr("upd.latest", version=__version__))
+            return
+        if not self._upd_manual and updater.get_skipped_version() == info.version:
+            return
+        self._upd_info = info
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Information)
+        box.setWindowTitle(tr("upd.title"))
+        box.setText(tr("upd.available", new=info.version, current=__version__))
+        notes = info.notes()
+        box.setInformativeText(tr("upd.notes", notes=notes) if notes else tr("upd.no_notes"))
+        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        now_btn = box.addButton(tr("upd.now"), QMessageBox.AcceptRole)
+        box.addButton(tr("upd.later"), QMessageBox.RejectRole)
+        skip_btn = box.addButton(tr("upd.skip"), QMessageBox.DestructiveRole)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is skip_btn:
+            updater.set_skipped_version(info.version)
+        elif clicked is now_btn:
+            self._download_update(info)
+
+    def _download_update(self, info) -> None:
+        self._upd_info = info
+        dlg = QProgressDialog(tr("upd.downloading"), tr("upd.cancel"), 0, 100, self)
+        dlg.setWindowTitle(tr("upd.title"))
+        dlg.setWindowModality(Qt.WindowModal)
+        dlg.setMinimumDuration(0)
+        dlg.setAutoClose(False)
+        dlg.setAutoReset(False)
+        dlg.setValue(0)
+        thread = UpdateDownloadThread(info, self)
+        dlg.canceled.connect(thread.cancel)
+        thread.progressed.connect(lambda done, total: self._on_download_progress(dlg, done, total))
+        thread.done.connect(self._on_download_done)
+        thread.failed.connect(self._on_download_failed)
+        thread.cancelled.connect(self._on_download_cancelled)
+        thread.finished.connect(dlg.close)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(lambda: setattr(self, "_upd_dl_thread", None))
+        self._upd_progress = dlg
+        self._upd_dl_thread = thread
+        dlg.show()
+        thread.start()
+
+    def _on_download_progress(self, dlg, done: int, total: int) -> None:
+        if total > 0:
+            dlg.setMaximum(total)
+            dlg.setValue(done)
+            dlg.setLabelText(
+                tr("upd.downloading")
+                + f"\n{done / 1048576:.1f} / {total / 1048576:.1f} MB"
+            )
+        else:
+            dlg.setMaximum(0)
+
+    def _on_download_done(self, path: str) -> None:
+        if self._upd_progress is not None:
+            self._upd_progress.close()
+        version = self._upd_info.version if self._upd_info else "?"
+        if not updater.is_frozen():
+            self._msg(QMessageBox.Information, tr("upd.title"),
+                      tr("upd.dev_mode", path=path))
+            return
+        if not self._ask(tr("upd.title"), tr("upd.ready", version=version)):
+            return
+        try:
+            updater.install_and_restart(Path(path))
+        except Exception as exc:
+            self._msg(QMessageBox.Warning, tr("upd.title"),
+                      tr("upd.install_failed", err=exc))
+            return
+        self._flash_status(tr("upd.installing"), 60000)
+        QApplication.instance().quit()
+
+    def _on_download_failed(self, err: str) -> None:
+        if self._upd_progress is not None:
+            self._upd_progress.close()
+        self._msg(QMessageBox.Warning, tr("upd.title"), tr("upd.download_failed", err=err))
+
+    def _on_download_cancelled(self) -> None:
+        if self._upd_progress is not None:
+            self._upd_progress.close()
+        self._flash_status(tr("upd.cancelled"), 5000)
 
     def _fit_window_to_screen(self) -> None:
         """Never taller/wider than ~92% of the available screen (small laptops)."""
@@ -883,9 +1026,9 @@ class MainWindow(QMainWindow):
             self.port_combo.addItem(tr("conn.no_ports"))
         for p in ports:
             self.port_combo.addItem(p)
-        # SYMULATOR ma byc w liscie, ale nigdy wybrany automatycznie:
-        # przy portach -> pierwszy port; bez portow -> '(brak portow)'
-        self.port_combo.setCurrentIndex(1)  # default_not_sim
+        # przy portach -> pierwszy port; bez portow -> SYMULATOR (najblizsze
+        # uzyteczne polaczenie: klik Połącz = virtualny ECU, bez kabla)
+        self.port_combo.setCurrentIndex(1 if ports else 0)
 
     def _toggle_connection(self) -> None:
         if self._replay_timer is not None:
@@ -1527,4 +1670,15 @@ class MainWindow(QMainWindow):
         if self._worker and self._worker.isRunning():
             self._worker.stop()
             self._worker.wait(3000)
+        if self._thread_running(self._upd_dl_thread):
+            try:
+                self._upd_dl_thread.cancel()
+                self._upd_dl_thread.wait(3000)
+            except RuntimeError:
+                pass
+        if self._thread_running(self._upd_check_thread):
+            try:
+                self._upd_check_thread.wait(9000)
+            except RuntimeError:
+                pass
         super().closeEvent(event)
