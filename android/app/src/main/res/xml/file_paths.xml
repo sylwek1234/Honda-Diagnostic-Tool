@@ -8,4 +8,6 @@
     <files-path name="share" path="share/" />
     <!-- dumped ROM backups (.bin) -->
     <files-path name="backups" path="backups/" />
+    <!-- app diagnostic and communication logs -->
+    <files-path name="logs" path="logs/" />
 </paths>

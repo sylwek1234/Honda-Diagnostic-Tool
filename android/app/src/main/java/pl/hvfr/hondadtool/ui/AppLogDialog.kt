@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -17,7 +21,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** Fullscreen diagnostic log viewer with one-click share button. */
+/** Fullscreen diagnostic log viewer with share and copy buttons. */
 @Composable
 fun AppLogDialog(
     logText: String,
@@ -25,6 +29,8 @@ fun AppLogDialog(
     onShare: () -> Unit,
     onClear: () -> Unit,
 ) {
+    val ctx = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val btnShape = RoundedCornerShape(6.dp)
     val btnDark = Color(0xFF2C2C2E)
 
@@ -50,18 +56,29 @@ fun AppLogDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            "Log diagnostyczny aplikacji",
+                            "Log diagnostyczny",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(logText))
+                                    Toast.makeText(ctx, "Skopiowano do schowka", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = btnShape,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier.height(34.dp),
+                            ) {
+                                Text("Kopiuj", fontSize = 12.sp)
+                            }
                             OutlinedButton(
                                 onClick = onShare,
                                 shape = btnShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                 modifier = Modifier.height(34.dp),
                             ) {
-                                Text("Udostępnij log", fontSize = 12.sp)
+                                Text("Udostępnij", fontSize = 12.sp)
                             }
                             Button(
                                 onClick = onDismiss,
@@ -70,7 +87,7 @@ fun AppLogDialog(
                                     containerColor = btnDark,
                                     contentColor = Color.White,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                 modifier = Modifier.height(34.dp),
                             ) {
                                 Text("Zamknij", fontSize = 12.sp)

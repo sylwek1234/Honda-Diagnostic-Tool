@@ -20,17 +20,24 @@ object Sharing {
 
     fun shareFile(ctx: Context, file: File, mime: String, title: String, text: String = "") {
         if (!file.isFile) return
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-        val send = Intent(Intent.ACTION_SEND)
-            .setType(mime)
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, title)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newUri(ctx.contentResolver, file.name, uri)
-        if (text.isNotBlank()) send.putExtra(Intent.EXTRA_TEXT, text)
-        val chooser = Intent.createChooser(send, title)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(chooser)
+        runCatching {
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType(mime)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, title)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newUri(ctx.contentResolver, file.name, uri)
+            if (text.isNotBlank()) send.putExtra(Intent.EXTRA_TEXT, text)
+            val chooser = Intent.createChooser(send, title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(chooser)
+        }.onFailure {
+            // Fallback: share as plain text if FileProvider fails
+            runCatching {
+                shareText(ctx, title, file.readText(Charsets.UTF_8))
+            }
+        }
     }
 
     /** Writes a generated text report into filesDir/share/ and returns it. */

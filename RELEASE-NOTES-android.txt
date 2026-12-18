@@ -1,6 +1,4 @@
-Wersja 0.9.52 (logowanie diagnostyczne komunikacji i błędów aplikacji):
-- dodano pełne logowanie diagnostyczne zdarzeń i błędów w czasie rzeczywistym (AppLogger)
-- logowanie otwierania portu USB, ustawiania linii DTR/RTS, impulsów wake-pulse oraz wysyłanych (TX) i odbieranych (RX) ramek heksadecymalnych
-- precyzyjne komunikaty błędów komunikacji (brak echa z kabla, timeout odpowiedzi, zła suma kontrolna ramki)
-- nowa pozycja w menu ⋮: „Log diagnostyczny (błędy)…” — pełnoekranowy podgląd zdarzeń z przyciskiem „Udostępnij log” (wysyłka pliku app_debug.log lub tekstu)
-- usunięto purgeHwBuffers przed zapisem danych (zapobieganie obcinaniu echa z adaptera KKL)
+Wersja 0.9.53 (poprawka udostępniania i kopiowania logu diagnostycznego):
+- naprawiono błąd zamykania/wychodzenia z aplikacji przy udostępnianiu logu diagnostycznego (dodano katalog logs/ do uprawnień FileProvider w file_paths.xml oraz bezpieczny fallback na udostępnianie tekstu)
+- dodano przycisk „Kopiuj” w oknie „Log diagnostyczny (błędy)…” kopiujący całą zawartość logu do schowka telefonu
+- pełne rejestrowanie komunikacji USB, ramek TX/RX i błędów w czasie rzeczywistym
