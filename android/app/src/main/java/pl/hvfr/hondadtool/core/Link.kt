@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.core
 
+import pl.hvfr.hondadtool.session.AppLogger
 import pl.hvfr.hondadtool.transport.Transport
 
 /**
@@ -58,17 +59,20 @@ class KLineLink(
             transport.write(msg)
             txCount += msg.size
             onFrame?.invoke("tx", msg)
+            AppLogger.log("TX", Frames.hexdump(msg))
 
             // K-Line is half duplex over a single wire: KKL adapters loop our
             // own transmission back to RX. Discard it before reading the reply.
             if (echo && readExact(msg.size, timeoutMs) == null) {
-                lastError = KLineTimeout("no echo from adapter")
+                lastError = KLineTimeout("brak echa z adaptera (kabel KKL bez echa lub odłączony)")
+                AppLogger.log("RX_ERR", "Brak echa nadanej ramki (${msg.size} B)")
                 return@repeat
             }
 
             val head = readExact(typeLen + 1, timeoutMs)
             if (head == null) {
-                lastError = KLineTimeout("no response header")
+                lastError = KLineTimeout("brak nagłówka odpowiedzi z ECU (timeout ${timeoutMs}ms)")
+                AppLogger.log("RX_ERR", "Brak nagłówka odpowiedzi (timeout)")
                 return@repeat
             }
             val rmtype = head.copyOfRange(0, typeLen)
@@ -78,27 +82,31 @@ class KLineLink(
             // type&0x0F, flash/security frames do not always). The real gate
             // is frame length + checksum, exactly like the HondaECU reference.
             if (length < typeLen + 3) {
-                lastError = ProtocolError("bad response length $length (header ${Frames.hexdump(rmtype)})")
+                lastError = ProtocolError("błędna długość odpowiedzi $length (nagłówek ${Frames.hexdump(rmtype)})")
+                AppLogger.log("RX_ERR", "Zła długość: $length")
                 return@repeat
             }
 
             val rest = readExact(length - typeLen - 1, timeoutMs)
             if (rest == null) {
-                lastError = KLineTimeout("truncated response")
+                lastError = KLineTimeout("ucięta odpowiedź z ECU ($length B)")
+                AppLogger.log("RX_ERR", "Ucięta ramka ($length B)")
                 return@repeat
             }
 
             val frame = head + rest
             rxCount += frame.size
             onFrame?.invoke("rx", frame)
+            AppLogger.log("RX", Frames.hexdump(frame))
             if (!Frames.validateFrame(frame)) {
-                lastError = ChecksumError("bad checksum: ${Frames.hexdump(frame)}")
+                lastError = ChecksumError("błędna suma kontrolna: ${Frames.hexdump(frame)}")
+                AppLogger.log("RX_ERR", "Błędna suma kontrolna ramki: ${Frames.hexdump(frame)}")
                 return@repeat
             }
 
             val rdata = frame.copyOfRange(typeLen + 1, frame.size - 1)
             return RequestResult(rmtype, rdata, frame)
         }
-        throw MaxRetriesError("no valid response after ${retries + 1} attempts (${lastError?.message})")
+        throw MaxRetriesError("brak odpowiedzi po ${retries + 1} próbach: ${lastError?.message}")
     }
 }

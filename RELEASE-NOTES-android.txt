@@ -1,5 +1,6 @@
-Wersja 0.9.51 (wskaźnik ETA i precyzyjny postęp przy wgrywaniu Flash):
-- dodano dokładny pasek postępu oraz estymację czasu do końca (ETA) przy wgrywaniu pamięci Flash (Zapis ROM)
-- komunikat na żywo przy zapisie: „Zapis bloku X z 4096 (Y%) • ETA: Xm Ys”
-- odliczanie czasu przy kasowaniu (12 s) oraz etapach inicjalizacji i finalizacji zapisu
-- odczyt (zrzut ROM) posiada identyczny pasek postępu z liczbą bajtów i estymatorem ETA
+Wersja 0.9.52 (logowanie diagnostyczne komunikacji i błędów aplikacji):
+- dodano pełne logowanie diagnostyczne zdarzeń i błędów w czasie rzeczywistym (AppLogger)
+- logowanie otwierania portu USB, ustawiania linii DTR/RTS, impulsów wake-pulse oraz wysyłanych (TX) i odbieranych (RX) ramek heksadecymalnych
+- precyzyjne komunikaty błędów komunikacji (brak echa z kabla, timeout odpowiedzi, zła suma kontrolna ramki)
+- nowa pozycja w menu ⋮: „Log diagnostyczny (błędy)…” — pełnoekranowy podgląd zdarzeń z przyciskiem „Udostępnij log” (wysyłka pliku app_debug.log lub tekstu)
+- usunięto purgeHwBuffers przed zapisem danych (zapobieganie obcinaniu echa z adaptera KKL)

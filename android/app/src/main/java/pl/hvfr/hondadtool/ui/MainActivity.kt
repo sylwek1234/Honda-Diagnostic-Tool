@@ -52,6 +52,7 @@ import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
+import pl.hvfr.hondadtool.session.AppLogger
 import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
 import pl.hvfr.hondadtool.session.FullLog
@@ -180,6 +181,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App() {
     val ctx = LocalContext.current
+    remember { AppLogger.init(ctx.filesDir) }
     val scope = rememberCoroutineScope()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -209,6 +211,8 @@ fun App() {
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var showSettings by remember { mutableStateOf(false) }
+    var showAppLog by remember { mutableStateOf(false) }
+    var appLogText by remember { mutableStateOf("") }
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
     var dtcRead by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -298,6 +302,7 @@ fun App() {
         status = if (useSim) "łączę z symulatorem..." else "łączę USB..."
         sessionJob = scope.launch {
             try {
+                AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName})")
                 val transport: Transport = if (useSim) {
                     SimTransport()
                 } else {
@@ -312,6 +317,7 @@ fun App() {
                         throw IllegalStateException("ECU nie odpowiedział (czy zapłon jest ON?)")
                     }
                     val table = ecu.detectLiveTable()
+                    AppLogger.log("CONN", "Wykryto tabelę live: 0x%02X".format(table))
                     val ecm = runCatching {
                         ecu.ecmId().joinToString(" ") { "%02X".format(it) }
                     }.getOrDefault("")
@@ -375,6 +381,7 @@ fun App() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLogger.log("CONN_ERR", "Błąd połączenia: ${e.message}")
                 withContext(Dispatchers.Main) {
                     val r = recorder
                     recorder = null
@@ -939,6 +946,14 @@ fun App() {
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Log diagnostyczny (błędy)…") },
+                                onClick = {
+                                    menuOpen = false
+                                    appLogText = AppLogger.getRecentLog()
+                                    showAppLog = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Odśwież listę USB") },
                                 enabled = !busy,
                                 onClick = {
@@ -1223,6 +1238,32 @@ fun App() {
             saveLogs = saveLogs,
             onSaveLogsChange = { updateSaveLogs(it) },
             onDismiss = { showSettings = false },
+        )
+    }
+
+    // -- app diagnostic log dialog ------------------------------------------
+    if (showAppLog) {
+        AppLogDialog(
+            logText = appLogText,
+            onDismiss = { showAppLog = false },
+            onShare = {
+                val f = AppLogger.getLogFile()
+                if (f != null && f.isFile) {
+                    Sharing.shareFile(
+                        ctx = ctx,
+                        file = f,
+                        mime = "text/plain",
+                        title = "Log diagnostyczny aplikacji",
+                        text = "Log diagnostyczny (komunikacja USB / błędy) Honda Diagnostic Tool",
+                    )
+                } else {
+                    Sharing.shareText(ctx, "Log diagnostyczny", appLogText)
+                }
+            },
+            onClear = {
+                AppLogger.clear()
+                appLogText = AppLogger.getRecentLog()
+            },
         )
     }
 }

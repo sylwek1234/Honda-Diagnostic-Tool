@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.core
 
+import pl.hvfr.hondadtool.session.AppLogger
 import pl.hvfr.hondadtool.transport.Transport
 import kotlin.system.measureNanoTime
 
@@ -21,7 +22,8 @@ class HondaEcu(val link: KLineLink) {
 
     /** Wake the ECU (break pulse + wake frame) and enter diagnostic mode. */
     fun wakeAndInit(attempts: Int = 3): Boolean {
-        repeat(attempts) {
+        repeat(attempts) { tryIdx ->
+            AppLogger.log("INIT", "Próba wake-and-init ${tryIdx + 1}/$attempts")
             link.transport.wakePulse()
             val wake = try {
                 link.sendRequest(
@@ -30,16 +32,26 @@ class HondaEcu(val link: KLineLink) {
                     retriesOverride = 0, timeoutOverrideMs = 600,
                 )
             } catch (e: MaxRetriesError) {
+                AppLogger.log("INIT_ERR", "Błąd ramki WAKE: ${e.message}")
                 return@repeat
             }
-            if (wake.rdata.getOrNull(0)?.toInt() != Frames.TYPE_DIAG) return@repeat
-            link.sendRequest(
-                byteArrayOf(Frames.TYPE_DIAG.toByte()),
-                byteArrayOf(Frames.CMD_ENTER_DIAG.toByte(), Frames.DIAG_MODE_NORMAL.toByte()),
-                retriesOverride = 2,
-            )
+            if (wake.rdata.getOrNull(0)?.toInt() != Frames.TYPE_DIAG) {
+                AppLogger.log("INIT_ERR", "Zła odpowiedź na WAKE: ${Frames.hexdump(wake.rdata)}")
+                return@repeat
+            }
+            try {
+                link.sendRequest(
+                    byteArrayOf(Frames.TYPE_DIAG.toByte()),
+                    byteArrayOf(Frames.CMD_ENTER_DIAG.toByte(), Frames.DIAG_MODE_NORMAL.toByte()),
+                    retriesOverride = 2,
+                )
+            } catch (e: Exception) {
+                AppLogger.log("INIT_ERR", "Błąd ENTER_DIAG: ${e.message}")
+                return@repeat
+            }
             initialized = true
             lastActivityMs = nowMs()
+            AppLogger.log("INIT", "ECU zainicjalizowany pomyślnie w trybie diagnostycznym")
             return true
         }
         initialized = false

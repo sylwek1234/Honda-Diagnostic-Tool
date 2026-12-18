@@ -5,6 +5,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import pl.hvfr.hondadtool.session.AppLogger
 
 /**
  * KKL/FTDI (FT232RL) K-Line transport over USB-OTG.
@@ -36,6 +37,7 @@ class UsbSerialTransport(
 
     override fun open() {
         if (isOpen) return
+        AppLogger.log("USB", "Otwieram port dla ${device.deviceName} (baud=$baudrate)")
         val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
             ?: throw KLineOpenError("brak sterownika USB dla ${device.deviceName}")
         val connection = manager.openDevice(device)
@@ -47,6 +49,7 @@ class UsbSerialTransport(
         runCatching { p.rts = true }
         runCatching { p.purgeHwBuffers(true, true) }
         port = p
+        AppLogger.log("USB", "Port ${device.deviceName} otwarty pomyślnie, DTR=true, RTS=true")
     }
 
     override fun close() {
@@ -55,6 +58,7 @@ class UsbSerialTransport(
                 runCatching { p.dtr = false }
                 runCatching { p.rts = false }
                 p.close()
+                AppLogger.log("USB", "Port zamknięty")
             } catch (_: Exception) {
             }
         }
@@ -63,7 +67,6 @@ class UsbSerialTransport(
 
     override fun write(data: ByteArray) {
         val p = port ?: throw KLineOpenError("transport not open")
-        runCatching { p.purgeHwBuffers(true, false) }
         p.write(data, 1000)
         // Let the transmission drain before reading the reply/echo.
         Thread.sleep((data.size * BYTE_TIME_MS * 1.2 + 2).toLong())
@@ -96,7 +99,7 @@ class UsbSerialTransport(
 
     override fun wakePulse() {
         val p = port ?: throw KLineOpenError("transport not open")
-        runCatching { p.purgeHwBuffers(true, true) }
+        AppLogger.log("KLINE", "Wysyłam wake pulse (break ${BREAK_MS}ms, high ${WAKE_HIGH_MS}ms)")
         p.setBreak(true)
         Thread.sleep(BREAK_MS.toLong())
         p.setBreak(false)
