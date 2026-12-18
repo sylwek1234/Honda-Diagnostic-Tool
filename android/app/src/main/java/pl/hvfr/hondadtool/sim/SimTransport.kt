@@ -52,6 +52,11 @@ class SimTransport : Transport {
         // virtual: nothing to do on the wire
     }
 
+    override fun clearRx() {
+        echoBuf = ByteArray(0)
+        replyBuf = ByteArray(0)
+    }
+
     private fun respond(frame: ByteArray): ByteArray {
         if (frame.size < 4 || !Frames.validateFrame(frame)) return ByteArray(0)
         val type = frame[0].toInt() and 0xFF

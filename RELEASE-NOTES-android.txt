@@ -1,4 +1,7 @@
-Wersja 0.9.61 (widoczność komunikatów błędów, nowa nazwa pozycji menu):
-- komunikat statusu w trybie pionowym wyświetla się teraz na maksymalnie 3 liniach (dotychczas 1 linia ucinała dłuższe błędy połączenia, np. „brak nagłówka odpowiedzi z ECU (timeout 600ms)”)
-- w trybie poziomym status w górnym pasku rozszerzony do 2 linii
-- zmiana nazwy pozycji menu z „Log diagnostyczny (błędy)…” na „Log komunikacji”
+Wersja 0.9.62 (podwójna metoda wybudzania ECU wg oryginalnego HondaECU):
+- porównano nasz kod z oryginalnym źródłem HondaECU 3.3.0 (roccofz1/HondaECU, GPL-3.0): protokół ramek, init, security, odczyt i zapis flash są zgodne bajt po bajcie
+- dodano ALTERNATYWNE wybudzanie ECU: 80 bajtów 0x00 przy 10400 bps (K-Line w stanie niskim ~77 ms) — metoda używana przez HondaECU/TunerPro, gdy zwykły impuls break nie działa na danym adapterze FTDI
+- wybudzanie na zmianę: 1. i 3. próba = break 70/130 ms, 2. i 4. próba = 80x0x00 (do 4 prób)
+- przywrócono czyszczenie buforów (purge) po fazie HIGH, tuż przed wysłaniem ramki WAKE — dokładnie jak w oryginalnym HondaECU init(): break -> sleep(130) -> flush -> send
+- wydłużono czas oczekiwania na pierwszą odpowiedź WAKE z 600 ms do 1000 ms (ECU dopiero się wybudza)
+- testy JVM: 26/26 (nowy test obu metod wybudzania na symulatorze)

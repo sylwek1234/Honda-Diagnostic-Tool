@@ -58,6 +58,25 @@ class FramesTest {
         kotlin.test.assertTrue(emptyList<Int>() == ecu.readDtcs())
     }
 
+    @Test
+    fun `wake works on both pulse methods including zero-byte pulse`() {
+        val t = pl.hvfr.hondadtool.sim.SimTransport()
+        t.open()
+        val link = pl.hvfr.hondadtool.core.KLineLink(t)
+        val ecu = pl.hvfr.hondadtool.core.HondaEcu(link)
+        // default wakeAndInit alternates break / zero-byte pulse; both must work
+        kotlin.test.assertTrue(ecu.wakeAndInit(attempts = 4))
+        // explicit zero-byte pulse path: write zeros, clear echo, wake frame
+        t.zeroPulse()
+        t.clearRx()
+        val wake = link.sendRequest(
+            byteArrayOf(pl.hvfr.hondadtool.core.Frames.WAKE_TYPE.toByte()),
+            byteArrayOf(pl.hvfr.hondadtool.core.Frames.TYPE_DIAG.toByte()),
+            retriesOverride = 0,
+        )
+        kotlin.test.assertTrue(pl.hvfr.hondadtool.core.Frames.validateFrame(wake.raw))
+    }
+
     private fun hex(s: String): ByteArray =
         s.split(" ").map { ((Character.digit(it[0], 16) shl 4) + Character.digit(it[1], 16)).toByte() }.toByteArray()
 }

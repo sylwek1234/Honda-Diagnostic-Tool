@@ -18,18 +18,40 @@ class HondaEcu(val link: KLineLink) {
         val LIVE_TABLE_CANDIDATES = listOf(0x11, 0x17, 0x13, 0x10)
         val O2_TABLES = mapOf(1 to 0x20, 2 to 0x21)
         private const val MAX_IDLE_MS = 1200L
+
+        /** High time after a wake pulse (break or zero-byte), like HondaECU 130 ms. */
+        const val WAKE_HIGH_ZERO_MS = 130L
+
+        /** Timeout for the first WAKE response - generous, the ECU is still booting. */
+        const val WAKE_TIMEOUT_MS = 1000
     }
 
-    /** Wake the ECU (break pulse + wake frame) and enter diagnostic mode. */
-    fun wakeAndInit(attempts: Int = 3): Boolean {
+    /** Wake the ECU and enter diagnostic mode.
+     *
+     * Two wake methods alternate between attempts (like HondaECU / TunerPro):
+     *  1. UART break pulse: K low 70 ms, high >=130 ms,
+     *  2. zero-byte pulse: 80 x 0x00 at 10400 baud (K low ~77 ms).
+     * Some FTDI/adapter combinations respond only to one of them.
+     */
+    fun wakeAndInit(attempts: Int = 4): Boolean {
         repeat(attempts) { tryIdx ->
-            AppLogger.log("INIT", "Próba wake-and-init ${tryIdx + 1}/$attempts")
-            link.transport.wakePulse()
+            val zeroPulse = tryIdx % 2 == 1
+            if (zeroPulse) {
+                AppLogger.log("INIT", "Próba wake-and-init ${tryIdx + 1}/$attempts (metoda alternatywna: 80x0x00 @10400)")
+                runCatching {
+                    link.transport.zeroPulse()
+                    Thread.sleep(WAKE_HIGH_ZERO_MS)
+                    link.transport.clearRx()
+                }
+            } else {
+                AppLogger.log("INIT", "Próba wake-and-init ${tryIdx + 1}/$attempts (metoda: break 70/130ms)")
+                link.transport.wakePulse()
+            }
             val wake = try {
                 link.sendRequest(
                     byteArrayOf(Frames.WAKE_TYPE.toByte()),
                     byteArrayOf(Frames.TYPE_DIAG.toByte()),
-                    retriesOverride = 0, timeoutOverrideMs = 600,
+                    retriesOverride = 0, timeoutOverrideMs = WAKE_TIMEOUT_MS,
                 )
             } catch (e: MaxRetriesError) {
                 AppLogger.log("INIT_ERR", "Błąd ramki WAKE: ${e.message}")

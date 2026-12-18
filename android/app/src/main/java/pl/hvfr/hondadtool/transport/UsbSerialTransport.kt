@@ -111,6 +111,15 @@ class UsbSerialTransport(
         Thread.sleep(BREAK_MS.toLong())
         p.setBreak(false)
         Thread.sleep(WAKE_HIGH_MS.toLong())
+        // purge AFTER the high phase, right before the wake frame is sent -
+        // exactly like HondaECU init(): break -> sleep(130) -> flush -> send.
+        // The ECU cannot answer a break pulse, so nothing valid is lost here.
+        runCatching { p.purgeHwBuffers(true, true) }
+    }
+
+    override fun clearRx() {
+        val p = port ?: return
+        runCatching { p.purgeHwBuffers(true, false) }
     }
 }
 
