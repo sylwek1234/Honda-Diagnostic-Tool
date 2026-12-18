@@ -1,6 +1,8 @@
-Wersja 0.9.42 (UI Androida):
-- tryb poziomy: status połączenia i wybór drugiej wartości przeniesione na górny pasek tytułowy
-- tryb poziomy: parametry live po lewej rozłożone równomiernie na całą wysokość (SpaceEvenly) i większa czcionka (nazwa 12 sp, wartość 14 sp)
-- naprawiona pauza: po zatrzymaniu wykres stoi w miejscu, a parametry pokazują wartości z oglądanego momentu (próbki dalej są rejestrowane w tle)
-- naprawiony suwak przewijania: działa od pierwszych chwil po połączeniu (pełny zakres historii 1..liczba próbek), pojedynczy gest tap/przeciąganie bez przerywania przy napływających próbkach; ruszenie suwakiem automatycznie włącza pauzę i przewija wykres po całym buforze
-- podpis pod wykresem pokazuje zakres widocznych próbek (np. „150 próbek (1201–1350 z 1350)”) oraz stan „teraz” / „zatrzymane”
+Wersja 0.9.43 (sesje, historia, pełny log, udostępnianie DTC):
+- automatyczny zapis sesji live (próbki, metadane, zdarzenia DTC) do historii w formacie .hvfr zgodnym z wersją Windows; zapis przy rozłączeniu, cykliczny checkpoint i ręcznie „Zapisz sesję” w menu ⋮
+- menu ⋮: „Zapisz sesję”, „Historia sesji…”, „Pełny log sesji (udostępnij)”
+- Historia sesji: lista zapisanych sesji z liczbą próbek i DTC oraz przyciski Odtwórz, Udostępnij (.hvfr) i Pełny log
+- odtwarzanie zapisanej sesji na wykresie i parametrach: Pauza/Wznów, Stop, suwak przewijania przez całą sesję, tempo wg mediany odstępów próbek
+- pełny log sesji (tekst): metadane, zdarzenia DTC z opisami, wszystkie próbki ze znacznikami czasu; udostępnianie przez systemowy arkusz (FileProvider)
+- DTC: przycisk „Udostępnij DTC” (raport z kodami, hex i opisami) oraz opisy kodów na liście
+- testy JVM: 23/23 (7 FramesTest + 9 UpdaterTest + 7 SessionTest)

@@ -2,4 +2,8 @@
 <paths>
     <!-- downloaded update APKs live in filesDir/updates -->
     <files-path name="updates" path="updates/" />
+    <!-- saved sessions (.hvfr) for sharing with other apps / Windows -->
+    <files-path name="sessions" path="sessions/" />
+    <!-- generated full session logs and DTC reports -->
+    <files-path name="share" path="share/" />
 </paths>

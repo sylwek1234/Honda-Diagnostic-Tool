@@ -13,8 +13,11 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - LIVE (zakładka): status w jednej linii, wartości w **dwóch kolumnach** w pionie (większa czcionka: nazwa 12 sp, wartość 14 sp; „Parametr wartość jednostka” w jednej linii: RPM, ECT, TPS, MAP, Akumulator, Prędkość, Wtrysk, Zapłon, Próbki) + **jeden wykres na czarnym tle** z dwiema seriami i osobnymi osiami: RPM — czerwony (lewa oś 0–12000 obr/min), druga wybrana wartość — niebieski (prawa oś: ECT / TPS / MAP / Akumulator / Prędkość / Wtrysk)
 - Wykres: przycisk **⏸ Pauza / ▶ Wznów** + **poziomy suwak przewijania** przez całą historię (obszar dotyku 40 dp, uchwyt 26 dp; tap lub przeciągnięcie, ruch suwakiem sam włącza pauzę; próbki dalej się rejestrują, wykres i parametry stoją na oglądanym momencie); bufor 3600 próbek (~9 min), okno 150 próbek (~22 s)
 - Przyciski z zaokrągleniem 8 dp (nie półokrągłe); dolna listwa zakładek LIVE / DTC: 38 dp (pion), 30 dp (poziom)
-- DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję)
+- DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję), opisy kodów na liście oraz **Udostępnij DTC** (raport tekstowy z kodami, hex i opisami)
+- **Sesje i historia** (od 0.9.43): każda sesja live jest automatycznie nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` (format zgodny z importem w wersji Windows); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję”**
+- **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
+- Testy JVM: 23/23 (7 `FramesTest` + 9 `UpdaterTest` + 7 `SessionTest`)
 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`
@@ -36,7 +39,7 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 
 ## Roadmapa
 - [ ] Odczyt ROM (backup) — security z cyklem zapłonu, AUTO rozmiar
-- [ ] Replay sesji
+- [x] Replay sesji (zapis `.hvfr`, historia, odtwarzanie, udostępnianie; od 0.9.43)
 - [ ] Flash write (świadomie, z ostrzeżeniami)
 
 GPL-3.0-or-later.

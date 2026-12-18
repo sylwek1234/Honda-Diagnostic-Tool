@@ -42,8 +42,20 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
+import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
+import pl.hvfr.hondadtool.session.DtcEvent
+import pl.hvfr.hondadtool.session.DtcReport
+import pl.hvfr.hondadtool.session.FullLog
+import pl.hvfr.hondadtool.session.SampleRecord
+import pl.hvfr.hondadtool.session.SavedSession
+import pl.hvfr.hondadtool.session.SessionMeta
+import pl.hvfr.hondadtool.session.SessionRecorder
+import pl.hvfr.hondadtool.session.SessionStore
+import pl.hvfr.hondadtool.session.Sharing
+import pl.hvfr.hondadtool.session.nowStamp
+import pl.hvfr.hondadtool.session.replayIntervalMs
 import pl.hvfr.hondadtool.sim.SimTransport
 import pl.hvfr.hondadtool.transport.Transport
 import pl.hvfr.hondadtool.transport.UsbSerialTransport
@@ -87,6 +99,21 @@ enum class LiveMetric(
 
 /** Active ECU session (transport + protocol object) shared by the live loop and DTC read. */
 class LiveSession(val transport: Transport, val ecu: HondaEcu)
+
+/** Active replay of a saved session (samples pre-mapped for the chart). */
+data class ReplayState(
+    val session: SavedSession,
+    val samples: List<LiveSample>,
+    val index: Int,          // number of replay samples shown (1..samples.size)
+    val playing: Boolean,
+    val dtMs: Long,
+)
+
+private fun SampleRecord.toLiveSample() =
+    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign)
+
+private fun LiveSample.toRecord(ts: Double) =
+    SampleRecord(ts, rpm, ect, tps, map, bat, speed, inj, ign)
 
 /** Slice of history currently shown on the chart. */
 data class ChartWindow(
@@ -162,6 +189,16 @@ fun App() {
     var sessionToken by remember { mutableStateOf(0L) }
     val ioLock = remember { Mutex() }
 
+    // persistent session history (filesDir/sessions/*.hvfr) + replay state
+    val sessionStore = remember { SessionStore(File(ctx.filesDir, "sessions"), BuildConfig.VERSION_NAME) }
+    var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
+    var dtcRead by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var historySessions by remember { mutableStateOf<List<SessionMeta>>(emptyList()) }
+    var historyMsg by remember { mutableStateOf("") }
+    var replay by remember { mutableStateOf<ReplayState?>(null) }
+    var replayJob by remember { mutableStateOf<Job?>(null) }
+
     // self-update state (dialog opened from the top-bar menu)
     var menuOpen by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
@@ -177,6 +214,23 @@ fun App() {
         devices = runCatching { UsbSerialTransport.listAdapters(ctx) }.getOrElse { emptyList() }
     }
 
+    /** Snapshot [rec] on the main thread and persist it in the background. */
+    fun scheduleSave(rec: SessionRecorder, ended: String?, announce: Boolean) {
+        val snap = rec.toSession(ended)
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { sessionStore.save(snap) }
+            }
+            if (announce) {
+                result.onSuccess {
+                    status = "Zapisano sesję #${snap.meta.id} (${snap.samples.size} próbek)"
+                }.onFailure {
+                    status = "Błąd zapisu sesji: ${it.message?.take(80)}"
+                }
+            }
+        }
+    }
+
     fun disconnect() {
         sessionToken = System.nanoTime()   // invalidates the old coroutine's `finally`
         sessionJob?.cancel()
@@ -184,6 +238,11 @@ fun App() {
         val s = liveSession
         liveSession = null
         runCatching { s?.transport?.close() }
+        val rec = recorder
+        recorder = null
+        if (rec != null && (rec.samples.isNotEmpty() || rec.dtcEvents.isNotEmpty())) {
+            scheduleSave(rec, nowStamp(), announce = false)
+        }
         connected = false
         busy = false
         status = "rozłączono"
@@ -191,6 +250,156 @@ fun App() {
         sampleTotal = 0
         chartEndAbs = 0
         chartPaused = false
+    }
+
+    fun refreshHistory() {
+        scope.launch {
+            historySessions = withContext(Dispatchers.IO) {
+                runCatching { sessionStore.list() }.getOrElse { emptyList() }
+            }
+        }
+    }
+
+    fun stopReplayJob() {
+        replayJob?.cancel()
+        replayJob = null
+    }
+
+    fun replayStatus(r: ReplayState) {
+        status = "odtwarzanie #${r.session.meta.id}: ${r.index}/${r.samples.size}" +
+            if (r.playing) "" else " (pauza)"
+    }
+
+    fun startReplay(session: SavedSession) {
+        val mapped = session.samples.map { it.toLiveSample() }
+        if (mapped.size < 2) {
+            historyMsg = "Za mało próbek do odtworzenia (${mapped.size})."
+            return
+        }
+        stopReplayJob()
+        val r = ReplayState(session, mapped, 1, playing = false, dtMs = replayIntervalMs(session.samples))
+        replay = r
+        tab = 0
+        showHistory = false
+        chartPaused = false
+        replayStatus(r)
+    }
+
+    fun replayToggle() {
+        val r = replay ?: return
+        if (r.playing) {
+            stopReplayJob()
+            val next = r.copy(playing = false)
+            replay = next
+            replayStatus(next)
+            return
+        }
+        val n = r.samples.size
+        val start = if (r.index >= n) 1 else r.index
+        val next = r.copy(index = start, playing = true)
+        replay = next
+        replayStatus(next)
+        replayJob?.cancel()
+        replayJob = scope.launch {
+            var idx = start
+            while (idx < n) {
+                delay(r.dtMs)
+                if (replay?.playing != true) break
+                idx += 1
+                val updated = r.copy(index = idx, playing = idx < n)
+                replay = updated
+                replayStatus(updated)
+            }
+        }
+    }
+
+    fun replaySeek(pos: Int) {
+        val r = replay ?: return
+        stopReplayJob()
+        val idx = pos.coerceIn(1, r.samples.size)
+        val next = r.copy(index = idx, playing = false)
+        replay = next
+        replayStatus(next)
+    }
+
+    fun stopReplay() {
+        stopReplayJob()
+        if (replay != null) {
+            replay = null
+            status = "zatrzymano odtwarzanie"
+        }
+    }
+
+    fun shareDtcRead() {
+        val text = DtcReport.build(dtcs, BuildConfig.VERSION_NAME, nowStamp())
+        runCatching { Sharing.shareText(ctx, "Odczyt DTC", text) }
+            .onFailure { status = "Nie udało się udostępnić DTC: ${it.message?.take(80)}" }
+    }
+
+    fun shareFullLog(session: SavedSession) {
+        val stamp = System.currentTimeMillis()
+        scope.launch {
+            val file = runCatching {
+                withContext(Dispatchers.IO) {
+                    val content = FullLog.build(session, BuildConfig.VERSION_NAME, nowStamp())
+                    Sharing.writeShareFile(ctx, "hvfr_log_${session.meta.id}_$stamp.txt", content)
+                }
+            }.getOrNull()
+            if (file == null) {
+                historyMsg = "Nie udało się utworzyć pełnego logu."
+                return@launch
+            }
+            runCatching {
+                Sharing.shareFile(
+                    ctx, file, "text/plain",
+                    "Pełny log sesji #${session.meta.id}",
+                    "Honda Diagnostic Tool — pełny log sesji #${session.meta.id}",
+                )
+            }.onFailure { status = "Nie udało się udostępnić logu: ${it.message?.take(80)}" }
+        }
+    }
+
+    fun shareSavedSession(id: Long) {
+        val f = sessionStore.fileFor(id)
+        if (!f.isFile) {
+            historyMsg = "Brak pliku sesji #$id."
+            return
+        }
+        runCatching {
+            Sharing.shareFile(ctx, f, "application/zip", "Sesja Honda #$id (.hvfr)", "Sesja .hvfr (#$id)")
+        }.onFailure { historyMsg = "Błąd udostępniania: ${it.message?.take(80)}" }
+    }
+
+    fun saveActiveSession() {
+        val rec = recorder
+        if (rec == null) {
+            status = "Brak aktywnej sesji — połącz się, aby nagrać sesję"
+            return
+        }
+        scheduleSave(rec, if (connected) null else nowStamp(), announce = true)
+    }
+
+    fun shareCurrentFullLog() {
+        val rec = recorder
+        if (rec != null) {
+            val snap = rec.toSession(if (connected) null else nowStamp())
+            if (snap.samples.isEmpty() && snap.dtcEvents.isEmpty()) {
+                status = "Brak danych w bieżącej sesji do pełnego logu"
+                return
+            }
+            shareFullLog(snap)
+            return
+        }
+        scope.launch {
+            val latest = withContext(Dispatchers.IO) {
+                runCatching { sessionStore.latest() }.getOrNull()
+            }
+            if (latest == null) {
+                status = "Brak zapisanych sesji do pełnego logu"
+            } else {
+                shareFullLog(latest)
+            }
+        }
     }
 
     fun connect(useSim: Boolean, device: UsbDevice?) {
@@ -216,9 +425,14 @@ fun App() {
                         throw IllegalStateException("ECU nie odpowiedział (czy zapłon jest ON?)")
                     }
                     val table = ecu.detectLiveTable()
+                    val ecm = runCatching {
+                        ecu.ecmId().joinToString(" ") { "%02X".format(it) }
+                    }.getOrDefault("")
+                    val rec = sessionStore.newRecorder(if (useSim) "SYMULATOR" else "USB", ecm)
                     val session = LiveSession(transport, ecu)
                     withContext(Dispatchers.Main) {
                         liveSession = session
+                        recorder = rec
                         connected = true
                         busy = false
                         status = "połączono (${if (useSim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
@@ -236,11 +450,22 @@ fun App() {
                                 inj = d["injector_ms"] ?: 0.0,
                                 ign = d["ignition_deg"] ?: 0.0,
                             )
+                            val ts = System.currentTimeMillis() / 1000.0
                             withContext(Dispatchers.Main) {
-                                // data is ALWAYS recorded; the paused view is never touched here
-                                val next = samples + s
-                                sampleTotal += 1
-                                samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                if (recorder === rec) {
+                                    // data is ALWAYS recorded; the paused view is never touched here
+                                    rec.samples.add(s.toRecord(ts))
+                                    val next = samples + s
+                                    sampleTotal += 1
+                                    samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                    // periodic checkpoint so a killed app keeps most of the session
+                                    if (rec.samples.size % 100 == 0) {
+                                        val snap = rec.toSession(ended = null)
+                                        scope.launch(Dispatchers.IO) {
+                                            runCatching { sessionStore.save(snap) }
+                                        }
+                                    }
+                                }
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -257,6 +482,11 @@ fun App() {
                 throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
+                    val r = recorder
+                    recorder = null
+                    if (r != null && (r.samples.isNotEmpty() || r.dtcEvents.isNotEmpty())) {
+                        scheduleSave(r, nowStamp(), announce = false)
+                    }
                     status = "BŁĄD: ${e.message?.take(120)}"
                     connected = false
                     liveSession = null
@@ -277,7 +507,13 @@ fun App() {
                     withContext(Dispatchers.IO) { session.ecu.readDtcs() }
                 }
                 dtcs = list
+                dtcRead = true
                 status = "DTC odczytane: ${list.size}"
+                val rec = recorder
+                if (rec != null) {
+                    rec.dtcEvents.add(DtcEvent(nowStamp(), "read", list))
+                    scheduleSave(rec, if (connected) null else nowStamp(), announce = false)
+                }
             } catch (e: Exception) {
                 status = "BŁĄD DTC: ${e.message?.take(80)}"
             } finally {
@@ -458,6 +694,30 @@ fun App() {
                             }
                             HorizontalDivider()
                             DropdownMenuItem(
+                                text = { Text("Zapisz sesję") },
+                                onClick = {
+                                    menuOpen = false
+                                    saveActiveSession()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Historia sesji…") },
+                                onClick = {
+                                    menuOpen = false
+                                    historyMsg = ""
+                                    refreshHistory()
+                                    showHistory = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Pełny log sesji (udostępnij)") },
+                                onClick = {
+                                    menuOpen = false
+                                    shareCurrentFullLog()
+                                },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
                                 text = { Text("Aktualizacje…") },
                                 onClick = {
                                     menuOpen = false
@@ -487,7 +747,10 @@ fun App() {
                                     if (selected) MaterialTheme.colorScheme.secondaryContainer
                                     else Color.Transparent
                                 )
-                                .clickable { tab = i },
+                                .clickable {
+                                    if (replay != null) stopReplay()
+                                    tab = i
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Row(
@@ -507,6 +770,15 @@ fun App() {
             }
         },
     ) { pad ->
+        val rp = replay
+        val chartSamples = rp?.samples ?: samples
+        val chartTotal = rp?.samples?.size ?: sampleTotal
+        val chartEnd = rp?.index ?: chartEndAbs
+        val chartPausedUi = rp != null || chartPaused
+        val togglePauseUi: () -> Unit = { if (rp != null) replayToggle() else toggleChartPause() }
+        val seekUi: (Int) -> Unit = { if (rp != null) replaySeek(it) else seekChart(it) }
+        val onReplayStopUi: (() -> Unit)? = if (rp != null) ({ stopReplay() }) else null
+
         if (landscape) {
             Box(
                 Modifier
@@ -516,19 +788,27 @@ fun App() {
             ) {
                 when (tab) {
                     0 -> LiveTab(
-                        samples = samples,
-                        sampleTotal = sampleTotal,
-                        chartEndAbs = chartEndAbs,
-                        chartPaused = chartPaused,
-                        onTogglePause = { toggleChartPause() },
-                        onSeek = { seekChart(it) },
+                        samples = chartSamples,
+                        sampleTotal = chartTotal,
+                        chartEndAbs = chartEnd,
+                        chartPaused = chartPausedUi,
+                        onTogglePause = togglePauseUi,
+                        onSeek = seekUi,
                         liveMetric = liveMetric,
                         onMetricChange = { liveMetric = it },
                         status = status,
                         landscape = true,
+                        replayActive = rp != null,
+                        replayPlaying = rp?.playing == true,
+                        onReplayStop = onReplayStopUi,
                     )
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        DtcTab(connected, dtcs, onRead = { readDtcs() })
+                        DtcTab(
+                            connected, dtcs,
+                            canShare = dtcRead,
+                            onRead = { readDtcs() },
+                            onShare = { shareDtcRead() },
+                        )
                     }
                 }
             }
@@ -541,21 +821,67 @@ fun App() {
             ) {
                 when (tab) {
                     0 -> LiveTab(
-                        samples = samples,
-                        sampleTotal = sampleTotal,
-                        chartEndAbs = chartEndAbs,
-                        chartPaused = chartPaused,
-                        onTogglePause = { toggleChartPause() },
-                        onSeek = { seekChart(it) },
+                        samples = chartSamples,
+                        sampleTotal = chartTotal,
+                        chartEndAbs = chartEnd,
+                        chartPaused = chartPausedUi,
+                        onTogglePause = togglePauseUi,
+                        onSeek = seekUi,
                         liveMetric = liveMetric,
                         onMetricChange = { liveMetric = it },
                         status = status,
                         landscape = false,
+                        replayActive = rp != null,
+                        replayPlaying = rp?.playing == true,
+                        onReplayStop = onReplayStopUi,
                     )
-                    else -> DtcTab(connected, dtcs, onRead = { readDtcs() })
+                    else -> DtcTab(
+                        connected, dtcs,
+                        canShare = dtcRead,
+                        onRead = { readDtcs() },
+                        onShare = { shareDtcRead() },
+                    )
                 }
             }
         }
+    }
+
+    // -- session history dialog (opened from the top-bar menu) ---------------
+    if (showHistory) {
+        HistoryDialog(
+            sessions = historySessions,
+            message = historyMsg,
+            onDismiss = { showHistory = false },
+            onReplay = { id ->
+                if (connected) {
+                    historyMsg = "Rozłącz się przed odtworzeniem sesji."
+                } else {
+                    scope.launch {
+                        val s = withContext(Dispatchers.IO) {
+                            runCatching { sessionStore.load(id) }.getOrNull()
+                        }
+                        if (s == null) {
+                            historyMsg = "Nie udało się wczytać sesji #$id."
+                        } else {
+                            startReplay(s)
+                        }
+                    }
+                }
+            },
+            onShareSession = { id -> shareSavedSession(id) },
+            onShareFullLog = { id ->
+                scope.launch {
+                    val s = withContext(Dispatchers.IO) {
+                        runCatching { sessionStore.load(id) }.getOrNull()
+                    }
+                    if (s == null) {
+                        historyMsg = "Nie udało się wczytać sesji #$id."
+                    } else {
+                        shareFullLog(s)
+                    }
+                }
+            },
+        )
     }
 
     // -- updates dialog (opened from the top-bar menu) ------------------------
@@ -638,6 +964,9 @@ fun LiveTab(
     onMetricChange: (LiveMetric) -> Unit,
     status: String,
     landscape: Boolean,
+    replayActive: Boolean = false,
+    replayPlaying: Boolean = false,
+    onReplayStop: (() -> Unit)? = null,
 ) {
     val view = chartWindow(samples, sampleTotal, chartEndAbs, chartPaused)
     // When paused (or scrubbing) the values show the sample at the viewed window end,
@@ -652,7 +981,7 @@ fun LiveTab(
         "Prędkość" to (last?.let { "${it.speed} km/h" } ?: "—"),
         "Wtrysk" to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
         "Zapłon" to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
-        "Próbki" to "${samples.size}",
+        "Próbki" to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
     )
 
     if (landscape) {
@@ -693,6 +1022,9 @@ fun LiveTab(
                 onSeek = onSeek,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 fillHeight = true,
+                replayActive = replayActive,
+                replayPlaying = replayPlaying,
+                onReplayStop = onReplayStop,
             )
         }
     } else {
@@ -748,6 +1080,9 @@ fun LiveTab(
                 onSeek = onSeek,
                 modifier = Modifier.fillMaxWidth(),
                 fillHeight = false,
+                replayActive = replayActive,
+                replayPlaying = replayPlaying,
+                onReplayStop = onReplayStop,
             )
         }
     }
@@ -814,6 +1149,9 @@ fun DualLiveChart(
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier,
     fillHeight: Boolean = false,
+    replayActive: Boolean = false,
+    replayPlaying: Boolean = false,
+    onReplayStop: (() -> Unit)? = null,
 ) {
     val view = chartWindow(samples, totalSamples, endAbs, paused)
     val curEnd = view.curEnd
@@ -851,10 +1189,14 @@ fun DualLiveChart(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
-                if (paused) {
+                if (replayActive || paused) {
                     Text(
-                        "PAUZA",
-                        color = Color(0xFFFFD60A),
+                        when {
+                            !replayActive -> "PAUZA"
+                            replayPlaying -> "ODTWARZANIE"
+                            else -> "ODTW. PAUZA"
+                        },
+                        color = if (replayActive && replayPlaying) Color(0xFF64D2FF) else Color(0xFFFFD60A),
                         fontSize = if (fillHeight) 11.sp else 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -944,7 +1286,12 @@ fun DualLiveChart(
                 Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (paused) "zatrzymane" else "teraz",
+                    when {
+                        replayActive && replayPlaying -> "odtwarzanie"
+                        replayActive -> "zatrzymane"
+                        paused -> "zatrzymane"
+                        else -> "teraz"
+                    },
                     color = Color(0xFFAAAAAA),
                     fontSize = 10.sp,
                     maxLines = 1,
@@ -967,7 +1314,12 @@ fun DualLiveChart(
                     modifier = if (fillHeight) Modifier.height(32.dp) else Modifier,
                 ) {
                     Text(
-                        if (paused) "▶ Wznów" else "⏸ Pauza",
+                        when {
+                            replayActive && replayPlaying -> "⏸ Pauza"
+                            replayActive -> "▶ Wznów"
+                            paused -> "▶ Wznów"
+                            else -> "⏸ Pauza"
+                        },
                         fontSize = if (fillHeight) 11.sp else 13.sp,
                     )
                 }
@@ -978,6 +1330,16 @@ fun DualLiveChart(
                     onSeek = onSeek,
                     modifier = Modifier.weight(1f),
                 )
+                if (onReplayStop != null) {
+                    Button(
+                        onClick = onReplayStop,
+                        shape = BUTTON_SHAPE,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = if (fillHeight) Modifier.height(32.dp) else Modifier,
+                    ) {
+                        Text("■ Stop", fontSize = if (fillHeight) 11.sp else 13.sp)
+                    }
+                }
             }
             if (!fillHeight) {
                 Text(
@@ -1094,14 +1456,34 @@ fun ChartScrollbar(
 }
 
 @Composable
-fun DtcTab(connected: Boolean, dtcs: List<Int>, onRead: () -> Unit) {
+fun DtcTab(
+    connected: Boolean,
+    dtcs: List<Int>,
+    canShare: Boolean = false,
+    onRead: () -> Unit,
+    onShare: () -> Unit = {},
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onRead, enabled = connected, shape = BUTTON_SHAPE) { Text("Odczytaj DTC") }
+            OutlinedButton(onClick = onShare, enabled = canShare, shape = BUTTON_SHAPE) {
+                Text("Udostępnij DTC")
+            }
         }
         if (dtcs.isEmpty()) Text("Brak kodów błędów (albo brak połączenia)")
         dtcs.forEach { code ->
-            Text("DTC: 0x%02X".format(code), style = MaterialTheme.typography.titleMedium)
+            Text(
+                "DTC: 0x%02X — %s".format(code, DtcDb.name(code)),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            val note = DtcDb.note(code)
+            if (note.isNotBlank()) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Text(
             "Pełna diagnostyka, zapis ROM i replay — w wersji na laptopa.",
