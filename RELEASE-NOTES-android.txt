@@ -1,5 +1,5 @@
-Wersja 0.9.39 (UI Androida):
-- status połączenia tylko w jednej linii (maxLines=1, wielokropek)
-- przyciski połączenia przeniesione do menu ⋮: SYMULATOR / Rozłącz, Odśwież USB, Połącz USB: <urządzenie>, Aktualizacje…
-- wartości live w siatce 3 kolumny × 3 rzędy, każda w jednej linii „Parametr wartość jednostka” (dodano Zapłon)
-- zmniejszony dolny pasek zakładek LIVE / DTC (własny pasek 44 dp zamiast NavigationBar 80 dp)
+Wersja 0.9.40 (UI Androida):
+- tryb poziomy: wszystko na jednym ekranie — parametry live w kolumnie po lewej (jeden pod drugim), wykres po prawej wypełnia resztę; kompaktowy górny pasek i dolna listwa zakładek
+- przyciski z lekko zaokrąglonymi rogami (RoundedCornerShape 8 dp) zamiast półokrągłych
+- nowy, duży suwak przewijania wykresu (obszar dotyku 40 dp, uchwyt 26 dp) — łatwy do złapania, przesuwanie działa płynnie także gdy w tle napływają nowe próbki (auto-pauza)
+- mniejsza dolna listwa zakładek LIVE / DTC (38 dp pion, 30 dp poziom)

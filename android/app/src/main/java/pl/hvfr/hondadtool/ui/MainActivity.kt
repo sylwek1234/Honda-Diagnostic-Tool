@@ -1,6 +1,7 @@
 package pl.hvfr.hondadtool.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.hardware.usb.UsbDevice
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,17 +9,24 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +59,8 @@ const val CHART_WINDOW = 150
 const val RPM_MAX = 12000f
 val RPM_COLOR = Color(0xFFFF453A)
 val METRIC_COLOR = Color(0xFF0A84FF)
+/** Slightly rounded corners for all buttons (instead of pill-shaped defaults). */
+val BUTTON_SHAPE = RoundedCornerShape(8.dp)
 
 data class LiveSample(
     val rpm: Int, val ect: Double, val tps: Double,
@@ -90,6 +100,8 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     var tab by remember { mutableStateOf(0) }
     var status by remember { mutableStateOf("rozłączono") }
     var connected by remember { mutableStateOf(false) }
@@ -326,12 +338,26 @@ fun App() {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Honda Diagnostic Tool") },
-                actions = {
+            Surface(tonalElevation = 3.dp, shadowElevation = 4.dp) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (landscape) 38.dp else 46.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Honda Diagnostic Tool",
+                        fontSize = if (landscape) 14.sp else 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
                     Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Text("⋮", fontSize = 24.sp)
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(if (landscape) 34.dp else 40.dp),
+                        ) {
+                            Text("⋮", fontSize = if (landscape) 20.sp else 24.sp)
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (!connected) {
@@ -380,13 +406,15 @@ fun App() {
                             )
                         }
                     }
-                },
-            )
+                }
+            }
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
                 Row(
-                    Modifier.fillMaxWidth().height(44.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (landscape) 30.dp else 38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     listOf("📈" to "LIVE", "⚠" to "DTC").forEachIndexed { i, (icon, label) ->
@@ -404,12 +432,12 @@ fun App() {
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Text(icon, fontSize = 14.sp)
+                                Text(icon, fontSize = if (landscape) 11.sp else 13.sp)
                                 Text(
                                     label,
-                                    fontSize = 13.sp,
+                                    fontSize = if (landscape) 11.sp else 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                 )
                             }
@@ -419,25 +447,53 @@ fun App() {
             }
         },
     ) { pad ->
-        Column(
-            Modifier
-                .padding(pad)
-                .padding(12.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            when (tab) {
-                0 -> LiveTab(
-                    samples = samples,
-                    sampleTotal = sampleTotal,
-                    chartEndAbs = chartEndAbs,
-                    chartPaused = chartPaused,
-                    onTogglePause = { toggleChartPause() },
-                    onSeek = { seekChart(it) },
-                    liveMetric = liveMetric,
-                    onMetricChange = { liveMetric = it },
-                    status = status,
-                )
-                else -> DtcTab(connected, dtcs, onRead = { readDtcs() })
+        if (landscape) {
+            Box(
+                Modifier
+                    .padding(pad)
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                when (tab) {
+                    0 -> LiveTab(
+                        samples = samples,
+                        sampleTotal = sampleTotal,
+                        chartEndAbs = chartEndAbs,
+                        chartPaused = chartPaused,
+                        onTogglePause = { toggleChartPause() },
+                        onSeek = { seekChart(it) },
+                        liveMetric = liveMetric,
+                        onMetricChange = { liveMetric = it },
+                        status = status,
+                        landscape = true,
+                    )
+                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        DtcTab(connected, dtcs, onRead = { readDtcs() })
+                    }
+                }
+            }
+        } else {
+            Column(
+                Modifier
+                    .padding(pad)
+                    .padding(12.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                when (tab) {
+                    0 -> LiveTab(
+                        samples = samples,
+                        sampleTotal = sampleTotal,
+                        chartEndAbs = chartEndAbs,
+                        chartPaused = chartPaused,
+                        onTogglePause = { toggleChartPause() },
+                        onSeek = { seekChart(it) },
+                        liveMetric = liveMetric,
+                        onMetricChange = { liveMetric = it },
+                        status = status,
+                        landscape = false,
+                    )
+                    else -> DtcTab(connected, dtcs, onRead = { readDtcs() })
+                }
             }
         }
     }
@@ -478,6 +534,7 @@ fun App() {
                     OutlinedButton(
                         onClick = { checkUpdates(silent = false) },
                         enabled = !updateChecking,
+                        shape = BUTTON_SHAPE,
                     ) {
                         Text(if (updateChecking) "Sprawdzam..." else "Sprawdź aktualizacje")
                     }
@@ -487,6 +544,7 @@ fun App() {
                                 if (downloadedApk?.isFile == true) installDownloaded() else downloadUpdate()
                             },
                             enabled = !updateBusy,
+                            shape = BUTTON_SHAPE,
                         ) {
                             Text(
                                 when {
@@ -500,7 +558,9 @@ fun App() {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showUpdates = false }) { Text("Zamknij") }
+                TextButton(onClick = { showUpdates = false }, shape = BUTTON_SHAPE) {
+                    Text("Zamknij")
+                }
             },
         )
     }
@@ -517,94 +577,163 @@ fun LiveTab(
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
     status: String,
+    landscape: Boolean,
 ) {
     val last = samples.lastOrNull()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // -- status: single line (connection buttons live in the top-bar menu) --
-        Text(
-            "Status: $status",
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    val cells = listOf(
+        "RPM" to "${last?.rpm ?: "—"}",
+        "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
+        "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
+        "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
+        "Akumulator" to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
+        "Prędkość" to (last?.let { "${it.speed} km/h" } ?: "—"),
+        "Wtrysk" to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
+        "Zapłon" to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
+        "Próbki" to "${samples.size}",
+    )
 
-        // -- live values: 3 columns x 3 rows, "parameter value unit" per line --
-        val cells = listOf(
-            "RPM" to "${last?.rpm ?: "—"}",
-            "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
-            "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
-            "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
-            "Akumulator" to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
-            "Prędkość" to (last?.let { "${it.speed} km/h" } ?: "—"),
-            "Wtrysk" to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
-            "Zapłon" to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
-            "Próbki" to "${samples.size}",
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            cells.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { (name, value) ->
-                        Row(
-                            Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                name,
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            Text(
-                                value,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-
-        // -- second (blue) value selector -------------------------------------
-        var metricMenuOpen by remember { mutableStateOf(false) }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Druga wartość:", style = MaterialTheme.typography.labelLarge)
-            Box {
-                OutlinedButton(onClick = { metricMenuOpen = true }) {
-                    Text("${liveMetric.short} ▾")
-                }
-                DropdownMenu(expanded = metricMenuOpen, onDismissRequest = { metricMenuOpen = false }) {
-                    LiveMetric.entries.forEach { m ->
-                        DropdownMenuItem(
-                            text = { Text(m.label) },
-                            onClick = {
-                                onMetricChange(m)
-                                metricMenuOpen = false
-                            },
+    if (landscape) {
+        // Landscape: everything on one screen — parameters in a left column, chart on the right.
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.width(158.dp).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    "Status: $status",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 10.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                MetricSelector(liveMetric, onMetricChange, compact = true)
+                cells.forEach { (name, value) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name,
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            value,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
             }
+            DualLiveChart(
+                samples = samples,
+                totalSamples = sampleTotal,
+                endAbs = chartEndAbs,
+                paused = chartPaused,
+                metric = liveMetric,
+                onTogglePause = onTogglePause,
+                onSeek = onSeek,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                fillHeight = true,
+            )
         }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // -- status: single line (connection buttons live in the top-bar menu) --
+            Text(
+                "Status: $status",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        // -- one chart: red RPM + blue selected value, pause + scrollbar ------
-        DualLiveChart(
-            samples = samples,
-            totalSamples = sampleTotal,
-            endAbs = chartEndAbs,
-            paused = chartPaused,
-            metric = liveMetric,
-            onTogglePause = onTogglePause,
-            onSeek = onSeek,
-        )
+            // -- live values: 3 columns x 3 rows, "parameter value unit" per line --
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                cells.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { (name, value) ->
+                            Row(
+                                Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    name,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    value,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+
+            MetricSelector(liveMetric, onMetricChange, compact = false)
+
+            DualLiveChart(
+                samples = samples,
+                totalSamples = sampleTotal,
+                endAbs = chartEndAbs,
+                paused = chartPaused,
+                metric = liveMetric,
+                onTogglePause = onTogglePause,
+                onSeek = onSeek,
+                modifier = Modifier.fillMaxWidth(),
+                fillHeight = false,
+            )
+        }
+    }
+}
+
+@Composable
+fun MetricSelector(
+    liveMetric: LiveMetric,
+    onMetricChange: (LiveMetric) -> Unit,
+    compact: Boolean,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (!compact) {
+            Text("Druga wartość:", style = MaterialTheme.typography.labelLarge)
+        }
+        Box {
+            OutlinedButton(
+                onClick = { menuOpen = true },
+                shape = BUTTON_SHAPE,
+                contentPadding = PaddingValues(
+                    horizontal = if (compact) 8.dp else 16.dp,
+                    vertical = 0.dp,
+                ),
+                modifier = if (compact) Modifier.height(28.dp) else Modifier,
+            ) {
+                Text("${liveMetric.short} ▾", fontSize = if (compact) 10.sp else 13.sp)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                LiveMetric.entries.forEach { m ->
+                    DropdownMenuItem(
+                        text = { Text(m.label) },
+                        onClick = {
+                            onMetricChange(m)
+                            menuOpen = false
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -626,6 +755,8 @@ fun DualLiveChart(
     metric: LiveMetric,
     onTogglePause: () -> Unit,
     onSeek: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
 ) {
     val base = (totalSamples - samples.size).coerceAtLeast(0)
     val lo = minOf(totalSamples, base + CHART_WINDOW)
@@ -637,30 +768,50 @@ fun DualLiveChart(
     val shown = if (to > from) samples.subList(from, to) else emptyList()
     val rpmVals = shown.map { it.rpm.toFloat() }
     val metVals = shown.map { metric.pick(it) }
+    val pad = if (fillHeight) 8.dp else 10.dp
+    val gap = if (fillHeight) 4.dp else 6.dp
 
     Card(
-        Modifier.fillMaxWidth(),
+        modifier,
         colors = CardDefaults.cardColors(containerColor = Color.Black),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(pad),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("■ RPM", color = RPM_COLOR, style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.width(12.dp))
+                Text(
+                    "■ RPM",
+                    color = RPM_COLOR,
+                    fontSize = if (fillHeight) 11.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(10.dp))
                 Text(
                     "■ ${metric.short} [${metric.unit}]",
                     color = METRIC_COLOR,
-                    style = MaterialTheme.typography.labelLarge,
+                    fontSize = if (fillHeight) 11.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
                 if (paused) {
-                    Text("PAUZA", color = Color(0xFFFFD60A), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "PAUZA",
+                        color = Color(0xFFFFD60A),
+                        fontSize = if (fillHeight) 11.sp else 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
 
-            Row(Modifier.fillMaxWidth().height(190.dp)) {
+            Row(
+                Modifier.fillMaxWidth().then(
+                    if (fillHeight) Modifier.weight(1f) else Modifier.height(190.dp)
+                )
+            ) {
                 // left axis: RPM (red)
                 Column(
                     Modifier.fillMaxHeight().width(42.dp),
@@ -744,40 +895,131 @@ fun DualLiveChart(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = onTogglePause, enabled = totalSamples > 0) {
-                    Text(if (paused) "▶ Wznów" else "⏸ Pauza")
-                }
-                if (hi > lo) {
-                    Slider(
-                        value = curEnd.toFloat(),
-                        onValueChange = { onSeek(it.roundToInt()) },
-                        valueRange = lo.toFloat()..hi.toFloat(),
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = METRIC_COLOR,
-                            inactiveTrackColor = Color(0xFF555555),
-                        ),
-                    )
-                } else {
-                    Slider(
-                        value = 0f,
-                        onValueChange = {},
-                        valueRange = 0f..1f,
-                        enabled = false,
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = METRIC_COLOR,
-                            inactiveTrackColor = Color(0xFF555555),
-                        ),
+                Button(
+                    onClick = onTogglePause,
+                    enabled = totalSamples > 0,
+                    shape = BUTTON_SHAPE,
+                    contentPadding = PaddingValues(
+                        horizontal = if (fillHeight) 10.dp else 16.dp,
+                        vertical = 0.dp,
+                    ),
+                    modifier = if (fillHeight) Modifier.height(32.dp) else Modifier,
+                ) {
+                    Text(
+                        if (paused) "▶ Wznów" else "⏸ Pauza",
+                        fontSize = if (fillHeight) 11.sp else 13.sp,
                     )
                 }
+                ChartScrollbar(
+                    value = curEnd,
+                    lo = lo,
+                    hi = hi,
+                    onSeek = onSeek,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Text(
-                "Próbki w buforze: ${samples.size} / $MAX_SAMPLES",
-                color = Color(0xFFAAAAAA),
-                fontSize = 10.sp,
+            if (!fillHeight) {
+                Text(
+                    "Próbki w buforze: ${samples.size} / $MAX_SAMPLES",
+                    color = Color(0xFFAAAAAA),
+                    fontSize = 10.sp,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Wide, easy-to-grab horizontal scrollbar for the chart.
+ *
+ * 40 dp tall touch area across the full width, 26 dp visible thumb.
+ * Gestures survive data updates (pointerInput keyed on Unit, latest values
+ * read via rememberUpdatedState) so dragging never gets cancelled when new
+ * samples arrive while paused.
+ */
+@Composable
+fun ChartScrollbar(
+    value: Int,
+    lo: Int,
+    hi: Int,
+    onSeek: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var widthPx by remember { mutableStateOf(1f) }
+    val curLo by rememberUpdatedState(lo)
+    val curHi by rememberUpdatedState(hi)
+    val curValue by rememberUpdatedState(value)
+    val curOnSeek by rememberUpdatedState(onSeek)
+
+    fun valueAt(x: Float): Int {
+        val l = curLo
+        val h = curHi
+        if (h <= l) return curValue
+        val frac = (x / widthPx).coerceIn(0f, 1f)
+        return (l + frac * (h - l)).roundToInt().coerceIn(l, h)
+    }
+
+    Box(
+        modifier
+            .height(40.dp)
+            .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(Unit) {
+                detectTapGestures { pos -> curOnSeek(valueAt(pos.x)) }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { pos -> curOnSeek(valueAt(pos.x)) },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        curOnSeek(valueAt(change.position.x))
+                    },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val cy = size.height / 2f
+            val trackH = 8.dp.toPx()
+            val thumbR = 13.dp.toPx()
+            val enabled = curHi > curLo
+            val trackColor = Color(0xFF666666)
+            val accent = if (enabled) METRIC_COLOR else Color(0xFF555555)
+            val usable = (w - 2 * thumbR).coerceAtLeast(0f)
+
+            // full track
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(thumbR, cy - trackH / 2f),
+                size = Size(usable, trackH),
+                cornerRadius = CornerRadius(trackH / 2f),
+            )
+
+            val frac = if (curHi > curLo) {
+                ((curValue - curLo).toFloat() / (curHi - curLo)).coerceIn(0f, 1f)
+            } else 0f
+            val thumbX = thumbR + frac * usable
+
+            // active part of the track
+            if (enabled) {
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(thumbR, cy - trackH / 2f),
+                    size = Size((thumbX - thumbR).coerceAtLeast(0f), trackH),
+                    cornerRadius = CornerRadius(trackH / 2f),
+                )
+            }
+
+            // big thumb: white ring + coloured core
+            drawCircle(
+                color = if (enabled) Color.White else Color(0xFF888888),
+                radius = thumbR,
+                center = Offset(thumbX, cy),
+            )
+            drawCircle(
+                color = accent,
+                radius = thumbR * 0.55f,
+                center = Offset(thumbX, cy),
             )
         }
     }
@@ -787,7 +1029,7 @@ fun DualLiveChart(
 fun DtcTab(connected: Boolean, dtcs: List<Int>, onRead: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRead, enabled = connected) { Text("Odczytaj DTC") }
+            Button(onClick = onRead, enabled = connected, shape = BUTTON_SHAPE) { Text("Odczytaj DTC") }
         }
         if (dtcs.isEmpty()) Text("Brak kodów błędów (albo brak połączenia)")
         dtcs.forEach { code ->
