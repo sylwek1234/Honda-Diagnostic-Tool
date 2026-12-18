@@ -17,13 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Settings dialog for auto-saving sessions and text logs. */
+/** Settings dialog for auto-saving sessions, text logs and adapter echo mode. */
 @Composable
 fun SettingsDialog(
     saveSessions: Boolean,
     onSaveSessionsChange: (Boolean) -> Unit,
     saveLogs: Boolean,
     onSaveLogsChange: (Boolean) -> Unit,
+    echoMode: Boolean,
+    onEchoModeChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val btnShape = RoundedCornerShape(8.dp)
@@ -70,6 +72,25 @@ fun SettingsDialog(
                     Switch(
                         checked = saveLogs,
                         onCheckedChange = onSaveLogsChange,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Echo adaptera KKL (odbicie TX)", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Domyślnie wyłączone (odpowiedzi czytane bezpośrednio). Włącz, jeśli Twój adapter KKL zwrotnie transmituje własne nadanie na linii RX.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = echoMode,
+                        onCheckedChange = onEchoModeChange,
                     )
                 }
             }

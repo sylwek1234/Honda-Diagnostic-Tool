@@ -210,6 +210,7 @@ fun App() {
     val prefs = remember { ctx.getSharedPreferences("hvfr_settings", Context.MODE_PRIVATE) }
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
+    var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", false)) }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -312,7 +313,8 @@ fun App() {
                 }
                 withContext(Dispatchers.IO) {
                     transport.open()
-                    val ecu = HondaEcu(KLineLink(transport))
+                    val link = KLineLink(transport, echo = if (useSim) true else echoMode)
+                    val ecu = HondaEcu(link)
                     if (!ecu.wakeAndInit()) {
                         throw IllegalStateException("ECU nie odpowiedział (czy zapłon jest ON?)")
                     }
@@ -437,6 +439,11 @@ fun App() {
     fun updateSaveLogs(value: Boolean) {
         saveLogs = value
         prefs.edit().putBoolean("save_logs", value).apply()
+    }
+
+    fun updateEchoMode(value: Boolean) {
+        echoMode = value
+        prefs.edit().putBoolean("echo_mode", value).apply()
     }
 
     fun refreshHistory() {
@@ -1237,6 +1244,8 @@ fun App() {
             onSaveSessionsChange = { updateSaveSessions(it) },
             saveLogs = saveLogs,
             onSaveLogsChange = { updateSaveLogs(it) },
+            echoMode = echoMode,
+            onEchoModeChange = { updateEchoMode(it) },
             onDismiss = { showSettings = false },
         )
     }

@@ -1,4 +1,5 @@
-Wersja 0.9.53 (poprawka udostępniania i kopiowania logu diagnostycznego):
-- naprawiono błąd zamykania/wychodzenia z aplikacji przy udostępnianiu logu diagnostycznego (dodano katalog logs/ do uprawnień FileProvider w file_paths.xml oraz bezpieczny fallback na udostępnianie tekstu)
-- dodano przycisk „Kopiuj” w oknie „Log diagnostyczny (błędy)…” kopiujący całą zawartość logu do schowka telefonu
-- pełne rejestrowanie komunikacji USB, ramek TX/RX i błędów w czasie rzeczywistym
+Wersja 0.9.54 (rozwiązanie problemu „Brak echa nadanej ramki” na USB):
+- log z motocykla wykazał przyczynę: program oczekiwał echa nadanej ramki (echo=true), podczas gdy adapter KKL/OBD nie zwracał echa (przez co połączenie natychmiast przerywało się po nadaniu FE 04 72 8C)
+- domyślny tryb echa został wyłączony dla połączeń fizycznych USB (odpowiedzi z ECU są teraz czytane bezpośrednio z linii RX)
+- dodano przełącznik „Echo adaptera KKL” w oknie Ustawień (w razie gdyby ktoś korzystał z kabla bez separacji linii)
+- pełne logowanie TX/RX w logu diagnostycznym
