@@ -104,7 +104,6 @@ class UsbSerialTransport(
         Thread.sleep(BREAK_MS.toLong())
         p.setBreak(false)
         Thread.sleep(WAKE_HIGH_MS.toLong())
-        runCatching { p.purgeHwBuffers(true, true) }
     }
 }
 

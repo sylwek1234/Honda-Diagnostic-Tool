@@ -1,5 +1,4 @@
-Wersja 0.9.54 (rozwiązanie problemu „Brak echa nadanej ramki” na USB):
-- log z motocykla wykazał przyczynę: program oczekiwał echa nadanej ramki (echo=true), podczas gdy adapter KKL/OBD nie zwracał echa (przez co połączenie natychmiast przerywało się po nadaniu FE 04 72 8C)
-- domyślny tryb echa został wyłączony dla połączeń fizycznych USB (odpowiedzi z ECU są teraz czytane bezpośrednio z linii RX)
-- dodano przełącznik „Echo adaptera KKL” w oknie Ustawień (w razie gdyby ktoś korzystał z kabla bez separacji linii)
-- pełne logowanie TX/RX w logu diagnostycznym
+Wersja 0.9.55 (usunięcie purgeHwBuffers po wake pulse):
+- analiza drugiego logu app_debug(1).log: adapter nadał ramkę WAKE (FE 04 72 8C), ale nie nadszedł żaden bajt odpowiedzi z motocykla
+- usunięto wywołanie purgeHwBuffers(true, true) tuż po impulsie wakePulse, które w sterowniku FTDI mogło kasować odpowiedź ECU przychodzącą w trakcie fazy HIGH
+- zachowano czysty stan bufora przed nadaniem ramki
