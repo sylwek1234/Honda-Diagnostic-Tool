@@ -1,5 +1,5 @@
-Wersja 0.9.38 (UI Androida):
-- Aktualizacje przeniesione z zakładki LIVE do menu (⋮ w górnym pasku → „Aktualizacje…” otwiera okno z wersją, statusem, notatkami i przyciskami Sprawdź/Pobierz/Zainstaluj)
-- jeden wykres na czarnym tle z dwiema seriami: RPM — czerwony (lewa oś 0–12000), druga wybrana wartość — niebieski (prawa oś z własną podziałką)
-- przycisk ⏸ Pauza / ▶ Wznów oraz poziomy suwak przewijania wykresu (ruch suwakiem automatycznie włącza pauzę; dane nadal są rejestrowane w tle, wykres stoi)
-- bufor próbek 3600 (~9 min przy 150 ms), okno wykresu 150 próbek (~22 s)
+Wersja 0.9.39 (UI Androida):
+- status połączenia tylko w jednej linii (maxLines=1, wielokropek)
+- przyciski połączenia przeniesione do menu ⋮: SYMULATOR / Rozłącz, Odśwież USB, Połącz USB: <urządzenie>, Aktualizacje…
+- wartości live w siatce 3 kolumny × 3 rzędy, każda w jednej linii „Parametr wartość jednostka” (dodano Zapłon)
+- zmniejszony dolny pasek zakładek LIVE / DTC (własny pasek 44 dp zamiast NavigationBar 80 dp)

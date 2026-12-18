@@ -8,9 +8,10 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - Protokół przeniesiony 1:1 z `../src/honda_vfr800f_diagnostic/core` (frames/link/decode/honda)
 
 ## Zakres MVP
-- Połączenie (przyciski w zakładce **LIVE**): FTDI przez OTG lub wbudowany **SYMULATOR** (fazy jazdy) — działa bez kabla i bez ECU
-- LIVE (zakładka): kafelki + **jeden wykres na czarnym tle** z dwiema seriami i osobnymi osiami: RPM — czerwony (lewa oś 0–12000 obr/min), druga wybrana wartość — niebieski (prawa oś: ECT / TPS / MAP / Akumulator / Prędkość / Wtrysk)
+- Połączenie (**menu ⋮** w górnym pasku): SYMULATOR / Rozłącz, Odśwież USB, Połącz USB: <urządzenie> (FTDI przez OTG lub wbudowany symulator — działa bez kabla i bez ECU)
+- LIVE (zakładka): status w jednej linii, wartości w siatce **3 kolumny × 3 rzędy** („Parametr wartość jednostka” w jednej linii: RPM, ECT, TPS, MAP, Akumulator, Prędkość, Wtrysk, Zapłon, Próbki) + **jeden wykres na czarnym tle** z dwiema seriami i osobnymi osiami: RPM — czerwony (lewa oś 0–12000 obr/min), druga wybrana wartość — niebieski (prawa oś: ECT / TPS / MAP / Akumulator / Prędkość / Wtrysk)
 - Wykres: przycisk **⏸ Pauza / ▶ Wznów** + **poziomy suwak przewijania** (ruch suwakiem sam włącza pauzę; próbki dalej się rejestrują, wykres stoi); bufor 3600 próbek (~9 min), okno 150 próbek (~22 s)
+- Dolny pasek zakładek LIVE / DTC: kompaktowy (44 dp)
 - DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
 

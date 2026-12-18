@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +20,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -50,7 +54,7 @@ val METRIC_COLOR = Color(0xFF0A84FF)
 
 data class LiveSample(
     val rpm: Int, val ect: Double, val tps: Double,
-    val map: Int, val bat: Double, val speed: Int, val inj: Double,
+    val map: Int, val bat: Double, val speed: Int, val inj: Double, val ign: Double,
 )
 
 /** Second (blue) series on the chart: selectable by the user next to the fixed red RPM. */
@@ -177,6 +181,7 @@ fun App() {
                                 bat = d["battery_v"] ?: 0.0,
                                 speed = (d["speed_kmh"] ?: 0.0).toInt(),
                                 inj = d["injector_ms"] ?: 0.0,
+                                ign = d["ignition_deg"] ?: 0.0,
                             )
                             withContext(Dispatchers.Main) {
                                 // data is ALWAYS recorded; the chart only follows when not paused
@@ -329,6 +334,43 @@ fun App() {
                             Text("⋮", fontSize = 24.sp)
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (!connected) {
+                                DropdownMenuItem(
+                                    text = { Text("SYMULATOR") },
+                                    enabled = !busy,
+                                    onClick = {
+                                        menuOpen = false
+                                        connect(true, null)
+                                    },
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text("Rozłącz") },
+                                    onClick = {
+                                        menuOpen = false
+                                        disconnect()
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Odśwież USB") },
+                                enabled = !busy,
+                                onClick = {
+                                    menuOpen = false
+                                    refreshDevices()
+                                },
+                            )
+                            devices.forEach { dev ->
+                                DropdownMenuItem(
+                                    text = { Text("Połącz USB: ${dev.deviceName}") },
+                                    enabled = !busy,
+                                    onClick = {
+                                        menuOpen = false
+                                        connect(false, dev)
+                                    },
+                                )
+                            }
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text("Aktualizacje…") },
                                 onClick = {
@@ -342,14 +384,37 @@ fun App() {
             )
         },
         bottomBar = {
-            NavigationBar {
-                listOf("LIVE", "DTC").forEachIndexed { i, label ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        label = { Text(label) },
-                        icon = { Text(listOf("📈", "⚠").getOrElse(i) { "" }) },
-                    )
+            Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf("📈" to "LIVE", "⚠" to "DTC").forEachIndexed { i, (icon, label) ->
+                        val selected = tab == i
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    else Color.Transparent
+                                )
+                                .clickable { tab = i },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(icon, fontSize = 14.sp)
+                                Text(
+                                    label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -370,14 +435,7 @@ fun App() {
                     onSeek = { seekChart(it) },
                     liveMetric = liveMetric,
                     onMetricChange = { liveMetric = it },
-                    devices = devices,
-                    connected = connected,
-                    busy = busy,
                     status = status,
-                    onRefresh = { refreshDevices() },
-                    onConnectSim = { connect(true, null) },
-                    onConnectUsb = { connect(false, it) },
-                    onDisconnect = { disconnect() },
                 )
                 else -> DtcTab(connected, dtcs, onRead = { readDtcs() })
             }
@@ -458,73 +516,57 @@ fun LiveTab(
     onSeek: (Int) -> Unit,
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
-    devices: List<UsbDevice>,
-    connected: Boolean,
-    busy: Boolean,
     status: String,
-    onRefresh: () -> Unit,
-    onConnectSim: () -> Unit,
-    onConnectUsb: (UsbDevice) -> Unit,
-    onDisconnect: () -> Unit,
 ) {
     val last = samples.lastOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // -- connection controls ----------------------------------------------
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Status: $status", style = MaterialTheme.typography.titleMedium)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(onClick = onRefresh, enabled = !busy) { Text("Odśwież") }
-                    if (!connected) {
-                        Button(onClick = onConnectSim, enabled = !busy) { Text("SYMULATOR") }
-                    } else {
-                        Button(onClick = onDisconnect) { Text("Rozłącz") }
-                    }
-                }
-                if (devices.isEmpty()) {
-                    Text(
-                        "Brak adapterów USB (kabel KKL + adapter OTG)",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else {
-                    devices.forEach { dev ->
-                        Button(onClick = { onConnectUsb(dev) }, enabled = !busy) {
-                            Text("Połącz USB: ${dev.deviceName}")
-                        }
-                    }
-                }
-                Text(
-                    "SYMULATOR działa bez kabla i bez ECU — pełny podgląd live (wirtualne ECU).",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+        // -- status: single line (connection buttons live in the top-bar menu) --
+        Text(
+            "Status: $status",
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-        // -- live tiles --------------------------------------------------------
-        val tiles = listOf(
+        // -- live values: 3 columns x 3 rows, "parameter value unit" per line --
+        val cells = listOf(
             "RPM" to "${last?.rpm ?: "—"}",
-            "ECT" to (last?.let { "%.1f".format(it.ect) } ?: "—") + " °C",
-            "TPS" to (last?.let { "%.1f".format(it.tps) } ?: "—") + " %",
-            "MAP" to "${last?.map ?: "—"} mBar",
-            "Akumulator" to (last?.let { "%.1f".format(it.bat) } ?: "—") + " V",
-            "Prędkość" to "${last?.speed ?: "—"} km/h",
-            "Wtrysk" to (last?.let { "%.1f".format(it.inj) } ?: "—") + " ms",
+            "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
+            "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
+            "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
+            "Akumulator" to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
+            "Prędkość" to (last?.let { "${it.speed} km/h" } ?: "—"),
+            "Wtrysk" to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
+            "Zapłon" to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
             "Próbki" to "${samples.size}",
         )
-        tiles.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, value) ->
-                    Card(Modifier.weight(1f)) {
-                        Column(Modifier.padding(6.dp)) {
-                            Text(name, style = MaterialTheme.typography.labelSmall)
-                            Text(value, style = MaterialTheme.typography.titleMedium)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            cells.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (name, value) ->
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                name,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                value,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
 
