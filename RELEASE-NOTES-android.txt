@@ -1,4 +1,4 @@
-Pierwsze wydanie z automatyczną aktualizacją (http://88.156.223.110/android/):
-- sprawdzanie nowej wersji przy starcie + przycisk "Sprawdź aktualizacje"
-- pobieranie APK z weryfikacją SHA-256 i instalacja przez systemowy instalator
-- naprawiony SYMULATOR: działa bez kabla i bez podłączonego ECU (live + DTC)
+Wersja 0.9.37 (UI Androida):
+- przyciski połączenia (Odśwież, SYMULATOR, lista USB, Rozłącz) przeniesione z zakładki Połączenie do zakładki LIVE (zakładka Połączenie usunięta)
+- dwa wykresy w zakładce LIVE z widocznymi osiami, siatką i podziałką: RPM (0–12000) oraz drugi do wyboru (ECT, TPS, MAP, Akumulator, Prędkość, Wtrysk)
+- kartę Aktualizacje przeniesiono na dół zakładki LIVE

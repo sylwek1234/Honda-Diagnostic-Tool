@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +42,23 @@ data class LiveSample(
     val map: Int, val bat: Double, val speed: Int, val inj: Double,
 )
 
+/** Second chart: metric selectable by the user next to the fixed RPM chart. */
+enum class LiveMetric(
+    val label: String,
+    val unit: String,
+    val yMin: Float,
+    val yMax: Float,
+    val decimals: Int,
+    val pick: (LiveSample) -> Float,
+) {
+    ECT("ECT — temperatura cieczy", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
+    TPS("TPS — przepustnica", "%", 0f, 100f, 0, { it.tps.toFloat() }),
+    MAP("MAP — ciśnienie", "mBar", 0f, 1000f, 0, { it.map.toFloat() }),
+    BAT("Akumulator", "V", 8f, 16f, 1, { it.bat.toFloat() }),
+    SPEED("Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
+    INJ("Wtrysk", "ms", 0f, 10f, 1, { it.inj.toFloat() }),
+}
+
 /** Active ECU session (transport + protocol object) shared by the live loop and DTC read. */
 class LiveSession(val transport: Transport, val ecu: HondaEcu)
 
@@ -63,6 +81,7 @@ fun App() {
     var devices by remember { mutableStateOf<List<UsbDevice>>(emptyList()) }
     var dtcs by remember { mutableStateOf<List<Int>>(emptyList()) }
     var samples by remember { mutableStateOf(listOf<LiveSample>()) }
+    var liveMetric by remember { mutableStateOf(LiveMetric.ECT) }
 
     var liveSession by remember { mutableStateOf<LiveSession?>(null) }
     var sessionJob by remember { mutableStateOf<Job?>(null) }
@@ -268,12 +287,12 @@ fun App() {
         topBar = { TopAppBar(title = { Text("Honda Diagnostic Tool") }) },
         bottomBar = {
             NavigationBar {
-                listOf("Połączenie", "Live", "DTC").forEachIndexed { i, label ->
+                listOf("LIVE", "DTC").forEachIndexed { i, label ->
                     NavigationBarItem(
                         selected = tab == i,
                         onClick = { tab = i },
                         label = { Text(label) },
-                        icon = { Text(listOf("🔌", "📈", "⚠").getOrElse(i) { "" }) },
+                        icon = { Text(listOf("📈", "⚠").getOrElse(i) { "" }) },
                     )
                 }
             }
@@ -286,7 +305,10 @@ fun App() {
                 .verticalScroll(rememberScrollState())
         ) {
             when (tab) {
-                0 -> ConnectionTab(
+                0 -> LiveTab(
+                    samples = samples,
+                    liveMetric = liveMetric,
+                    onMetricChange = { liveMetric = it },
                     versionName = BuildConfig.VERSION_NAME,
                     devices = devices,
                     connected = connected,
@@ -306,7 +328,6 @@ fun App() {
                     onDownloadUpdate = { downloadUpdate() },
                     onInstallUpdate = { installDownloaded() },
                 )
-                1 -> LiveTab(samples)
                 else -> DtcTab(connected, dtcs, onRead = { readDtcs() })
             }
         }
@@ -314,7 +335,10 @@ fun App() {
 }
 
 @Composable
-fun ConnectionTab(
+fun LiveTab(
+    samples: List<LiveSample>,
+    liveMetric: LiveMetric,
+    onMetricChange: (LiveMetric) -> Unit,
     versionName: String,
     devices: List<UsbDevice>,
     connected: Boolean,
@@ -334,29 +358,110 @@ fun ConnectionTab(
     onDownloadUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
+    val last = samples.lastOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Status: $status", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onRefresh, enabled = !busy) { Text("Odśwież") }
-            if (!connected) {
-                Button(onClick = onConnectSim, enabled = !busy) { Text("SYMULATOR") }
-            } else {
-                Button(onClick = onDisconnect) { Text("Rozłącz") }
+        // -- connection controls (moved here from the old Connection tab) ------
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Status: $status", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(onClick = onRefresh, enabled = !busy) { Text("Odśwież") }
+                    if (!connected) {
+                        Button(onClick = onConnectSim, enabled = !busy) { Text("SYMULATOR") }
+                    } else {
+                        Button(onClick = onDisconnect) { Text("Rozłącz") }
+                    }
+                }
+                if (devices.isEmpty()) {
+                    Text(
+                        "Brak adapterów USB (kabel KKL + adapter OTG)",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    devices.forEach { dev ->
+                        Button(onClick = { onConnectUsb(dev) }, enabled = !busy) {
+                            Text("Połącz USB: ${dev.deviceName}")
+                        }
+                    }
+                }
+                Text(
+                    "SYMULATOR działa bez kabla i bez ECU — pełny podgląd live (wirtualne ECU).",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
-        if (devices.isEmpty()) {
-            Text("Brak adapterów USB (kabel KKL + adapter OTG)")
-        } else {
-            devices.forEach { dev ->
-                Button(onClick = { onConnectUsb(dev) }, enabled = !busy) {
-                    Text("Połącz USB: ${dev.deviceName}")
+
+        // -- live tiles --------------------------------------------------------
+        val tiles = listOf(
+            "RPM" to "${last?.rpm ?: "—"}",
+            "ECT" to (last?.let { "%.1f".format(it.ect) } ?: "—") + " °C",
+            "TPS" to (last?.let { "%.1f".format(it.tps) } ?: "—") + " %",
+            "MAP" to "${last?.map ?: "—"} mBar",
+            "Akumulator" to (last?.let { "%.1f".format(it.bat) } ?: "—") + " V",
+            "Prędkość" to "${last?.speed ?: "—"} km/h",
+            "Wtrysk" to (last?.let { "%.1f".format(it.inj) } ?: "—") + " ms",
+            "Próbki" to "${samples.size}",
+        )
+        tiles.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (name, value) ->
+                    Card(Modifier.weight(1f)) {
+                        Column(Modifier.padding(6.dp)) {
+                            Text(name, style = MaterialTheme.typography.labelSmall)
+                            Text(value, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+
+        // -- chart 1: RPM ------------------------------------------------------
+        LiveChart(
+            title = "RPM",
+            unit = "obr/min",
+            values = samples.map { it.rpm.toFloat() },
+            yMin = 0f,
+            yMax = 12000f,
+            decimals = 0,
+            color = Color(0xFF1C6DD0),
+        )
+
+        // -- chart 2: selectable metric ---------------------------------------
+        var menuOpen by remember { mutableStateOf(false) }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Drugi wykres:", style = MaterialTheme.typography.labelLarge)
+            Box {
+                OutlinedButton(onClick = { menuOpen = true }) {
+                    Text("${liveMetric.label} ▾")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    LiveMetric.entries.forEach { m ->
+                        DropdownMenuItem(
+                            text = { Text(m.label) },
+                            onClick = {
+                                onMetricChange(m)
+                                menuOpen = false
+                            },
+                        )
+                    }
                 }
             }
         }
-        Text(
-            "SYMULATOR działa bez kabla i bez ECU — pełny podgląd live (wirtualne ECU). " +
-                "Kabel KKL (FTDI) + adapter OTG: telefon zapyta o zgodę na urządzenie USB.",
-            style = MaterialTheme.typography.bodySmall,
+        LiveChart(
+            title = liveMetric.label,
+            unit = liveMetric.unit,
+            values = samples.map { liveMetric.pick(it) },
+            yMin = liveMetric.yMin,
+            yMax = liveMetric.yMax,
+            decimals = liveMetric.decimals,
+            color = Color(0xFFD0581C),
         )
 
         // -- self-update card ------------------------------------------------
@@ -413,54 +518,90 @@ fun ConnectionTab(
     }
 }
 
+/**
+ * Line chart with visible axes, grid and tick labels (min/mid/max values on the
+ * Y axis, "oldest -> now" on X). Shows the last 150 samples.
+ */
 @Composable
-fun LiveTab(samples: List<LiveSample>) {
-    val last = samples.lastOrNull()
-    val tiles = listOf(
-        "RPM" to "${last?.rpm ?: "—"}",
-        "ECT" to (last?.ect?.toString() ?: "—") + " °C",
-        "TPS" to (last?.tps?.toString() ?: "—") + " %",
-        "MAP" to "${last?.map ?: "—"} mBar",
-        "Akumulator" to (last?.bat?.toString() ?: "—") + " V",
-        "Prędkość" to "${last?.speed ?: "—"} km/h",
-        "Wtrysk" to (last?.inj?.toString() ?: "—") + " ms",
-        "Próbki" to "${samples.size}",
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, value) ->
-                    Card(Modifier.weight(1f)) {
-                        Column(Modifier.padding(6.dp)) {
-                            Text(name, style = MaterialTheme.typography.labelSmall)
-                            Text(value, style = MaterialTheme.typography.titleMedium)
-                        }
+fun LiveChart(
+    title: String,
+    unit: String,
+    values: List<Float>,
+    yMin: Float,
+    yMax: Float,
+    decimals: Int,
+    color: Color,
+) {
+    val shown = values.takeLast(150)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            Text("$title [$unit]", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth().height(170.dp)) {
+                // Y axis labels: yMax at top, yMin at bottom (5 ticks)
+                Column(
+                    Modifier.fillMaxHeight().width(46.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    for (i in 4 downTo 0) {
+                        val v = yMin + (yMax - yMin) * (i / 4f)
+                        Text(
+                            "%.${decimals}f".format(v),
+                            fontSize = 10.sp,
+                            color = Color(0xFF666666),
+                        )
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-        Card(Modifier.fillMaxWidth().height(240.dp)) {
-            Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-                if (samples.size < 2) return@Canvas
-                val ys = samples.map { it.rpm.toFloat() }
-                val maxY = 13000f
-                val startIdx = (ys.size - 150).coerceAtLeast(0)
-                val n = ys.size - startIdx
-                val step = size.width / (n - 1).coerceAtLeast(1)
-                for (i in 1 until n) {
-                    val y0 = size.height - ys[startIdx + i - 1] / maxY * size.height
-                    val y1 = size.height - ys[startIdx + i] / maxY * size.height
-                    drawLine(
-                        Color(0xFF1C6DD0),
-                        Offset((i - 1) * step, y0),
-                        Offset(i * step, y1),
-                        strokeWidth = 3f,
-                    )
+                Spacer(Modifier.width(4.dp))
+                Canvas(Modifier.weight(1f).fillMaxHeight()) {
+                    val axisColor = Color(0xFF444444)
+                    val gridColor = Color(0x22666666)
+                    val w = size.width
+                    val h = size.height
+                    // horizontal grid + Y ticks (4 intervals)
+                    for (i in 0..4) {
+                        val y = h * i / 4f
+                        if (i in 1..3) drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                        drawLine(axisColor, Offset(0f, y), Offset(7f, y), strokeWidth = 2f)
+                    }
+                    // vertical grid + X ticks
+                    for (i in 0..4) {
+                        val x = w * i / 4f
+                        if (i in 1..3) drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+                        drawLine(axisColor, Offset(x, h), Offset(x, h - 7f), strokeWidth = 2f)
+                    }
+                    // axes: Y (left) and X (bottom)
+                    drawLine(axisColor, Offset(0f, 0f), Offset(0f, h), strokeWidth = 2.5f)
+                    drawLine(axisColor, Offset(0f, h), Offset(w, h), strokeWidth = 2.5f)
+
+                    if (shown.size >= 2) {
+                        val n = shown.size
+                        val span = (yMax - yMin).coerceAtLeast(1f)
+                        fun px(i: Int) = w * i / (n - 1).toFloat()
+                        fun py(v: Float) = h - ((v - yMin) / span).coerceIn(0f, 1f) * h
+                        for (i in 1 until n) {
+                            drawLine(
+                                color,
+                                Offset(px(i - 1), py(shown[i - 1])),
+                                Offset(px(i), py(shown[i])),
+                                strokeWidth = 2.5f,
+                            )
+                        }
+                        drawCircle(color, radius = 4f, center = Offset(px(n - 1), py(shown[n - 1])))
+                    }
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(start = 50.dp, top = 2.dp)) {
+                Text(
+                    if (shown.size > 1) "−${shown.size} próbek" else "brak danych",
+                    fontSize = 10.sp,
+                    color = Color(0xFF666666),
+                )
+                Spacer(Modifier.weight(1f))
+                Text("teraz", fontSize = 10.sp, color = Color(0xFF666666))
+            }
         }
-        Text("RPM — ostatnie ${minOf(samples.size, 150)} próbek (lewa oś 0–13 tys.)")
     }
 }
 

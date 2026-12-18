@@ -8,11 +8,11 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - Protokół przeniesiony 1:1 z `../src/honda_vfr800f_diagnostic/core` (frames/link/decode/honda)
 
 ## Zakres MVP
-- Połączenie: FTDI przez OTG lub wbudowany **SYMULATOR** (fazy jazdy) — działa bez kabla i bez ECU
-- LIVE: tabele 0x10/0x11 (RPM, ECT, TPS, MAP, akumulator, prędkość, wtrysk) + wykres RPM
-- DTC: odczyt (z tabeli ECM ID, przez aktywną sesję)
+- Połączenie (przyciski w zakładce **LIVE**): FTDI przez OTG lub wbudowany **SYMULATOR** (fazy jazdy) — działa bez kabla i bez ECU
+- LIVE (zakładka): kafelki + **dwa wykresy z osiami i podziałką**: RPM (0–12000 obr/min) oraz drugi do wyboru (ECT / TPS / MAP / Akumulator / Prędkość / Wtrysk)
+- DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + przycisk
-  „Sprawdź aktualizacje” → pobranie APK z SHA-256 → systemowy instalator
+  „Sprawdź aktualizacje” na dole zakładki LIVE → pobranie APK z SHA-256 → systemowy instalator
 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`
