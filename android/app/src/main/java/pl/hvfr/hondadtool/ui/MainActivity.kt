@@ -512,16 +512,6 @@ fun App() {
         }.onFailure { historyMsg = "Błąd udostępniania: ${it.message?.take(80)}" }
     }
 
-    fun saveActiveSession() {
-        val rec = recorder
-        if (rec == null) {
-            status = if (!saveSessions) "Zapis sesji wyłączony w Ustawieniach"
-            else "Brak aktywnej sesji — połącz się, aby nagrać sesję"
-            return
-        }
-        scheduleSave(rec, if (connected) null else nowStamp(), announce = true)
-    }
-
     fun shareCurrentFullLog() {
         val rec = recorder
         if (rec != null) {
@@ -766,13 +756,6 @@ fun App() {
                                 onClick = {
                                     menuOpen = false
                                     shareCurrentFullLog()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Zapisz sesję teraz") },
-                                onClick = {
-                                    menuOpen = false
-                                    saveActiveSession()
                                 },
                             )
                             DropdownMenuItem(

@@ -1,7 +1,5 @@
-Wersja 0.9.45 (menu, zapis sesji i logu na stałe, styl wykresu, poprawka USB):
-- pozycja w menu: zmiana nazwy z „Pełny log sesji (udostępnij)” na „Log sesji”
-- menu ⋮: 1. Połącz z ECU (auto-wykrycie kabla), 2. Symulator, 3. Ustawienia…, 4. Aktualizacje… oraz Log sesji, Historia sesji, Zapisz sesję teraz
-- zapisywanie sesji (.hvfr) włączone na stałe (domyślnie ON) z opcją wyłączenia w Ustawieniach
-- zapisywanie pełnego logu tekstowego włączone na stałe (domyślnie ON) z opcją wyłączenia w Ustawieniach
-- wykres: ciemny grafitowy kolor przycisków (brak fioletu), etykieta drugiej wartości wyrównana do prawej krawędzi, ukryty napis „Próbki w buforze”
-- poprawiona warstwa USB-OTG/FTDI pod motocykl: pętla odczytu pakietów, linie DTR/RTS, purge buforów po wake-up
+Wersja 0.9.46 (automatyczny zapis sesji, nowoczesny widok Historii sesji):
+- usunięto zbędny przycisk „Zapisz sesję teraz” z menu ⋮ (sesje zapisują się automatycznie na stałe)
+- nowy, czytelny wygląd okna „Historia sesji”: estetyczne karty sesji (ElevatedCard), kolorowe plakietki źródła (USB / SYMULATOR), liczniki próbek i błędów DTC oraz czytelniejsze przyciski akcji (Odtwórz w ciemnym graficie, Udostępnij .hvfr, Log txt)
+- menu ⋮: 1. Połącz z ECU, 2. Symulator, 3. Ustawienia…, 4. Aktualizacje… oraz Historia sesji i Log sesji
+- zapisywanie sesji (.hvfr) oraz pełnego logu tekstowego włączone na stałe (domyślnie ON) z opcją wyłączenia w Ustawieniach
