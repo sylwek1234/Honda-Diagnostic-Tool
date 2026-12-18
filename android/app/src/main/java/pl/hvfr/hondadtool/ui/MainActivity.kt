@@ -649,10 +649,10 @@ fun LiveTab(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // -- live values: 3 columns x 3 rows, "parameter value unit" per line --
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                cells.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // -- live values: 2 columns (portrait), "parameter value unit" per line --
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                cells.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { (name, value) ->
                             Row(
                                 Modifier.weight(1f),
@@ -660,21 +660,21 @@ fun LiveTab(
                             ) {
                                 Text(
                                     name,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
-                                Spacer(Modifier.width(3.dp))
+                                Spacer(Modifier.width(5.dp))
                                 Text(
                                     value,
-                                    fontSize = 11.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                             }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

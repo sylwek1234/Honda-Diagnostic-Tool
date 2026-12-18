@@ -1,5 +1,3 @@
-Wersja 0.9.40 (UI Androida):
-- tryb poziomy: wszystko na jednym ekranie — parametry live w kolumnie po lewej (jeden pod drugim), wykres po prawej wypełnia resztę; kompaktowy górny pasek i dolna listwa zakładek
-- przyciski z lekko zaokrąglonymi rogami (RoundedCornerShape 8 dp) zamiast półokrągłych
-- nowy, duży suwak przewijania wykresu (obszar dotyku 40 dp, uchwyt 26 dp) — łatwy do złapania, przesuwanie działa płynnie także gdy w tle napływają nowe próbki (auto-pauza)
-- mniejsza dolna listwa zakładek LIVE / DTC (38 dp pion, 30 dp poziom)
+Wersja 0.9.41 (UI Androida):
+- tryb pionowy: parametry live w dwóch kolumnach (5 rzędów) i większa czcionka (nazwa 12 sp, wartość 14 sp)
+- tryb poziomy bez zmian (parametry w jednej kolumnie po lewej, wykres po prawej)
