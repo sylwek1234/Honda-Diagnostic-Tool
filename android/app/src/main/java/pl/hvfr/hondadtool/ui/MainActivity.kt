@@ -762,7 +762,7 @@ fun App() {
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Pełny log sesji (udostępnij)") },
+                                text = { Text("Log sesji") },
                                 onClick = {
                                     menuOpen = false
                                     shareCurrentFullLog()

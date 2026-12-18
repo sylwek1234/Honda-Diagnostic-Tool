@@ -1,8 +1,7 @@
-Wersja 0.9.44 (naprawa połączenia USB, menu, Ustawienia, styl wykresu):
-- naprawa połączenia z motocyklem przez USB-OTG/FTDI: pętla czytania z obsługą fragmentarycznych pakietów USB, sterowanie liniami DTR/RTS i czyszczenie buforów sprzętowych FTDI po impulsie budzenia (wake-pulse)
-- zapisywanie sesji włączone na stałe (domyślnie ON) z możliwością wyłączenia w nowym oknie Ustawień
-- zapisywanie pełnego logu tekstowego sesji włączone na stałe (domyślnie ON, zapis do pamięci urządzenia) z możliwością wyłączenia w Ustawieniach
-- nowe menu ⋮: na 1. pozycji „Połącz z ECU” (automatyczne wykrycie podłączonego kabla FTDI), na 2. „Symulator”, 3. „Ustawienia…”, 4. „Aktualizacje…”
-- zmiana koloru przycisków na wykresie: neutralny grafit (Color(0xFF2C2C2E)), usunięty fioletowy odcień
-- etykieta drugiej wybranej wartości nad wykresem wyrównana do prawej krawędzi
-- ukryty napis „Próbki w buforze” pod wykresem
+Wersja 0.9.45 (menu, zapis sesji i logu na stałe, styl wykresu, poprawka USB):
+- pozycja w menu: zmiana nazwy z „Pełny log sesji (udostępnij)” na „Log sesji”
+- menu ⋮: 1. Połącz z ECU (auto-wykrycie kabla), 2. Symulator, 3. Ustawienia…, 4. Aktualizacje… oraz Log sesji, Historia sesji, Zapisz sesję teraz
+- zapisywanie sesji (.hvfr) włączone na stałe (domyślnie ON) z opcją wyłączenia w Ustawieniach
+- zapisywanie pełnego logu tekstowego włączone na stałe (domyślnie ON) z opcją wyłączenia w Ustawieniach
+- wykres: ciemny grafitowy kolor przycisków (brak fioletu), etykieta drugiej wartości wyrównana do prawej krawędzi, ukryty napis „Próbki w buforze”
+- poprawiona warstwa USB-OTG/FTDI pod motocykl: pętla odczytu pakietów, linie DTR/RTS, purge buforów po wake-up
