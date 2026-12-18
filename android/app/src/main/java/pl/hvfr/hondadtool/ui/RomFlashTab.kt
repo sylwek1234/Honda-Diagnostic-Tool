@@ -170,12 +170,17 @@ fun RomFlashTab(
                 }
 
                 if (readStatus.isNotBlank()) {
+                    val isInstruction = readStatus.startsWith("🔑") || readStatus.startsWith("⚡")
+                    val isError = readStatus.contains("BŁĄD", ignoreCase = true) || readStatus.contains("odrzucone", ignoreCase = true)
                     Text(
                         readStatus,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (readStatus.contains("BŁĄD", ignoreCase = true)) MaterialTheme.colorScheme.error
-                        else Color(0xFF0A84FF),
+                        fontSize = if (isInstruction) 14.sp else 12.sp,
+                        fontWeight = if (isInstruction) FontWeight.Bold else FontWeight.Medium,
+                        color = when {
+                            isError -> MaterialTheme.colorScheme.error
+                            isInstruction -> Color(0xFFFF9500)
+                            else -> Color(0xFF0A84FF)
+                        },
                     )
                 }
             }

@@ -68,6 +68,59 @@ object Flasher {
     }
 
     /**
+     * Guided ignition cycle (exact port of Windows worker._security_power_cycle).
+     * If security access in the ongoing session fails, this guides the user to
+     * turn key OFF, then ON, and catches the ECU boot window to unlock flash read.
+     */
+    fun securityPowerCycle(
+        ecu: HondaEcu,
+        onInstruction: (String) -> Unit,
+        isCancelled: () -> Boolean,
+    ): Boolean {
+        onInstruction("🔑 KROK 1: WYŁĄCZ zapłon (kluczyk OFF) i czekaj...")
+        var silent = 0
+        val offDeadline = System.currentTimeMillis() + 25000
+        while (System.currentTimeMillis() < offDeadline) {
+            if (isCancelled()) return false
+            val woke = try { ecu.wakeAndInit(attempts = 1) } catch (_: Exception) { false }
+            if (woke) {
+                silent = 0
+            } else {
+                silent++
+                if (silent >= 3) break // ECU is powered down
+            }
+            Thread.sleep(400)
+        }
+
+        if (silent < 3) {
+            onInstruction("Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Spróbuj ponownie.")
+            return false
+        }
+
+        Thread.sleep(1000) // let ECU capacitors fully discharge
+        onInstruction("⚡ KROK 2: WŁĄCZ zapłon (kluczyk ON)! Nie klikaj niczego — hasło idzie w oknie rozruchu!")
+        val onDeadline = System.currentTimeMillis() + 30000
+        while (System.currentTimeMillis() < onDeadline) {
+            if (isCancelled()) return false
+            val woke = try { ecu.wakeAndInit(attempts = 1) } catch (_: Exception) { false }
+            if (woke) {
+                val ok = securityAccess(ecu)
+                if (ok) {
+                    onInstruction("Security Access: ODBLOKOWANO (hasło przyjęte) ✓")
+                    return true
+                } else {
+                    onInstruction("ECU odpowiedziało, ale hasło odrzucone.")
+                    return false
+                }
+            }
+            Thread.sleep(300)
+        }
+
+        onInstruction("Przekroczono limit czasu na włączenie zapłonu (30 s).")
+        return false
+    }
+
+    /**
      * Dump the ECU ROM to `outFile`.
      * [onProgress]: (doneBytes, totalBytes, percent, etaSeconds) -> Boolean (return true to abort).
      */
@@ -79,6 +132,7 @@ object Flasher {
         retries: Int = 3,
         startOffset: Int = 0,
         withSecurity: Boolean = true,
+        onInstruction: ((String) -> Unit)? = null,
         onProgress: ((Int, Int, Int, Int) -> Boolean)? = null,
     ): ReadReport {
         val romSize = romSizeKb * 1024
@@ -87,9 +141,19 @@ object Flasher {
 
         var secOk = false
         if (withSecurity) {
+            onInstruction?.invoke("Sprawdzam Security Access w bieżącej sesji...")
             secOk = securityAccess(ecu)
-            if (!secOk && ecu.wakeAndInit()) {
-                secOk = securityAccess(ecu)
+            if (!secOk) {
+                if (ecu.wakeAndInit()) {
+                    secOk = securityAccess(ecu)
+                }
+            }
+            if (!secOk && onInstruction != null) {
+                secOk = securityPowerCycle(
+                    ecu = ecu,
+                    onInstruction = onInstruction,
+                    isCancelled = { onProgress?.invoke(0, romSize, 0, 0) == true },
+                )
             }
         }
 

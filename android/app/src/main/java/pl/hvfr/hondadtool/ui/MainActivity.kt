@@ -598,6 +598,11 @@ fun App() {
                             chunk = 8,
                             retries = 3,
                             withSecurity = true,
+                            onInstruction = { stepMsg ->
+                                scope.launch(Dispatchers.Main) {
+                                    readStatus = stepMsg
+                                }
+                            },
                             onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
                                 scope.launch(Dispatchers.Main) {
                                     readProgress = pct
