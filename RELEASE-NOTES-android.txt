@@ -1,9 +1,5 @@
-Wersja 0.9.50 (interaktywna procedura Security Access z cyklem zapłonu kluczykiem):
-- pełna procedura Security Access dla odczytu ROM (dokładny port z Windows):
-  1. Próba odblokowania w bieżącej sesji.
-  2. Jeśli ECU milczy lub odrzuci hasło (typowe w podłączonym motocyklu): aplikacja wyświetla wyraźną instrukcję:
-     „🔑 KROK 1: WYŁĄCZ zapłon (kluczyk OFF) i czekaj...” (program wykrywa uśpienie ECU),
-     a następnie:
-     „⚡ KROK 2: WŁĄCZ zapłon (kluczyk ON)! Nie klikaj niczego — hasło idzie w oknie rozruchu!”.
-  3. Program automatycznie przechwytuje moment włączenia zapłonu motocykla, wysyła klucz diagnostyczny Keihin i odblokowuje odczyt pamięci Flash.
-- wyróżnienie komunikatów kroków kluczyka w zakładce ROM / Flash (wyraźny pomarańczowy tekst 14 sp bold).
+Wersja 0.9.51 (wskaźnik ETA i precyzyjny postęp przy wgrywaniu Flash):
+- dodano dokładny pasek postępu oraz estymację czasu do końca (ETA) przy wgrywaniu pamięci Flash (Zapis ROM)
+- komunikat na żywo przy zapisie: „Zapis bloku X z 4096 (Y%) • ETA: Xm Ys”
+- odliczanie czasu przy kasowaniu (12 s) oraz etapach inicjalizacji i finalizacji zapisu
+- odczyt (zrzut ROM) posiada identyczny pasek postępu z liczbą bajtów i estymatorem ETA

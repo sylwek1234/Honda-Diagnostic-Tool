@@ -363,6 +363,7 @@ object Flasher {
         }
 
         val started = System.currentTimeMillis()
+        var writeStartMs = 0L
         onStatus?.invoke(if (recoverInit) "Tryb awaryjny (7B)..." else "Inicjalizacja zapisu...", 0, 100)
         if (recoverInit) {
             doInitRecover(ecu)
@@ -374,10 +375,15 @@ object Flasher {
             onStatus?.invoke(msg, 5, 100)
         }
 
+        writeStartMs = System.currentTimeMillis()
         onStatus?.invoke("Zapisywanie bloków ROM...", 10, 100)
         writeBlocks(ecu, image) { done, total ->
-            val pct = 10 + (done * 85 / total)
-            onStatus?.invoke("Zapisywanie bloku $done z $total...", pct, 100)
+            val elapsed = maxOf((System.currentTimeMillis() - writeStartMs) / 1000.0, 0.001)
+            val rate = done / elapsed
+            val etaSec = if (rate > 0) ((total - done) / rate).toInt() else 0
+            val pct = 10 + (done * 88 / total)
+            val etaText = if (etaSec > 60) "%dm %02ds".format(etaSec / 60, etaSec % 60) else "${etaSec}s"
+            onStatus?.invoke("Zapis bloku $done z $total ($pct%) • ETA: $etaText", pct, 100)
         }
 
         onStatus?.invoke("Finalizacja zapisu...", 98, 100)
