@@ -8,16 +8,29 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - Protokół przeniesiony 1:1 z `../src/honda_vfr800f_diagnostic/core` (frames/link/decode/honda)
 
 ## Zakres MVP
-- Połączenie: FTDI przez OTG lub wbudowany **SYMULATOR** (fazy jazdy)
+- Połączenie: FTDI przez OTG lub wbudowany **SYMULATOR** (fazy jazdy) — działa bez kabla i bez ECU
 - LIVE: tabele 0x10/0x11 (RPM, ECT, TPS, MAP, akumulator, prędkość, wtrysk) + wykres RPM
-- DTC: odczyt (z tabeli ECM ID)
+- DTC: odczyt (z tabeli ECM ID, przez aktywną sesję)
+- **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + przycisk
+  „Sprawdź aktualizacje” → pobranie APK z SHA-256 → systemowy instalator
+
+## Aktualizacje
+- Manifest: `http://88.156.223.110/android/manifest.json`
+  (katalog na serwerze: `/var/www/BACKUP/HondaDiagnosticTool`, nginx `location /android/`)
+- Publikacja po zbudowaniu APK (z `C:\HVFR`):
+  `.venv\Scripts\python.exe tools\publish_android.py`
+  (upload po kluczu `~/.ssh/hvfr_update_ed25519`, archiwum poprzedniej wersji w `versions/`)
+- Pierwsza instalacja po zmianie: pobierz APK ze strony `http://88.156.223.110/android/`;
+  kolejne wersje aplikacja zaproponuje sama. Android wymaga zgody „Instaluj nieznane aplikacje”.
 
 ## Build
 ```
-gradle -p android assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+gradle -p android test assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
 ```
 Wymaga JDK 17 + Android SDK (platform 34, build-tools 34).
 `local.properties` (sdk.dir) — lokalny, nie w repo.
+Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kopii na C:
+(np. `C:\HVFR-android`).
 
 ## Roadmapa
 - [ ] Odczyt ROM (backup) — security z cyklem zapłonu, AUTO rozmiar

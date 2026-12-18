@@ -1,0 +1,4 @@
+Pierwsze wydanie z automatyczną aktualizacją (http://88.156.223.110/android/):
+- sprawdzanie nowej wersji przy starcie + przycisk "Sprawdź aktualizacje"
+- pobieranie APK z weryfikacją SHA-256 i instalacja przez systemowy instalator
+- naprawiony SYMULATOR: działa bez kabla i bez podłączonego ECU (live + DTC)

@@ -12,8 +12,8 @@ android {
         applicationId = "pl.hvfr.hondadtool"
         minSdk = 24
         targetSdk = 34
-        versionCode = 930
-        versionName = "0.9.30"
+        versionCode = 936
+        versionName = "0.9.36"
     }
 
     buildTypes {
@@ -31,6 +31,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -49,4 +50,6 @@ dependencies {
     implementation("com.github.mik3y:usb-serial-for-android:3.7.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test:2.0.20")
+    // real org.json on the JVM for manifest parsing tests (the android.jar one is a stub)
+    testImplementation("org.json:json:20240303")
 }

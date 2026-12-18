@@ -72,7 +72,8 @@ class SimTransport : Transport {
     }
 
     private fun makeResponse(respType: Int, data: ByteArray): ByteArray {
-        val body = byteArrayOf(respType.toByte(), (2 + data.size).toByte()) + data
+        // LEN covers TYPE + LEN + DATA + CKSUM (= 3 + data.size), like real ECU frames
+        val body = byteArrayOf(respType.toByte(), (3 + data.size).toByte()) + data
         return body + byteArrayOf(Frames.checksumHonda(body).toByte())
     }
 
@@ -112,16 +113,16 @@ class SimTransport : Transport {
         val speed = (ph.tpsPct * 2).toInt()
         val injector = ((rpm * mapMbar / 1e6 * 1.19 + 2.3) / 265.5 * 0xFFFF).toInt().coerceIn(0, 0xFFFF)
         val ignition = ((-64.0 + rpm / 9000.0 * 40.0 + 64) / 127.5 * 255).toInt().coerceIn(0, 255)
-        push(rpm shr 8); push(rpm and 0xFF)                       // RPM u16 BE
-        push((5.0 / 5.0 * 255).toInt()); push((ph.tpsPct * 1.6).toInt())   // tps_v, throttle raw
-        push((3.2 / 5.0 * 255).toInt()); push(ect + 40)                    // ect_v, ECT+40
-        push((2.0 / 5.0 * 255).toInt()); push(iat + 40)                    // iat_v, IAT+40
-        push((mapMbar / 10.0 / 5.0 * 255).toInt()); push(0)                // map_v, unknown
-        push(0); push(bat)                                                 // unknown, battery
-        push(speed)                                                        // speed
-        push(0); push(0)                                                   // unknowns
-        push(injector shr 8); push(injector and 0xFF)                      // injector u16 BE
-        push(ignition)                                                     // ignition
+        push(rpm shr 8); push(rpm and 0xFF)                       // [0] RPM u16 BE, bytes 0-1
+        push((5.0 / 5.0 * 255).toInt()); push((ph.tpsPct * 1.6).toInt())   // [1] tps_v, [2] throttle raw (bytes 2-3)
+        push((3.2 / 5.0 * 255).toInt()); push(ect + 40)                    // [3] ect_v, [4] ECT+40 (bytes 4-5)
+        push((2.0 / 5.0 * 255).toInt()); push(iat + 40)                    // [5] iat_v, [6] IAT+40 (bytes 6-7)
+        push((mapMbar / 10.0 / 5.0 * 255).toInt()); push(mapMbar / 10)     // [7] map_v, [8] MAP raw (10 mbar) (bytes 8-9)
+        push(0); push(0)                                                   // [9],[10] unknowns (bytes 10-11)
+        push(bat)                                                          // [11] battery (byte 12)
+        push(speed)                                                        // [12] speed (byte 13)
+        push(injector shr 8); push(injector and 0xFF)                      // [13] injector u16 BE (bytes 14-15)
+        push(ignition)                                                     // [14] ignition (byte 16)
         val arr = out.map { it.toByte() }.toByteArray()
         require(arr.size == 17) { "live payload ${arr.size}" }
         return arr
