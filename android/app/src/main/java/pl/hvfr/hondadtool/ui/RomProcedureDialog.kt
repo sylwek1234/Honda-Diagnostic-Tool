@@ -1,6 +1,9 @@
 package pl.hvfr.hondadtool.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,7 +19,9 @@ import kotlinx.coroutines.delay
 
 /**
  * Full-screen, non-dismissable guided wizard for the ROM security procedure.
- * Impossible to miss: giant step text + live per-step seconds counter.
+ * Shows ALL steps as a visible sequence (what is NOW, what comes NEXT) plus a
+ * giant imperative instruction for the current step, e.g.:
+ *   "TERAZ WYŁĄCZ ZAPŁON" -> "TERAZ WŁĄCZ ZAPŁON" -> "Odczyt ROM..."
  */
 @Composable
 fun RomProcedureDialog(step: String) {
@@ -31,20 +36,44 @@ fun RomProcedureDialog(step: String) {
 
     val isOff = step.contains("WYŁĄCZ", ignoreCase = true)
     val isOn = !isOff && step.contains("WŁĄCZ", ignoreCase = true)
+    val isDone = step.contains("ODBLOKOWANO", ignoreCase = true)
+
+    data class StepRow(val label: String, val state: Int) // 0=pending, 1=active, 2=done
+    val rows = listOf(
+        StepRow("1. TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF)", if (isOff) 1 else if (isOn || isDone) 2 else 0),
+        StepRow("2. TERAZ WŁĄCZ ZAPŁON (kluczyk ON)", if (isOn) 1 else if (isDone) 2 else 0),
+        StepRow("3. Odblokowanie security + odczyt ROM", if (isDone) 1 else 0),
+    )
+
     val accent = when {
         isOff -> Color(0xFFFF9500)
         isOn -> Color(0xFF30D158)
+        isDone -> Color(0xFF30D158)
         else -> Color(0xFF0A84FF)
     }
     val icon = when {
         isOff -> "🔑"
         isOn -> "⚡"
+        isDone -> "🔓"
         else -> "🔌"
     }
+    val bigText = when {
+        isOff -> "TERAZ WYŁĄCZ ZAPŁON"
+        isOn -> "TERAZ WŁĄCZ ZAPŁON"
+        isDone -> "ODBLOKOWANO — start odczytu"
+        else -> step
+    }
+    val subText = when {
+        isOff -> "wyjmij kluczyk ze stacyjki"
+        isOn -> "przekręć kluczyk na ON — nie klikaj niczego"
+        isDone -> "hasło przyjęte przez ECU"
+        else -> ""
+    }
     val hint = when {
-        isOff -> "Wyjmij kluczyk ze stacyjki.\nAplikacja sama wykryje uśpienie ECU i poprosi o włączenie zapłonu (do 25 s)."
-        isOn -> "Przekręć kluczyk na ON.\nHasło security zostanie wysłane automatycznie w oknie rozruchu ECU (do 30 s).\nNie klikaj niczego — wszystko dzieje się samo."
-        else -> "Trwa komunikacja z ECU. Nie odłączaj kabla i nie wyłączaj zapłonu."
+        isOff -> "Aplikacja sama wykryje uśpienie ECU (do 25 s)\ni natychmiast poprosi o włączenie zapłonu."
+        isOn -> "Hasło security zostanie wysłane automatycznie\nw oknie rozruchu ECU (do 30 s)."
+        isDone -> "Rozpoczyna się odczyt pamięci ROM."
+        else -> "Trwa komunikacja z ECU. Nie odłączaj kabla."
     }
 
     Dialog(
@@ -62,46 +91,106 @@ fun RomProcedureDialog(step: String) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(icon, fontSize = 56.sp)
-                Spacer(Modifier.height(16.dp))
+                Text(icon, fontSize = 48.sp)
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "Procedura dostępu do ROM",
-                    fontSize = 16.sp,
+                    "Procedura wejścia w tryb ROM",
+                    fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(20.dp))
+
+                // BIG imperative instruction for the CURRENT step
                 Text(
-                    step.removePrefix("🔑 ").removePrefix("⚡ "),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    bigText,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
                     color = accent,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
+                if (subText.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        subText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "Czas kroku: $elapsed s",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
                 Spacer(Modifier.height(24.dp))
+
+                // The full step sequence, visibly checked off one by one
+                rows.forEach { row ->
+                    val bg = when (row.state) {
+                        1 -> Color(0xFF2C2C2E)
+                        2 -> Color(0xFF1B4332)
+                        else -> Color(0x11000000)
+                    }
+                    val fg = when (row.state) {
+                        1 -> Color.White
+                        2 -> Color(0xFF69F0AE)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bg, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val badge = when (row.state) {
+                            1 -> "▶"
+                            2 -> "✓"
+                            else -> "•"
+                        }
+                        Text(
+                            badge,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = fg,
+                            modifier = Modifier
+                                .background(fg.copy(alpha = 0.15f), CircleShape)
+                                .padding(6.dp),
+                        )
+                        Text(
+                            row.label,
+                            fontSize = 15.sp,
+                            fontWeight = if (row.state == 1) FontWeight.Bold else FontWeight.Normal,
+                            color = fg,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Spacer(Modifier.height(20.dp))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     hint,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    "Nie zamykaj aplikacji i nie odłączaj kabla USB.",
+                    "Ekran pozostanie włączony do końca procedury.\nNie zamykaj aplikacji i nie odłączaj kabla USB.",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

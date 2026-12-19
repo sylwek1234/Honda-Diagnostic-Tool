@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.ui
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -908,6 +909,21 @@ fun App() {
         }
         onDispose {
             ctx.unregisterReceiver(receiver)
+        }
+    }
+
+    // Keep the screen ON while a ROM/flash operation is running. Phones cut
+    // USB-OTG power when the screen locks — that killed both garage attempts
+    // ("USB get_status request failed" / "Connection closed" mid-procedure).
+    DisposableEffect(readActive, flashActive) {
+        val window = (ctx as? Activity)?.window
+        var added = false
+        if (window != null && (readActive || flashActive)) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            added = true
+        }
+        onDispose {
+            if (added) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 

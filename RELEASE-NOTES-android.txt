@@ -1,7 +1,10 @@
-Wersja 0.9.65 (pełnoekranowy kreator procedury ROM + drugi cykl odczytu):
-- PEŁNOEKRANOWY, nieodłączalny kreator procedury security przy zgraniu ROM — ogromny tekst kroku na środku ekranu, niemożliwy do przeoczenia:
-  „🔑 KROK 1: WYŁĄCZ zapłon (kluczyk OFF)” (pomarańczowy) → „⚡ KROK 2: WŁĄCZ zapłon (kluczyk ON)” (zielony),
-  z licznikiem sekund każdego kroku, wskazówkami i ostrzeżeniem „Nie zamykaj aplikacji”
-- potwierdzone w logu: ECU przyjął hasło w oknie rozruchu i odpowiedział Keihinowskim handshake „I am” / „Fin.”
-- automatyczny DRUGI PEŁNY CYKL odczytu: jeśli po udanym security odczyt flash dostanie ciszę, aplikacja sama powtarza całą procedurę (kluczyk OFF/ON) z chunk=12 (rozmiar, który zadziałał w sesji garażowej Windows)
-- logowanie odpowiedzi security (hexdump + ASCII) w Logu komunikacji
+Wersja 0.9.66 (ekran zawsze włączony + kroki „TERAZ WYŁĄCZ / TERAZ WŁĄCZ ZAPŁON"):
+- ODKRYCIE Z LOGA: oba nieudane testy zgrania ROM kończyły się śmiercią połączenia USB w trakcie procedury
+  („USB get_status request failed" / „Connection closed") — telefon wygasa ekran i odcina zasilanie USB-OTG,
+  przez co kabel FTDI tracił zasilanie w połowie procedury
+- ekran telefonu jest teraz ZAWSZE włączony podczas operacji ROM/Flash (FLAG_KEEP_SCREEN_ON na czas odczytu i zapisu)
+- kreator pełnoekranowy z JASNYMI KOMUNIKATAMI dokładnie w formacie: „TERAZ WYŁĄCZ ZAPŁON" → „TERAZ WŁĄCZ ZAPŁON" → „Odczyt ROM",
+  z listą wszystkich kroków na ekranie (co jest teraz ▶, co już zrobione ✓, co dalej •), licznikiem sekund kroku
+  i poleceniem akcji pod wielkim tekstem („wyjmij kluczyk ze stacyjki" / „przekręć kluczyk na ON — nie klikaj niczego")
+- kreator pokazuje krok „🔑 TERAZ WYŁĄCZ ZAPŁON" OD PIERWSZEJ SEKUNDY po „Zgraj ROM" (bez ciszy prób in-session)
+- potwierdzone w logach: ECU przyjął hasło w oknie rozruchu (handshake „I am" / „Fin.") — security działa

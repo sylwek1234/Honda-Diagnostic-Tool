@@ -83,7 +83,7 @@ object Flasher {
         onInstruction: (String) -> Unit,
         isCancelled: () -> Boolean,
     ): Boolean {
-        onInstruction("🔑 KROK 1: WYŁĄCZ zapłon (kluczyk OFF) i czekaj...")
+        onInstruction("🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
         var silent = 0
         val offDeadline = System.currentTimeMillis() + 25000
         while (System.currentTimeMillis() < offDeadline) {
@@ -99,12 +99,12 @@ object Flasher {
         }
 
         if (silent < 3) {
-            onInstruction("Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Spróbuj ponownie.")
+            onInstruction("Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Wyjmij kluczyk i spróbuj ponownie.")
             return false
         }
 
         Thread.sleep(1000) // let ECU capacitors fully discharge
-        onInstruction("⚡ KROK 2: WŁĄCZ zapłon (kluczyk ON)! Nie klikaj niczego — hasło idzie w oknie rozruchu!")
+        onInstruction("⚡ KROK 2 z 3: TERAZ WŁĄCZ ZAPŁON (kluczyk ON)! Nie klikaj niczego — hasło idzie w oknie rozruchu!")
         val onDeadline = System.currentTimeMillis() + 30000
         while (System.currentTimeMillis() < onDeadline) {
             if (isCancelled()) return false
@@ -112,7 +112,7 @@ object Flasher {
             if (woke) {
                 val ok = securityAccess(ecu)
                 if (ok) {
-                    onInstruction("Security Access: ODBLOKOWANO (hasło przyjęte) ✓")
+                    onInstruction("🔓 KROK 3 z 3: ODBLOKOWANO — zaczynam odczyt ROM...")
                     return true
                 } else {
                     onInstruction("ECU odpowiedziało, ale hasło odrzucone.")
@@ -147,7 +147,10 @@ object Flasher {
 
         var secOk = false
         if (withSecurity) {
-            onInstruction?.invoke("Sprawdzam Security Access w bieżącej sesji...")
+            // show the key-cycle step IMMEDIATELY — the Keihin ECU accepts the
+            // password only in the boot window, so the user must start the
+            // key cycle right away (the in-session attempts below just fail fast)
+            onInstruction?.invoke("🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
             secOk = securityAccess(ecu)
             if (!secOk) {
                 if (ecu.wakeAndInit()) {
