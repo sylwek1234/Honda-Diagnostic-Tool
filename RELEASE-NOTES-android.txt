@@ -1,10 +1,13 @@
-Wersja 0.9.72 (log pełnej procedury ROM — koniec z gubieniem logu po odczycie):
-- „Wyślij log" wysyła teraz OSTATNIE 1 MB pliku app_debug.log z dysku (zamiast
-  bufora pamięci 500 linii, który live polling zapełniał w ~24 s i wypychał całą
-  procedurę ROM — dlatego log z udanego zgrania zawierał tylko ramki live)
-- podczas masowego odczytu flash (82 82) log nie zapisuje już każdej ramki TX/RX
-  (to było ~13 MB i ~260 tys. linii na jeden dump) — tylko błędy, kamienie
-  milowe co 64 KiB, start security, podsumowanie i wynik z sumą kontrolną
-- rozszerzony bufor podglądu „Log komunikacji" z 500 do 2000 linii
-- w logu są teraz jawne wpisy [ROM]: „Security OK — start odczytu flash",
-  „Odczyt ROM: X%", „Koniec odczytu: ... checksum OK/BŁĄD ...", „Wynik: ..."
+Wersja 0.9.74 (naprawa konfliktu pakietu przy aktualizacji + zrzut ROM w Pobranych):
+- NAPRAWA: wersja 0.9.73 została przypadkiem podpisana innym kluczem debug niż
+  wszystkie poprzednie wydania (0.9.36–0.9.72), dlatego Android odrzucał aktualizację
+  komunikatem „pakiet powoduje konflikt z istniejącym pakietem". 0.9.74 jest znów
+  podpisana tym samym kluczem co 0.9.72 — instaluje się jako zwykła aktualizacja,
+  bez odinstalowywania aplikacji.
+- skrypt publikacji tools/publish_android.py sprawdza teraz certyfikat podpisujący
+  APK (apksigner) i przerywa publikację, jeśli nie zgadza się z poprzednimi wersjami
+- każdy zrzut ROM (również przerwany) jest automatycznie kopiowany do publicznego
+  folderu Pobrane/Download jako ROM_<rozmiar>k_<data_godzina>.bin
+- Android 10+ zapisuje przez MediaStore (bez dodatkowych uprawnień), starsze wersje
+  bezpośrednio do folderu Download
+- status odczytu i log [ROM] pokazują ścieżkę pliku w Pobranych

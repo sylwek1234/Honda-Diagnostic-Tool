@@ -58,6 +58,7 @@ import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
 import pl.hvfr.hondadtool.session.FullLog
 import pl.hvfr.hondadtool.session.LogArchive
+import pl.hvfr.hondadtool.session.RomDownloads
 import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.SavedSession
 import pl.hvfr.hondadtool.session.SessionMeta
@@ -654,18 +655,35 @@ fun App() {
                 }
 
                 val rep = report
+                val downloadResult = if (rep != null && outFile.isFile) {
+                    runCatching {
+                        withContext(Dispatchers.IO) { RomDownloads.publish(ctx, outFile) }
+                    }
+                } else {
+                    null
+                }
+                val downloadPath = downloadResult?.getOrNull()
+                val downloadError = downloadResult?.exceptionOrNull()
+
                 if (rep == null) {
                     readStatus = "BŁĄD odczytu: ${lastError?.message?.take(140)}"
                 } else if (rep.aborted) {
-                    readStatus = "Odczyt przerwany przez użytkownika (${rep.bytesRead} B)"
+                    readStatus = "Odczyt przerwany przez użytkownika (${rep.bytesRead} B)" +
+                        if (downloadPath != null) " • plik w $downloadPath"
+                        else if (downloadError != null) " • błąd zapisu w Pobranych: ${downloadError.message?.take(80)}"
+                        else ""
                 } else {
                     val cs = rep.checksum
                     val csText = if (cs != null && cs.ok) "Suma 0x%02X zgodna ✓".format(cs.stored)
                     else if (cs != null) "BŁĄD sumy: zapisana 0x%02X, obl 0x%02X".format(cs.stored, cs.computed)
                     else "Zakończono (${rep.seconds} s)"
-                    readStatus = "Zgrano ROM do ${outFile.name} (${rep.seconds} s). $csText"
+                    readStatus = "Zgrano ROM do ${downloadPath ?: outFile.name} (${rep.seconds} s). $csText" +
+                        if (downloadError != null) " • Nie udało się zapisać w Pobranych: ${downloadError.message?.take(80)}"
+                        else ""
                     lastReadBackup = outFile
                 }
+                downloadPath?.let { AppLogger.log("ROM", "Plik ROM zapisany w Pobranych: $it") }
+                downloadError?.let { AppLogger.log("ROM", "Nie udało się zapisać ROM w Pobranych: ${it.message?.take(140)}") }
                 AppLogger.log("ROM", "Wynik: $readStatus")
             } catch (e: Exception) {
                 readStatus = "BŁĄD odczytu: ${e.message?.take(100)}"

@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -40,6 +41,9 @@ HTTP_BASE = "http://88.156.223.110/android"
 DEFAULT_HOST = os.environ.get("HVFR_SSH_HOST", "88.156.223.110")
 DEFAULT_USER = os.environ.get("HVFR_SSH_USER", "polcraft")
 DEFAULT_KEY = os.environ.get("HVFR_SSH_KEY", os.path.expanduser("~/.ssh/hvfr_update_ed25519"))
+# ~/.android/debug.keystore used by every published build (0.9.36-0.9.72); a different
+# debug key produces "package conflicts with an existing package" on update.
+EXPECTED_SIGNER = "949d8fc0a85f456873bd2648682924b46631d56deb048563fd4d3249b46228bb"
 
 
 def read_gradle() -> tuple[str, int]:
@@ -58,6 +62,36 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def verify_apk_signer(apk: Path, expected: str) -> tuple[bool | None, str]:
+    """Check the APK certificate with apksigner (prevents signing-key drift)."""
+    sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or r"C:\androidenv\sdk")
+    exe = None
+    bt = sdk / "build-tools"
+    if bt.is_dir():
+        cands = sorted(list(bt.glob("*/apksigner.bat")) + list(bt.glob("*/apksigner")), reverse=True)
+        exe = next((p for p in cands if p.is_file()), None)
+    if exe is None:
+        return None, f"apksigner not found under {bt}"
+    env = os.environ.copy()
+    if not env.get("JAVA_HOME"):
+        jdk = Path(r"C:\androidenv\jdk17")
+        if jdk.is_dir():
+            env["JAVA_HOME"] = str(jdk)
+    try:
+        res = subprocess.run(
+            [str(exe), "verify", "--print-certs", str(apk)],
+            capture_output=True, text=True, timeout=120, env=env,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return None, f"apksigner failed: {exc}"
+    text = (res.stdout or "") + (res.stderr or "")
+    m = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", text)
+    if not m:
+        return False, "cannot parse apksigner output: " + " ".join(text.split())[:200]
+    digest = m.group(1).lower()
+    return digest == expected.lower(), digest
 
 
 def connect(host: str, user: str, key: str) -> paramiko.SSHClient:
@@ -172,6 +206,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--user", default=DEFAULT_USER)
     ap.add_argument("--key", default=DEFAULT_KEY)
     ap.add_argument("--http-base", default=HTTP_BASE)
+    ap.add_argument("--expected-signer", default=EXPECTED_SIGNER,
+                    help="Pinned APK signer certificate SHA-256 (default: project debug.keystore)")
+    ap.add_argument("--skip-signer-check", action="store_true",
+                    help="Do not abort when the APK signer does not match --expected-signer")
     args = ap.parse_args(argv)
 
     apk = Path(args.apk)
@@ -192,6 +230,21 @@ def main(argv: list[str] | None = None) -> int:
     date = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     print(f"Publishing Android v{version} ({version_code}): {apk} ({size / 1048576:.1f} MB)")
     print(f"SHA-256: {sha}")
+
+    signer_ok, signer = verify_apk_signer(apk, args.expected_signer)
+    if signer_ok is None:
+        print(f"WARNING: signer check unavailable: {signer}")
+        if not args.skip_signer_check:
+            print("ERROR: refusing to publish without signer verification (use --skip-signer-check to override)")
+            return 5
+    elif not signer_ok:
+        print(f"ERROR: APK signer {signer} != expected {args.expected_signer}")
+        print("       (wrong debug.keystore -> 'package conflicts with an existing package' on update)")
+        if not args.skip_signer_check:
+            return 5
+        print("WARNING: signer mismatch ignored (--skip-signer-check)")
+    else:
+        print(f"Signer: {signer} (matches pinned certificate)")
 
     client = connect(args.host, args.user, args.key)
     try:
