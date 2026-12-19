@@ -69,5 +69,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 - Obrót ekranu (0.9.80): każda zakładka ma jedno wywołanie (orientacja jako parametr) — obrót
   nie gubi już stanu ROM/Flash (wybór pliku, otwarte dialogi, komunikaty); przewijanie przeniesione
   do środka zakładek.
+- Menu i historia (0.9.81): sesje symulatora nie trafiają do Historii sesji; „Historia sesji…”
+  przed „Aktualizacje…” w menu; usunięte pozycje „Log sesji” (pełny log jest w Historii)
+  i „Odśwież listę USB” (automatyczne odświeżanie).
 
 GPL-3.0-or-later.

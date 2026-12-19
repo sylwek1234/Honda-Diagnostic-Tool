@@ -350,8 +350,9 @@ fun App() {
                     val ecm = runCatching {
                         ecu.ecmId().joinToString(" ") { "%02X".format(it) }
                     }.getOrDefault("")
-                    val rec = if (recordSessions) {
-                        sessionStore.newRecorder(if (useSim) "SYMULATOR" else "USB", ecm)
+                    // simulator sessions are NOT recorded into the history
+                    val rec = if (recordSessions && !useSim) {
+                        sessionStore.newRecorder("USB", ecm)
                     } else null
                     val session = LiveSession(transport, ecu)
                     withContext(Dispatchers.Main) {
@@ -622,29 +623,6 @@ fun App() {
         runCatching {
             Sharing.shareFile(ctx, f, "application/zip", "Sesja Honda #$id (.hvfr)", "Sesja .hvfr (#$id)")
         }.onFailure { historyMsg = "Błąd udostępniania: ${it.message?.take(80)}" }
-    }
-
-    fun shareCurrentFullLog() {
-        val rec = recorder
-        if (rec != null) {
-            val snap = rec.toSession(if (connected) null else nowStamp())
-            if (snap.samples.isEmpty() && snap.dtcEvents.isEmpty()) {
-                status = "Brak danych w bieżącej sesji do pełnego logu"
-                return
-            }
-            shareFullLog(snap)
-            return
-        }
-        scope.launch {
-            val latest = withContext(Dispatchers.IO) {
-                runCatching { sessionStore.latest() }.getOrNull()
-            }
-            if (latest == null) {
-                status = "Brak zapisanych sesji do pełnego logu"
-            } else {
-                shareFullLog(latest)
-            }
-        }
     }
 
     fun startRomRead(sizeKb: Int) {
@@ -1221,24 +1199,7 @@ fun App() {
                                     showSettings = true
                                 },
                             )
-                            // 4. Aktualizacje
-                            DropdownMenuItem(
-                                text = { Text("Aktualizacje…") },
-                                onClick = {
-                                    menuOpen = false
-                                    showUpdates = true
-                                },
-                            )
-                            // 5. O programie (wersja + autor + kontakt)
-                            DropdownMenuItem(
-                                text = { Text("O programie…") },
-                                onClick = {
-                                    menuOpen = false
-                                    showAbout = true
-                                },
-                            )
-                            HorizontalDivider()
-                            // Narzędzia sesji i USB
+                            // 4. Historia sesji
                             DropdownMenuItem(
                                 text = { Text("Historia sesji…") },
                                 onClick = {
@@ -1248,27 +1209,30 @@ fun App() {
                                     showHistory = true
                                 },
                             )
+                            // 5. Aktualizacje
                             DropdownMenuItem(
-                                text = { Text("Log sesji") },
+                                text = { Text("Aktualizacje…") },
                                 onClick = {
                                     menuOpen = false
-                                    shareCurrentFullLog()
+                                    showUpdates = true
                                 },
                             )
+                            // 6. O programie (wersja + autor + kontakt)
+                            DropdownMenuItem(
+                                text = { Text("O programie…") },
+                                onClick = {
+                                    menuOpen = false
+                                    showAbout = true
+                                },
+                            )
+                            HorizontalDivider()
+                            // Narzędzia USB
                             DropdownMenuItem(
                                 text = { Text("Log komunikacji") },
                                 onClick = {
                                     menuOpen = false
                                     appLogText = AppLogger.getRecentLog()
                                     showAppLog = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Odśwież listę USB") },
-                                enabled = !busy,
-                                onClick = {
-                                    menuOpen = false
-                                    refreshDevices()
                                 },
                             )
                             devices.forEach { dev ->

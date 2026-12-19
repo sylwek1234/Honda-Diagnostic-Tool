@@ -1,14 +1,13 @@
-Wersja 0.9.80 (obrót ekranu nie gubi stanu zakładki ROM/Flash):
-- NAPRAWA (potwierdzona na symulatorze): obrót ekranu gubił stan zakładki ROM/Flash —
-  znikał komunikat/ostrzeżenie po kliknięciu „Wgraj Flash”, a wybrany plik .bin ginął
-  i przycisk „Wgraj Flash” się dezaktywował. Przyczyna: zakładka była osobno wywoływana
-  w gałęzi poziomej i pionowej interfejsu, więc obrót „przenosił” ją w inne miejsce
-  drzewa Compose i wyrzucał wszystkie zapamiętane wartości. Teraz każda zakładka ma
-  JEDNO wywołanie (orientacja przekazywana jako parametr), a przewijanie jest w środku
-  zakładki — obrót zachowuje wybór pliku, otwarte dialogi i komunikaty.
-- Dodatkowo flagi dialogów potwierdzeń zapisu (ostrzeżenie / ostateczne potwierdzenie /
-  Recovery 7B) są odporne też na odtworzenie aktywności (rememberSaveable).
-- Uwaga testowa: na SYMULATORZE procedura security przy zapisie zawsze kończy się
-  błędem po ~25 s kreatora (symulator nie implementuje cyklu kluczyka) — to oczekiwane;
-  na rzeczywistym ECU procedura przebiega normalnie.
+Wersja 0.9.81 (porzadki w menu + historia bez symulatora):
+- Sesje SYMULATORA nie sa juz zapisywane w Historii sesji — historia zbiera wylacznie
+  sesje z realnego polaczenia USB/ECU (istniejace wpisy symulatora trzeba usunac
+  przyciskiem kosza w Historii sesji).
+- Menu uporzadkowane:
+  * „Historia sesji…” przeniesione PRZED „Aktualizacje…”,
+  * usuniete „Log sesji” (duplikat — pelny log kazdej zapisanej sesji jest przy jej
+    wpisie w Historii sesji; pozycja w menu udostepniala log tylko biezacej sesji),
+  * usuniete „Odswiez liste USB” (lista odswieza sie automatycznie przy starcie
+    oraz po podlaczeniu/odlaczeniu kabla).
+- Kolejnosc menu: Polacz z ECU/Rozlacz, Symulator, Ustawienia…, Historia sesji…,
+  Aktualizacje…, O programie…, —, Log komunikacji, Wybierz port: …
 - Testy: 37/37.
