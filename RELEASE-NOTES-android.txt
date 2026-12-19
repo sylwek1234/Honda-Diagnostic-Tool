@@ -1,13 +1,10 @@
-Wersja 0.9.84 (przełącznik języka Polski / English):
-- NOWE: menu ⋮ → „Język / Language” — przełącza cały interfejs między polskim
-  a angielskim NA ŻYWO (bez restartu); wybór zapamiętywany na kolejne starty.
-- Tłumaczenie angielskie uwzględnia sformułowania ze słownika aplikacji na PC
-  (i18n.py): Connect/Disconnect, Read DTC, Clear DTC, ROM backup, FLASH ERROR,
-  Skip this version, Replay itd.
-- Przetłumaczone: menu, pasek statusu, zakładki LIVE/DTC/ROM-Flash (karty, przyciski,
-  dialogi potwierdzeń, okno wyniku odczytu), kreator procedury security (komunikaty
-  z core/Flasher), Historia sesji, Ustawienia, Log diagnostyczny, Aktualizacje,
-  O programie, raporty DTC/pełny log sesji, opisy kodów DTC (MAP sensor, O2 sensor...).
-- Nietłumaczone celowo: nazwy parametrów (RPM/ECT/TPS...), wartości i komunikaty
-  wyjątków z warstwy protokołu.
+Wersja 0.9.85 (poprawa ikony - logo miesci sie w calosci):
+- NAPRAWA: emblemat w ikonie adaptacyjnej wychodził poza okrągły kafel na telefonie.
+  Dwie przyczyny: (1) wklejone logo miało WYPALONY wzór "szachownicy" (udający
+  przezroczystość) w narożnikach - widoczny jako kwadrat wokół okrągłego logo;
+  (2) emblemat był za duży relative do maski launchera. Teraz: tło oczyszczone
+  geometycznie (maska koła wykryta automatycznie), a emblemat zmniejszony do
+  strefy bezpiecznej 66 dp kanwy 108 dp - całe okrągłe logo mieści się w całości
+  na każdym launcherze (wokół emblematu widoczny pierścień gradientu tła).
+- Ikony legacy: badge 88% (kwadrat) / 97% (okrągła).
 - Testy: 37/37.

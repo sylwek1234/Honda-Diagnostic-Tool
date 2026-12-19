@@ -79,5 +79,7 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 - Język (0.9.84): przełącznik Polski/English w menu (zmiana na żywo, zapamiętywana);
   tłumaczenie EN zgodne ze słownikiem aplikacji PC (i18n.py); L10n w pl/hvfr/hondadtool
   (polskie źródła jako klucze + mapowanie EN + helpery dla komunikatów parametryzowanych).
+  Ikona (0.9.85): emblemat zmniejszony do strefy bezpiecznej 66 dp (całe okrągłe logo
+  mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
 
 GPL-3.0-or-later.
