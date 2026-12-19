@@ -83,8 +83,9 @@ object Flasher {
         onInstruction: (String) -> Unit,
         isCancelled: () -> Boolean,
     ): Boolean {
-        onInstruction("🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
+        onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) — wyjmij kluczyk ze stacyjki")
         var silent = 0
+        var lastNudge = System.currentTimeMillis()
         val offDeadline = System.currentTimeMillis() + 25000
         while (System.currentTimeMillis() < offDeadline) {
             if (isCancelled()) return false
@@ -95,16 +96,20 @@ object Flasher {
                 silent++
                 if (silent >= 3) break // ECU is powered down
             }
-            Thread.sleep(400)
+            if (silent == 0 && System.currentTimeMillis() - lastNudge > 8000) {
+                lastNudge = System.currentTimeMillis()
+                onInstruction("[OFF] Wciąż czekam na wyłączenie zapłonu... (kluczyk całkiem OUT ze stacyjki)")
+            }
+            Thread.sleep(300)
         }
 
         if (silent < 3) {
-            onInstruction("Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Wyjmij kluczyk i spróbuj ponownie.")
+            onInstruction("[FAIL] Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Wyjmij kluczyk CAŁKOWICIE ze stacyjki i spróbuj ponownie.")
             return false
         }
 
         Thread.sleep(1000) // let ECU capacitors fully discharge
-        onInstruction("⚡ KROK 2 z 3: TERAZ WŁĄCZ ZAPŁON (kluczyk ON)! Nie klikaj niczego — hasło idzie w oknie rozruchu!")
+        onInstruction("[ON] ⚡ KROK 2 z 3: TERAZ WŁĄCZ ZAPŁON (kluczyk ON) — nie klikaj niczego!")
         val onDeadline = System.currentTimeMillis() + 30000
         while (System.currentTimeMillis() < onDeadline) {
             if (isCancelled()) return false
@@ -112,17 +117,17 @@ object Flasher {
             if (woke) {
                 val ok = securityAccess(ecu)
                 if (ok) {
-                    onInstruction("🔓 KROK 3 z 3: ODBLOKOWANO — zaczynam odczyt ROM...")
+                    onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
                     return true
                 } else {
-                    onInstruction("ECU odpowiedziało, ale hasło odrzucone.")
+                    onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
                     return false
                 }
             }
             Thread.sleep(300)
         }
 
-        onInstruction("Przekroczono limit czasu na włączenie zapłonu (30 s).")
+        onInstruction("[FAIL] Przekroczono limit czasu na włączenie zapłonu (30 s).")
         return false
     }
 
@@ -150,7 +155,7 @@ object Flasher {
             // show the key-cycle step IMMEDIATELY — the Keihin ECU accepts the
             // password only in the boot window, so the user must start the
             // key cycle right away (the in-session attempts below just fail fast)
-            onInstruction?.invoke("🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
+            onInstruction?.invoke("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
             secOk = securityAccess(ecu)
             if (!secOk) {
                 if (ecu.wakeAndInit()) {
@@ -162,6 +167,13 @@ object Flasher {
                     ecu = ecu,
                     onInstruction = onInstruction,
                     isCancelled = { onProgress?.invoke(0, romSize, 0, 0) == true },
+                )
+            }
+            if (!secOk) {
+                // never read without security — it only wastes ~7 s and confuses
+                // the user; the caller retries the whole procedure instead
+                throw IllegalStateException(
+                    "[FAIL] Nie udało się odblokować Security Access — spróbuj ponownie (kluczyk OFF na 5 s, potem ON)",
                 )
             }
         }

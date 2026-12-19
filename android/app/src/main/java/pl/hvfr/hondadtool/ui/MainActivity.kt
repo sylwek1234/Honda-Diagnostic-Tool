@@ -631,7 +631,7 @@ fun App() {
                                     onInstruction = { stepMsg ->
                                         scope.launch(Dispatchers.Main) {
                                             romProcedure = stepMsg
-                                            readStatus = stepMsg
+                                            readStatus = stepMsg.substringAfter(']').trim()
                                         }
                                     },
                                     onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
@@ -650,7 +650,12 @@ fun App() {
                         lastError = e
                         if (cycle == 0) {
                             AppLogger.log("ROM", "Cykl 1 nieudany (${e.message?.take(80)}) — ponawiam pełną procedurę, chunk=12")
-                            readStatus = "Pierwsza próba nieudana — ponawiam pełną procedurę (kluczyk OFF/ON)..."
+                            // show the failure on the wizard for a moment before restarting
+                            romProcedure = "[FAIL] ${e.message?.take(140)}"
+                            readStatus = e.message?.substringAfter(']')?.trim() ?: "Błąd odczytu"
+                            delay(4000)
+                            romProcedure = "[INFO] Restart procedury — przygotuj się: kluczyk OFF..."
+                            delay(2500)
                         }
                     }
                 }

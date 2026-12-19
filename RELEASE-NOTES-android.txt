@@ -1,10 +1,9 @@
-Wersja 0.9.66 (ekran zawsze włączony + kroki „TERAZ WYŁĄCZ / TERAZ WŁĄCZ ZAPŁON"):
-- ODKRYCIE Z LOGA: oba nieudane testy zgrania ROM kończyły się śmiercią połączenia USB w trakcie procedury
-  („USB get_status request failed" / „Connection closed") — telefon wygasa ekran i odcina zasilanie USB-OTG,
-  przez co kabel FTDI tracił zasilanie w połowie procedury
-- ekran telefonu jest teraz ZAWSZE włączony podczas operacji ROM/Flash (FLAG_KEEP_SCREEN_ON na czas odczytu i zapisu)
-- kreator pełnoekranowy z JASNYMI KOMUNIKATAMI dokładnie w formacie: „TERAZ WYŁĄCZ ZAPŁON" → „TERAZ WŁĄCZ ZAPŁON" → „Odczyt ROM",
-  z listą wszystkich kroków na ekranie (co jest teraz ▶, co już zrobione ✓, co dalej •), licznikiem sekund kroku
-  i poleceniem akcji pod wielkim tekstem („wyjmij kluczyk ze stacyjki" / „przekręć kluczyk na ON — nie klikaj niczego")
-- kreator pokazuje krok „🔑 TERAZ WYŁĄCZ ZAPŁON" OD PIERWSZEJ SEKUNDY po „Zgraj ROM" (bez ciszy prób in-session)
-- potwierdzone w logach: ECU przyjął hasło w oknie rozruchu (handshake „I am" / „Fin.") — security działa
+Wersja 0.9.67 (naprawa błędnego kroku w kreatorze — jawne fazy procedury):
+- NAPRAWA BŁĘDU: komunikat „Nie wykryto wyłączenia zapłonu..." zawierał słowo „wyłączenia" i kreator
+  mylnie pokazywał go jako wielki „TERAZ WYŁĄCZ ZAPŁON" — dlatego widziałeś dwa razy „wyłącz" i nigdy „włącz"
+- fazy procedury przesyłane są teraz jako jawne znaczniki: [OFF] / [ON] / [DONE] / [FAIL] / [INFO] — zero zgadywania
+- nowy ekran błędu (czerwony): „PROCEDURA PRZERWANA" + przyczyna + informacja o automatycznym powtórzeniu
+- przed powtórzeniem procedury ekran informuje: „Restart procedury — przygotuj się: kluczyk OFF..."
+- szybkie wykrycie wyłączenia zapłonu (3 sondy po ~1 s), z przypomnieniem co 8 s: „kluczyk całkiem OUT ze stacyjki"
+- brak odczytu bez security (wcześniej app czekała ~7 s na ciszę) — natychmiastowy jasny błąd i powtórka
+- ekran zawsze włączony podczas ROM/Flash (naprawa odcinania zasilania USB-OTG po wygaszeniu ekranu)
