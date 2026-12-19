@@ -1,6 +1,6 @@
-Wersja 0.9.87 (identyfikacja wersji w User-Agent):
-- Update checker i pobieranie APK wysyła teraz User-Agent z wersją aplikacji:
-  „HondaDiagnosticTool-Android/0.9.87” — serwerowa rejestracja pobrań (baza
-  honda_downloads: IP, data, wersja, lokalizacja) rozpoznaje dokładną wersję
-  urządzenia sprawdzającego/pobierającego.
+Wersja 0.9.89 (replay: licznik probek tylko na dole):
+- Odtwarzanie sesji: licznik probek pokazywal sie w DWOCH miejscach — w gornym pasku
+  statusu („odtwarzanie #...: 123/574") i w parametrach (pole „Probki"). Usuniety
+  gorny licznik — status pokazuje teraz „odtwarzanie sesji #..." (+ pauza), a dokladna
+  pozycja pozostaje widoczna na dole (pole Probki i etykieta wykresu).
 - Testy: 37/37.

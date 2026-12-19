@@ -39,9 +39,9 @@ object L10n {
     fun sessionSaved(id: Long, n: Int) =
         if (isEn) "Session #$id saved ($n samples)" else "Zapisano sesję #$id ($n próbek)"
 
-    fun replayStatus(id: Long, idx: Int, n: Int, paused: Boolean) =
-        if (isEn) "replay #$id: $idx/$n" + if (paused) " (paused)" else ""
-        else "odtwarzanie #$id: $idx/$n" + if (paused) " (pauza)" else ""
+    fun replayStatus(id: Long, paused: Boolean) =
+        if (isEn) "replaying session #$id" + if (paused) " (paused)" else ""
+        else "odtwarzanie sesji #$id" + if (paused) " (pauza)" else ""
 
     fun dtcReadResult(n: Int) =
         if (isEn) "DTC read: $n" else "DTC odczytane: $n"

@@ -82,6 +82,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Ikona (0.9.85): emblemat zmniejszony do strefy bezpiecznej 66 dp (całe okrągłe logo
   Telemetria (0.9.87): User-Agent z wersją (HondaDiagnosticTool-Android/X.Y.Z) —
   serwer zapisuje pobrania/sprawdzenia do bazy honda_downloads (IP, data, wersja, geo).
+  Zakladki (0.9.88): zaznaczona zakladka na dolnej listwie = niebieskie tlo z bialym tekstem
+  (poprzednio slabo widoczne secondaryContainer).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

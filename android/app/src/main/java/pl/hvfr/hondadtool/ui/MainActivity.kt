@@ -510,7 +510,8 @@ fun App() {
     }
 
     fun replayStatus(r: ReplayState) {
-        status = L10n.replayStatus(r.session.meta.id, r.index, r.samples.size, !r.playing)
+        // licznik próbek jest na dole (pole „Próbki" + wykres) — w statusie bez licznika
+        status = L10n.replayStatus(r.session.meta.id, !r.playing)
     }
 
     fun replayPlay(fromIndex: Int) {
@@ -1289,7 +1290,7 @@ fun App() {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .background(
-                                    if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    if (selected) Color(0xFF0A84FF)   // niebieski — wyraziste zaznaczenie
                                     else Color.Transparent
                                 )
                                 .clickable {
@@ -1302,11 +1303,16 @@ fun App() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Text(icon, fontSize = if (landscape) 11.sp else 13.sp)
+                                Text(
+                                    icon,
+                                    fontSize = if (landscape) 11.sp else 13.sp,
+                                    color = if (selected) Color.White else Color.Unspecified,
+                                )
                                 Text(
                                     label,
                                     fontSize = if (landscape) 11.sp else 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (selected) Color.White else Color.Unspecified,
                                 )
                             }
                         }
