@@ -1,9 +1,11 @@
-Wersja 0.9.70 (diagnoza odczytu flash: wariant 92 92 + zrzut surowych bajtów):
-- trop z udanego zgrania na Windows: notatka „odczyty 92 92 (82|0x10)" — ten ECU może odpowiadać
-  na odczyt flash ramkami typu 92 92 00 zamiast 82 82 00
-- po nieudanym odczycie bloku aplikacja AUTOMATYCZNIE próbuje wariantu 92 92 00 i zapamiętuje go
-  na resztę odczytu (bez powtarzania procedury kluczyka)
-- jeśli oba warianty dostaną ciszę, aplikacja zrzuca do logu SUROWE bajty odebrane po żądaniu
-  (ROM_RAW) — następny log pokaże, czy ECU w ogóle coś wysyła
-- procedura kluczyka: gdy ECU zamilknie choć na chwilę (kluczyk OFF) i znów odpowie, hasło idzie
-  natychmiast (okno bootowania); pomijanie czarnych pasków kroków wg zgłoszenia
+Wersja 0.9.71 (NAPRAWA GŁÓWNA odczytu ROM + usunięcie restartu procedury):
+- ZNALEZIONY BŁĄD RAMKI ODCZYTU FLASH: aplikacja wysyłała 5 bajtów danych
+  (82 82 00 | 0A | 00 00 00 00 0C), a Windows wzorcowo wysyła 4 bajty
+  (82 82 00 | 09 | 00 00 00 0C) — zbędne zero powodowało, że ECU po cichu
+  ignorował KAŻDĄ ramkę odczytu (dlatego po przyjętym haśle była cisza)
+- ramka odczytu zbudowana teraz 1:1 jak w Windows (4 bajty: addr>>16, addr lo, addr hi, chunk)
+- USUNIĘTY restart procedury: po błędzie odczytu aplikacja NIE zaczyna już
+  od nowa cyklu kluczyka (nie ponawia security/wake) — pokazuje błąd i kończy
+- usunięte zbędne ponowne wchodzenie w sesję diagnostyczną po security
+  (Windows czyta flash bezpośrednio po handshake "I am"/"Fin.")
+- nowy test regresyjny ramki odczytu (FlasherTest) — 33 testy JVM

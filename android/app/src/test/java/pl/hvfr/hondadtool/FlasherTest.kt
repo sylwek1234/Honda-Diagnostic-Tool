@@ -33,6 +33,20 @@ class FlasherTest {
     }
 
     @Test
+    fun `flash read request frame matches Windows reference layout`() {
+        // Windows flash.py: 82 82 00 | len 09 | addrHi addrLo addrHi chunk | checksum
+        // (a stray extra zero byte made the ECU ignore the read silently)
+        val data = Flasher.flashReadData(0, 12)
+        assertEquals(4, data.size)
+        val frame = Frames.buildRequest(Flasher.FLASH_READ_TYPE, data)
+        val expected = byteArrayOf(0x82.toByte(), 0x82.toByte(), 0x00, 0x09, 0x00, 0x00, 0x00, 0x0C, 0xE7.toByte())
+        assertEquals(expected.toList(), frame.toList())
+        // non-zero address: [addr>>16, addr&0xFF, (addr>>8)&0xFF, chunk]
+        assertEquals(listOf<Byte>(0x01, 0x00, 0x00, 0x0C), Flasher.flashReadData(0x10000, 12).toList())
+        assertEquals(listOf<Byte>(0x00, 0x34, 0x12, 0x0C), Flasher.flashReadData(0x1234, 12).toList())
+    }
+
+    @Test
     fun `checksum addresses map matches Honda PEP-SPC family`() {
         assertEquals(0x3FFF8, Flasher.CHECKSUM_ADDRESSES[256])
         assertEquals(0x7FFF8, Flasher.CHECKSUM_ADDRESSES[512])

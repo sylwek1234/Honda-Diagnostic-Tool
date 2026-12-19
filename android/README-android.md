@@ -44,5 +44,6 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 - [x] Odczyt ROM (backup) — security access, wybór rozmiaru, weryfikacja sumy kontrolnej (od 0.9.49)
 - [x] Replay sesji (zapis `.hvfr`, historia, odtwarzanie, udostępnianie; od 0.9.43)
 - [x] Flash write (weryfikacja pliku i sumy kontrolnej, potwierdzenia, recovery 7B; od 0.9.49)
+- Odczyt ROM (0.9.71): ramka żądania flash 1:1 jak Windows — 4 bajty danych (`addr>>16, addr&0xFF, (addr>>8)&0xFF, chunk`, length 0x09); wersje ≤0.9.70 wysyłały zbędne 5. zero i ECU po cichu ignorował odczyt. Bez restartu procedury po błędzie.
 
 GPL-3.0-or-later.

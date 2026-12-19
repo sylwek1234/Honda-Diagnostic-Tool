@@ -618,60 +618,44 @@ fun App() {
 
         scope.launch {
             try {
-                var report: Flasher.ReadReport? = null
                 var lastError: Exception? = null
-                // two full cycles: security + read; the second uses chunk=12
-                // (the size that succeeded in the Windows garage session)
-                for (cycle in 0..1) {
-                    try {
-                        // cycle 1 uses chunk=12 — the exact size that succeeded in
-                        // the Windows garage dump; cycle 2 falls back to 8
-                        val chunk = if (cycle == 0) 12 else 8
-                        report = ioLock.withLock {
-                            withContext(Dispatchers.IO) {
-                                Flasher.readFlash(
-                                    ecu = s.ecu,
-                                    outFile = outFile,
-                                    romSizeKb = sizeKb,
-                                    chunk = chunk,
-                                    retries = 3,
-                                    withSecurity = true,
-                                    onInstruction = { stepMsg ->
-                                        scope.launch(Dispatchers.Main) {
-                                            romProcedure = stepMsg
-                                            readStatus = stepMsg.substringAfter(']').trim()
-                                        }
-                                    },
-                                    onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
-                                        scope.launch(Dispatchers.Main) {
-                                            romProcedure = null
-                                            readProgress = pct
-                                            readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
-                                        }
-                                        readCancelReq
-                                    },
-                                    isCancelled = { readCancelReq },
-                                )
-                            }
-                        }
-                        break
-                    } catch (e: Exception) {
-                        lastError = e
-                        if (cycle == 0) {
-                            AppLogger.log("ROM", "Cykl 1 nieudany (${e.message?.take(80)}) — ponawiam pełną procedurę, chunk=12")
-                            // show the failure on the wizard for a moment before restarting
-                            romProcedure = "[FAIL] ${e.message?.take(140)}"
-                            readStatus = e.message?.substringAfter(']')?.trim() ?: "Błąd odczytu"
-                            delay(4000)
-                            romProcedure = "[INFO] Restart procedury — przygotuj się: kluczyk OFF..."
-                            delay(2500)
+                val report: Flasher.ReadReport? = try {
+                    ioLock.withLock {
+                        withContext(Dispatchers.IO) {
+                            Flasher.readFlash(
+                                ecu = s.ecu,
+                                outFile = outFile,
+                                romSizeKb = sizeKb,
+                                chunk = 12,
+                                retries = 3,
+                                withSecurity = true,
+                                onInstruction = { stepMsg ->
+                                    scope.launch(Dispatchers.Main) {
+                                        romProcedure = stepMsg
+                                        readStatus = stepMsg.substringAfter(']').trim()
+                                    }
+                                },
+                                onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
+                                    scope.launch(Dispatchers.Main) {
+                                        romProcedure = null
+                                        readProgress = pct
+                                        readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
+                                    }
+                                    readCancelReq
+                                },
+                                isCancelled = { readCancelReq },
+                            )
                         }
                     }
+                } catch (e: Exception) {
+                    lastError = e
+                    AppLogger.log("ROM", "Odczyt nieudany: ${e.message?.take(120)}")
+                    null
                 }
 
                 val rep = report
                 if (rep == null) {
-                    readStatus = "BŁĄD odczytu: ${lastError?.message?.take(100)}"
+                    readStatus = "BŁĄD odczytu: ${lastError?.message?.take(140)}"
                 } else if (rep.aborted) {
                     readStatus = "Odczyt przerwany przez użytkownika (${rep.bytesRead} B)"
                 } else {

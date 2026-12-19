@@ -5,7 +5,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.io.ByteArrayOutputStream
 
 /**
  * ROM-level operations on top of an initialised HondaECU session.
@@ -13,10 +12,6 @@ import java.io.ByteArrayOutputStream
  */
 object Flasher {
     val FLASH_READ_TYPE = byteArrayOf(0x82.toByte(), 0x82.toByte(), 0x00.toByte())
-
-    /** Alternative flash-read command type — the Windows garage capture notes
-     *  working reads as "92 92" (0x82 | 0x10) on this ECU family. */
-    val FLASH_READ_TYPE_ALT = byteArrayOf(0x92.toByte(), 0x92.toByte(), 0x00.toByte())
 
     val SECURITY_TYPE = byteArrayOf(0x27.toByte())
     val SECURITY_KEYS = listOf(
@@ -59,24 +54,6 @@ object Flasher {
         System.arraycopy(data, checksumAddress + 1, withoutChecksum, checksumAddress, data.size - checksumAddress - 1)
         val computed = Frames.checksumHonda(withoutChecksum)
         return ChecksumResult(stored, computed, stored == computed)
-    }
-
-    /** Discard-into-log: read whatever the ECU/cable still sends for [ms]
-     *  and return it — the raw bytes tell us if the ECU answered at all. */
-    private fun logRawDrain(ecu: HondaEcu, label: String): ByteArray {
-        val out = ByteArrayOutputStream()
-        val deadline = System.currentTimeMillis() + 900
-        while (System.currentTimeMillis() < deadline) {
-            val b = ecu.link.transport.read(64, 40)
-            if (b.isNotEmpty()) out.write(b)
-        }
-        val bytes = out.toByteArray()
-        if (bytes.isNotEmpty()) {
-            AppLogger.log("ROM_RAW", "[$label] surowe bajty: ${Frames.hexdump(bytes)}")
-        } else {
-            AppLogger.log("ROM_RAW", "[$label] ECU/cable milczy (0 bajtów)")
-        }
-        return bytes
     }
 
     /** Unlock flash reading with the well-known Keihin diagnostic key. */
@@ -166,6 +143,16 @@ object Flasher {
         return false
     }
 
+    /** Request payload for a flash read (Windows reference: exactly 4 bytes —
+     *  addr>>16, addr low, addr high, chunk; a stray 5th byte makes the ECU
+     *  silently ignore the read). */
+    fun flashReadData(addr: Int, chunk: Int): ByteArray = byteArrayOf(
+        ((addr shr 16) and 0xFF).toByte(),
+        (addr and 0xFF).toByte(),
+        ((addr shr 8) and 0xFF).toByte(),
+        chunk.toByte(),
+    )
+
     /**
      * Dump the ECU ROM to `outFile`.
      * [onProgress]: (doneBytes, totalBytes, percent, etaSeconds) -> Boolean (return true to abort).
@@ -213,24 +200,13 @@ object Flasher {
                 )
             }
 
-            // After the Keihin handshake ("I am" / "Fin.") give the ECU a moment
-            // to transition into the secure state, then make sure the normal
-            // diagnostic session is still alive before the first flash read.
-            onInstruction?.invoke("[INFO] ECU odblokowany — nawiązuję sesję diagnostyczną...")
-            Thread.sleep(500)
-            runCatching {
-                ecu.link.sendRequest(
-                    byteArrayOf(Frames.TYPE_DIAG.toByte()),
-                    byteArrayOf(Frames.CMD_ENTER_DIAG.toByte(), Frames.DIAG_MODE_NORMAL.toByte()),
-                    retriesOverride = 2,
-                )
-            }
+            // Windows reference sequence: right after the handshake ("I am" /
+            // "Fin.") the ECU accepts flash reads — no extra session re-enter.
         }
 
         val started = System.currentTimeMillis()
         var writeStartMs = 0L
         var aborted = false
-        var recovered = false
         var addr = startOffset
         var curChunk = chunk
 
@@ -243,59 +219,15 @@ object Flasher {
                 raf.setLength(0)
             }
 
-            var readType = FLASH_READ_TYPE
             while (addr < romSize && !aborted) {
                 val chunkNow = minOf(curChunk, romSize - addr)
-                val addrBuf = ByteBuffer.allocate(3).order(ByteOrder.LITTLE_ENDIAN)
-                addrBuf.put((addr and 0xFF).toByte())
-                addrBuf.put(((addr shr 8) and 0xFF).toByte())
-                val data = byteArrayOf(((addr shr 16) and 0xFF).toByte()) + addrBuf.array() + byteArrayOf(chunkNow.toByte())
+                // 4 data bytes, exactly like the Windows reference:
+                // [addr >> 16, addr & 0xFF, (addr >> 8) & 0xFF, chunk]
+                val data = flashReadData(addr, chunkNow)
 
-                val result = try {
-                    ecu.link.sendRequest(readType, data, retriesOverride = retries, timeoutOverrideMs = 1000)
-                } catch (e: Exception) {
-                    // this ECU family may answer the flash read on the ALTERNATE
-                    // command type (92 92 00) — try it once before recovering
-                    if (readType.contentEquals(FLASH_READ_TYPE)) {
-                        val alt = try {
-                            ecu.link.sendRequest(
-                                FLASH_READ_TYPE_ALT, data,
-                                retriesOverride = 0, timeoutOverrideMs = 1000,
-                            )
-                        } catch (_: Exception) {
-                            null
-                        }
-                        if (alt != null) {
-                            readType = FLASH_READ_TYPE_ALT
-                            AppLogger.log("ROM", "ECU odpowiada na alternatywny typ odczytu 92 92 00 ✓ — kontynuuję z nim")
-                            alt
-                        } else {
-                            logRawDrain(ecu, "po odczycie flash")
-                            if (!recovered) {
-                                val woke = try { ecu.wakeAndInit() } catch (_: Exception) { false }
-                                if (woke) {
-                                    recovered = true
-                                    runCatching { securityAccess(ecu) }
-                                    AppLogger.log("ROM", "Odzyskanie sesji w trakcie odczytu — ponawiam blok @0x%06X".format(addr))
-                                    continue
-                                }
-                            }
-                            throw e
-                        }
-                    } else {
-                        logRawDrain(ecu, "po odczycie flash (alt)")
-                        if (!recovered) {
-                            val woke = try { ecu.wakeAndInit() } catch (_: Exception) { false }
-                            if (woke) {
-                                recovered = true
-                                runCatching { securityAccess(ecu) }
-                                AppLogger.log("ROM", "Odzyskanie sesji w trakcie odczytu — ponawiam blok @0x%06X".format(addr))
-                                continue
-                            }
-                        }
-                        throw e
-                    }
-                }
+                val result = ecu.link.sendRequest(
+                    FLASH_READ_TYPE, data, retriesOverride = retries, timeoutOverrideMs = 1000,
+                )
 
                 val raw = result.rdata
                 if (raw.size < chunkNow) {
