@@ -2,6 +2,7 @@ package pl.hvfr.hondadtool.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,9 +24,14 @@ import kotlinx.coroutines.delay
  * Phases arrive from Flasher as explicit tags: [OFF] [ON] [DONE] [FAIL] [INFO].
  */
 @Composable
-fun RomProcedureDialog(step: String, batteryV: Double? = null) {
+fun RomProcedureDialog(
+    step: String,
+    batteryV: Double? = null,
+    onCancel: (() -> Unit)? = null,
+) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var elapsed by remember(step) { mutableIntStateOf(0) }
+    var cancelling by remember { mutableStateOf(false) }
     LaunchedEffect(step) {
         elapsed = 0
         while (true) {
@@ -161,6 +167,28 @@ fun RomProcedureDialog(step: String, batteryV: Double? = null) {
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
                 )
+                if (onCancel != null) {
+                    Spacer(Modifier.height(if (landscape) 6.dp else 14.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (!cancelling) {
+                                cancelling = true
+                                onCancel()
+                            }
+                        },
+                        enabled = !cancelling,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF3B30)),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                        modifier = Modifier.height(if (landscape) 32.dp else 42.dp),
+                    ) {
+                        Text(
+                            if (cancelling) "Anulowanie..." else "Anuluj procedurę",
+                            fontSize = if (landscape) 12.sp else 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
             val v = batteryV
             if (v != null && v > 0.5) {

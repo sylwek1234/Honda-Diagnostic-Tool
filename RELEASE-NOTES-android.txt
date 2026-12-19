@@ -1,22 +1,14 @@
-Wersja 0.9.75 (poprawki UI/UX + ikona + okno wyniku odczytu ROM):
-- Po zakończeniu zgrywania ROM wyświetla się okno wyniku z jednoznacznym komunikatem,
-  czy wszystko OK (rozmiar, czas, suma kontrolna, ścieżka pliku) — znika dopiero po
-  kliknięciu OK (nie auto-zamyka się, nie zamyka się dotknięciem obok).
-- Nowa ikona aplikacji Honda: czerwony zaokrąglony kafel z białym emblematem H —
-  adaptive icon dla Androida 8+ oraz ikony PNG dla starszych wersji.
-- Naprawiono „przeładowanie aplikacji” po podłączeniu kabla USB do telefonu:
-  MainActivity ma launchMode=singleTop, szerszą obsługę zmian konfiguracji i odświeża
-  listę urządzeń przez odbiornik USB zamiast tworzyć nową instancję.
-- Zakładka DTC: usunięty komunikat „(albo brak połączenia)”; komunikat zależy od
-  statusu połączenia i odczytu („Brak kodów błędów — ECU nie zgłasza usterek” po
-  odczycie, „Kody błędów nie zostały jeszcze odczytane…”, „Brak połączenia…” tylko
-  gdy naprawdę brak połączenia).
-- Górny pasek zmienia kolor wg stanu: zielony = połączono z ECU (USB),
-  pomarańczowy = symulator, czerwony = rozłączono.
-- Po naciśnięciu „Zgraj ROM” przycisk zmienia się w „Przerwij” wyrównany do prawej,
-  a w miejscu przycisku pojawia się grubszy niebieski pasek postępu z procentami.
-- Ekran ROM/Flash mieści się na jednym ekranie w pionie i poziomie (w poziomie układ
-  dwukolumnowy, kompaktowe odstępy; kompaktowy także kreator procedury).
-- Napięcie akumulatora u góry po prawej dużą czcionką na ekranie zgrywania/wgrywania
-  ROM oraz w kreatorze procedury (kolor wg napięcia: zielony >=12,5 V, pomarańczowy
-  >=12,0 V, czerwony poniżej).
+Wersja 0.9.76 (autoaktualizacja przy starcie + anulowanie procedury security):
+- AUTOAKTUALIZACJA PRZY STARCIE: po uruchomieniu aplikacja sprawdza serwer i gdy jest
+  nowsza wersja, sama otwiera okno aktualizacji (z listą zmian, pobieraniem z SHA-256
+  i instalacją przez systemowy instalator). Przycisk „Pomiń tę wersję” zapamiętuje
+  wersję do pominięcia — nie będzie proponowana przy kolejnych startach; nowsze wydania
+  znowu się pojawią. Pominiętą wersję można w każdej chwili zainstalować ręcznie
+  (menu ⋮ → Aktualizacje…). Okno tytułuje się „Dostępna aktualizacja”, gdy jest nowa wersja.
+- ANULOWANIE PROCEDURY SECURITY: kreator przejścia w tryb ROM (kluczyk OFF/ON, wysyłanie
+  hasła, odczyt) ma przycisk „Anuluj procedurę” widoczny na KAŻDYM etapie. Anulowanie
+  działa natychmiast: przerywa oczekiwanie na wyłączenie/włączenie zapłonu, wysyłanie
+  hasła security i sam odczyt flash; kreator znika, a okno wyniku pokazuje „Odczyt ROM
+  przerwany”. Podczas anulowania UI nie przyjmuje już nowych komunikatów procedury.
+- Testy: 36/36 (4 FlasherTest + 9 FramesTest + 5 LinkTest + 7 SessionTest + 10 UpdaterTest
+  + 1 nowy test anulowania + 1 test reguły pomijania wersji).

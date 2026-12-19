@@ -57,9 +57,10 @@ object Flasher {
     }
 
     /** Unlock flash reading with the well-known Keihin diagnostic key. */
-    fun securityAccess(ecu: HondaEcu): Boolean {
+    fun securityAccess(ecu: HondaEcu, isCancelled: () -> Boolean = { false }): Boolean {
         var ok = true
         for (key in SECURITY_KEYS) {
+            if (isCancelled()) return false
             try {
                 val r = ecu.link.sendRequest(SECURITY_TYPE, key, retriesOverride = 1, timeoutOverrideMs = 600)
                 val ascii = r.rdata.map { b ->
@@ -70,6 +71,7 @@ object Flasher {
                 ok = false
                 AppLogger.log("SEC_ERR", "Brak odpowiedzi na klucz security (ECU milczy)")
             }
+            if (isCancelled()) return false
         }
         return ok
     }
@@ -97,7 +99,7 @@ object Flasher {
                     // ECU just powered back up after going quiet = BOOT WINDOW:
                     // send the security password RIGHT NOW
                     onInstruction("[ON] ⚡ KROK 2 z 3: ECU wykryty po wyłączeniu — wysyłam hasło security!")
-                    val ok = securityAccess(ecu)
+                    val ok = securityAccess(ecu, isCancelled)
                     if (ok) {
                         onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
                         return true
@@ -118,7 +120,7 @@ object Flasher {
                         if (isCancelled()) return false
                         val wokeOn = try { ecu.wakeAndInit(attempts = 1) } catch (_: Exception) { false }
                         if (wokeOn) {
-                            val ok = securityAccess(ecu)
+                            val ok = securityAccess(ecu, isCancelled)
                             if (ok) {
                                 onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
                                 return true
@@ -171,7 +173,24 @@ object Flasher {
     ): ReadReport {
         val romSize = romSizeKb * 1024
         val checksumAddress = CHECKSUM_ADDRESSES[romSizeKb] ?: (romSize - 8)
+        val enteredMs = System.currentTimeMillis()
+        fun cancelledReport() = ReadReport(
+            path = outFile.absolutePath,
+            bytesRead = 0,
+            totalBytes = romSize,
+            seconds = maxOf((System.currentTimeMillis() - enteredMs) / 1000.0, 0.0),
+            aborted = true,
+            checksum = null,
+        )
+        if (isCancelled()) {
+            AppLogger.log("ROM", "Procedura anulowana przez użytkownika przed startem")
+            return cancelledReport()
+        }
         ecu.ensureAwake()
+        if (isCancelled()) {
+            AppLogger.log("ROM", "Procedura anulowana przez użytkownika po wybudzeniu ECU")
+            return cancelledReport()
+        }
 
         var secOk = false
         if (withSecurity) {
@@ -179,11 +198,19 @@ object Flasher {
             // password only in the boot window, so the user must start the
             // key cycle right away (the in-session attempts below just fail fast)
             onInstruction?.invoke("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
-            secOk = securityAccess(ecu)
+            secOk = securityAccess(ecu, isCancelled)
+            if (isCancelled()) {
+                AppLogger.log("ROM", "Procedura security anulowana przez użytkownika (faza startowa)")
+                return cancelledReport()
+            }
             if (!secOk) {
                 if (ecu.wakeAndInit()) {
-                    secOk = securityAccess(ecu)
+                    secOk = securityAccess(ecu, isCancelled)
                 }
+            }
+            if (isCancelled()) {
+                AppLogger.log("ROM", "Procedura security anulowana przez użytkownika (faza startowa 2)")
+                return cancelledReport()
             }
             if (!secOk && onInstruction != null) {
                 secOk = securityPowerCycle(
@@ -191,6 +218,10 @@ object Flasher {
                     onInstruction = onInstruction,
                     isCancelled = isCancelled,
                 )
+            }
+            if (isCancelled()) {
+                AppLogger.log("ROM", "Procedura security anulowana przez użytkownika (cykl zapłonu)")
+                return cancelledReport()
             }
             if (!secOk) {
                 // never read without security — it only wastes ~7 s and confuses
@@ -203,6 +234,11 @@ object Flasher {
             // Windows reference sequence: right after the handshake ("I am" /
             // "Fin.") the ECU accepts flash reads — no extra session re-enter.
             AppLogger.log("ROM", "Security OK — start odczytu flash (${romSizeKb} kB, chunk=$chunk)")
+        }
+
+        if (isCancelled()) {
+            AppLogger.log("ROM", "Procedura anulowana przez użytkownika przed odczytem flash")
+            return cancelledReport()
         }
 
         val started = System.currentTimeMillis()
@@ -256,7 +292,7 @@ object Flasher {
                     AppLogger.log("ROM", "Odczyt ROM: $pct% (${addr - startOffset} / ${romSize - startOffset} B)")
                 }
 
-                if (onProgress != null && onProgress(addr, romSize, pct, etaSec)) {
+                if (isCancelled() || (onProgress != null && onProgress(addr, romSize, pct, etaSec))) {
                     aborted = true
                 }
             }

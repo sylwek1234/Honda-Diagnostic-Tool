@@ -61,6 +61,18 @@ class UpdaterTest {
     }
 
     @Test
+    fun startupPromptOffersOnlyNewerAndUnskippedVersion() {
+        val info = Updater.parseManifest(manifest(version = "1.2.4", code = 124))
+        assertTrue(Updater.shouldPromptAtStartup(info, currentCode = 123, skippedCode = 0))
+        assertFalse(Updater.shouldPromptAtStartup(info, currentCode = 123, skippedCode = 124))
+        assertFalse(Updater.shouldPromptAtStartup(info, currentCode = 124, skippedCode = 0))
+        assertFalse(Updater.shouldPromptAtStartup(null, currentCode = 123, skippedCode = 0))
+        // a newer release than the skipped one is offered again
+        val newer = Updater.parseManifest(manifest(version = "1.2.5", code = 125))
+        assertTrue(Updater.shouldPromptAtStartup(newer, currentCode = 123, skippedCode = 124))
+    }
+
+    @Test
     fun sha256MatchesJdkDigest() {
         val tmp = File(tempDir(), "payload.bin")
         tmp.writeBytes(payload)

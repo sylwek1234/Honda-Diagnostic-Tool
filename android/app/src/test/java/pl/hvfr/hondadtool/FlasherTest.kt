@@ -6,6 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.Frames
+import pl.hvfr.hondadtool.core.HondaEcu
+import pl.hvfr.hondadtool.core.KLineLink
+import pl.hvfr.hondadtool.transport.Transport
+import java.io.File
+import java.nio.file.Files
 
 class FlasherTest {
     @Test
@@ -51,5 +56,41 @@ class FlasherTest {
         assertEquals(0x3FFF8, Flasher.CHECKSUM_ADDRESSES[256])
         assertEquals(0x7FFF8, Flasher.CHECKSUM_ADDRESSES[512])
         assertEquals(0xFFFF8, Flasher.CHECKSUM_ADDRESSES[1024])
+    }
+
+    private class SilentTransport : Transport {
+        override val isOpen get() = true
+        override fun open() {}
+        override fun close() {}
+        override fun write(data: ByteArray) {}
+        override fun read(n: Int, timeoutMs: Int): ByteArray = ByteArray(0)
+    }
+
+    @Test
+    fun `securityPowerCycle stops immediately when cancelled`() {
+        val ecu = HondaEcu(KLineLink(SilentTransport()))
+        val steps = mutableListOf<String>()
+        val ok = Flasher.securityPowerCycle(ecu, { steps.add(it) }, { true })
+        assertFalse(ok)
+        assertEquals(1, steps.size)
+        assertTrue(steps[0].startsWith("[OFF]"))
+    }
+
+    @Test
+    fun `readFlash returns aborted report without touching flash when cancelled at start`() {
+        val ecu = HondaEcu(KLineLink(SilentTransport()))
+        val out = File(Files.createTempDirectory("hvfr-cancel-test").toFile(), "rom.bin")
+        val rep = Flasher.readFlash(
+            ecu = ecu,
+            outFile = out,
+            romSizeKb = 512,
+            withSecurity = true,
+            onInstruction = { },
+            isCancelled = { true },
+        )
+        assertTrue(rep.aborted)
+        assertEquals(0, rep.bytesRead)
+        assertEquals(512 * 1024, rep.totalBytes)
+        assertFalse(out.exists())
     }
 }

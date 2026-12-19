@@ -68,6 +68,15 @@ object Updater {
 
     fun isNewer(remoteCode: Int, currentCode: Int): Boolean = remoteCode > currentCode
 
+    /**
+     * Startup auto-update prompt: offer the new version only when it is newer
+     * than the installed one and the user has not skipped this exact versionCode.
+     * Skipping is remembered across launches; the manual "Aktualizacje..." menu
+     * still lets the user install a skipped version at any time.
+     */
+    fun shouldPromptAtStartup(info: UpdateInfo?, currentCode: Int, skippedCode: Int): Boolean =
+        info != null && isNewer(info.versionCode, currentCode) && info.versionCode != skippedCode
+
     /** Fetch the manifest over HTTP(S). */
     fun fetchManifest(url: String = MANIFEST_URL, timeoutMs: Int = 8_000): UpdateInfo {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {

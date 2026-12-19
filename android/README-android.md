@@ -49,5 +49,12 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 - Zapis ROM (0.9.73/0.9.74): zrzut `.bin` (także przerwany) jest kopiowany do publicznego folderu `Download` (Android 10+ przez MediaStore, bez uprawnień).
 - Podpisywanie (0.9.74): wszystkie wydania muszą być podpisane kluczem `C:\Users\BOLEK\.android\debug.keystore` (cert SHA-256 `949d8fc0a85f456873bd2648682924b46631d56deb048563fd4d3249b46228bb`); `tools/publish_android.py` weryfikuje to przez `apksigner` i przerywa publikację przy niezgodności (inny klucz = „pakiet powoduje konflikt z istniejącym pakietem” przy aktualizacji).
 - UI/UX (0.9.75): okno wyniku odczytu ROM z wymaganym kliknięciem OK; nowa ikona Honda (adaptive + PNG); `launchMode=singleTop` i odbiornik USB (brak „przeładowania” po podłączeniu kabla); DTC bez „(albo brak połączenia)” (komunikat wg statusu); górny pasek zielony/pomarańczowy/czerwony (USB/symulator/rozłączono); „Zgraj ROM” → „Przerwij” po prawej + gruby niebieski pasek postępu w miejscu przycisku; ekran ROM/Flash mieści się na jednym ekranie w pionie i poziomie; napięcie akumulatora dużą czcionką u góry po prawej na ekranie zgrywania/wgrywania i w kreatorze.
+- Autoaktualizacja przy starcie (0.9.76): przy uruchomieniu aplikacja sprawdza manifest
+  i przy nowszej wersji sama otwiera okno aktualizacji; „Pomiń tę wersję” zapamiętuje
+  versionCode (pominięta wersja nie będzie proponowana przy startach; nowsze znowu tak,
+  a pominiętą można zainstalować ręcznie z menu ⋮ → Aktualizacje…).
+- Anulowanie procedury security (0.9.76): kreator ma przycisk „Anuluj procedurę” na każdym
+  etapie (kluczyk OFF, kluczyk ON, wysyłanie hasła, odczyt); natychmiast przerywa
+  oczekiwanie, security i odczyt flash, a okno wyniku pokazuje „Odczyt ROM przerwany”.
 
 GPL-3.0-or-later.

@@ -250,6 +250,7 @@ fun App() {
     var updateProgress by remember { mutableStateOf(-1) }
     var updateBusy by remember { mutableStateOf(false) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
+    var skippedUpdateCode by remember { mutableStateOf(prefs.getInt("skipped_update_code", 0)) }
 
     fun refreshDevices() {
         // never let USB enumeration break the simulator / UI
@@ -638,15 +639,19 @@ fun App() {
                                 withSecurity = true,
                                 onInstruction = { stepMsg ->
                                     scope.launch(Dispatchers.Main) {
-                                        romProcedure = stepMsg
-                                        readStatus = stepMsg.substringAfter(']').trim()
+                                        if (!readCancelReq) {
+                                            romProcedure = stepMsg
+                                            readStatus = stepMsg.substringAfter(']').trim()
+                                        }
                                     }
                                 },
                                 onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
                                     scope.launch(Dispatchers.Main) {
-                                        romProcedure = null
-                                        readProgress = pct
-                                        readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
+                                        if (!readCancelReq) {
+                                            romProcedure = null
+                                            readProgress = pct
+                                            readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
+                                        }
                                     }
                                     readCancelReq
                                 },
@@ -751,6 +756,14 @@ fun App() {
                 romProcedure = null
             }
         }
+    }
+
+    /** Cancel the running ROM read / security wizard from ANY stage (dialog Anuluj). */
+    fun cancelRomRead() {
+        if (!readActive || readCancelReq) return
+        readCancelReq = true
+        readStatus = "Anulowanie odczytu..."
+        AppLogger.log("ROM", "ANULOWANO przez użytkownika (etap: ${romProcedure ?: "odczyt"})")
     }
 
     fun startFlashWrite(binBytes: ByteArray, fileName: String, recover: Boolean) {
@@ -875,7 +888,7 @@ fun App() {
         chartEndAbs = endAbs.coerceIn(0, sampleTotal)
     }
 
-    fun checkUpdates(silent: Boolean) {
+    fun checkUpdates(silent: Boolean, startup: Boolean = false) {
         if (updateChecking) return
         updateChecking = true
         if (!silent) updateStatus = "Sprawdzam aktualizacje..."
@@ -889,6 +902,12 @@ fun App() {
                     updateStatus = if (silent) "" else "Masz najnowszą wersję (${BuildConfig.VERSION_NAME})."
                 } else {
                     updateStatus = "Dostępna wersja ${info.version} (masz ${BuildConfig.VERSION_NAME})."
+                    // Startup auto-update: open the update dialog automatically for a
+                    // newer version, unless the user chose "Pomiń tę wersję" earlier.
+                    if (startup && Updater.shouldPromptAtStartup(info, BuildConfig.VERSION_CODE, skippedUpdateCode)) {
+                        AppLogger.log("UPDATE", "Start: dostępna wersja ${info.version} (${info.versionCode}) — otwieram okno aktualizacji")
+                        showUpdates = true
+                    }
                 }
             } catch (e: Exception) {
                 if (!silent) updateStatus = "Błąd sprawdzania: ${e.message?.take(100)}"
@@ -896,6 +915,15 @@ fun App() {
                 updateChecking = false
             }
         }
+    }
+
+    /** Remember a skipped versionCode so startup auto-update stops offering it. */
+    fun skipUpdateVersion(info: Updater.UpdateInfo) {
+        skippedUpdateCode = info.versionCode
+        prefs.edit().putInt("skipped_update_code", info.versionCode).apply()
+        showUpdates = false
+        updateStatus = ""
+        AppLogger.log("UPDATE", "Użytkownik pominął wersję ${info.version} (${info.versionCode}) — nie będzie proponowana przy starcie")
     }
 
     fun installDownloaded() {
@@ -1034,7 +1062,9 @@ fun App() {
 
     LaunchedEffect(Unit) {
         refreshDevices()
-        checkUpdates(silent = true)
+        // Startup auto-update check: opens the update dialog when a newer version
+        // exists (with "Pomiń tę wersję" to skip it for this versionCode).
+        checkUpdates(silent = true, startup = true)
     }
 
     // Top bar colour reflects the connection state:
@@ -1270,7 +1300,7 @@ fun App() {
                             connected = connected,
                             busy = busy,
                             onStartRead = { startRomRead(it) },
-                            onCancelRead = { readCancelReq = true },
+                            onCancelRead = { cancelRomRead() },
                             onStartWrite = { bytes, name, recover -> startFlashWrite(bytes, name, recover) },
                             onShareFile = { shareBackupBin(it) },
                             readProgress = readProgress,
@@ -1321,7 +1351,7 @@ fun App() {
                         connected = connected,
                         busy = busy,
                         onStartRead = { startRomRead(it) },
-                        onCancelRead = { readCancelReq = true },
+                        onCancelRead = { cancelRomRead() },
                         onStartWrite = { bytes, name, recover -> startFlashWrite(bytes, name, recover) },
                         onShareFile = { shareBackupBin(it) },
                         readProgress = readProgress,
@@ -1377,12 +1407,12 @@ fun App() {
         )
     }
 
-    // -- updates dialog (opened from the top-bar menu) ------------------------
+    // -- updates dialog (opened from the top-bar menu or startup auto-update) --
     val info = updateInfo
     if (showUpdates) {
         AlertDialog(
             onDismissRequest = { showUpdates = false },
-            title = { Text("Aktualizacje") },
+            title = { Text(if (info != null) "Dostępna aktualizacja" else "Aktualizacje") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Zainstalowana wersja: ${BuildConfig.VERSION_NAME}")
@@ -1399,6 +1429,12 @@ fun App() {
                         val notes = info.notesPl.ifBlank { info.notesEn }
                         if (notes.isNotBlank()) {
                             Text(notes, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (skippedUpdateCode == info.versionCode) {
+                            Text(
+                                "Ta wersja została pominięta — przy starcie nie będzie już proponowana.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                     Text(
@@ -1434,6 +1470,17 @@ fun App() {
                             )
                         }
                     }
+                    if (info != null && info.versionCode > BuildConfig.VERSION_CODE &&
+                        skippedUpdateCode != info.versionCode
+                    ) {
+                        TextButton(
+                            onClick = { skipUpdateVersion(info) },
+                            enabled = !updateBusy,
+                            shape = BUTTON_SHAPE,
+                        ) {
+                            Text("Pomiń tę wersję")
+                        }
+                    }
                 }
             },
             dismissButton = {
@@ -1460,7 +1507,11 @@ fun App() {
     // -- full-screen ROM security procedure wizard ---------------------------
     val procStep = romProcedure
     if (procStep != null) {
-        RomProcedureDialog(step = procStep, batteryV = samples.lastOrNull()?.bat)
+        RomProcedureDialog(
+            step = procStep,
+            batteryV = samples.lastOrNull()?.bat,
+            onCancel = { cancelRomRead() },
+        )
     }
 
     // -- ROM read result dialog (explicit OK click required) -----------------
