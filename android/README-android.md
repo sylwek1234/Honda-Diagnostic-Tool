@@ -80,6 +80,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   tłumaczenie EN zgodne ze słownikiem aplikacji PC (i18n.py); L10n w pl/hvfr/hondadtool
   (polskie źródła jako klucze + mapowanie EN + helpery dla komunikatów parametryzowanych).
   Ikona (0.9.85): emblemat zmniejszony do strefy bezpiecznej 66 dp (całe okrągłe logo
+  Telemetria (0.9.87): User-Agent z wersją (HondaDiagnosticTool-Android/X.Y.Z) —
+  serwer zapisuje pobrania/sprawdzenia do bazy honda_downloads (IP, data, wersja, geo).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

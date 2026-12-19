@@ -19,6 +19,11 @@ import java.security.MessageDigest
 object Updater {
     const val MANIFEST_URL = "http://88.156.223.110/android/manifest.json"
     const val USER_AGENT = "HondaDiagnosticTool-Android"
+
+    /** App version appended to the User-Agent (set by MainActivity at startup),
+     *  so the server-side download logger can identify the checking device. */
+    @Volatile
+    var clientVersion: String = ""
     private const val MAX_MANIFEST_BYTES = 1024 * 1024
     private const val CHUNK = 64 * 1024
     private const val CHUNK_TIMEOUT_MS = 30_000
@@ -83,7 +88,8 @@ object Updater {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             requestMethod = "GET"
-            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("User-Agent",
+                USER_AGENT + if (clientVersion.isNotEmpty()) "/$clientVersion" else "")
             setRequestProperty("Cache-Control", "no-cache")
         }
         try {
@@ -198,7 +204,8 @@ object Updater {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             requestMethod = "GET"
-            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("User-Agent",
+                USER_AGENT + if (clientVersion.isNotEmpty()) "/$clientVersion" else "")
             setRequestProperty("Cache-Control", "no-cache")
         }
         try {

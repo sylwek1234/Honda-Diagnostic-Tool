@@ -235,6 +235,8 @@ fun App() {
     }
     // saved language choice (live switch, no restart needed)
     remember { L10n.lang = prefs.getString("lang", "pl") ?: "pl"; true }
+    // identify this installation to the server-side download logger (User-Agent)
+    Updater.clientVersion = BuildConfig.VERSION_NAME
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
