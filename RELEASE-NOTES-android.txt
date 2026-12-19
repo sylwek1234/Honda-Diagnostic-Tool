@@ -1,9 +1,9 @@
-Wersja 0.9.69 (procedura ROM rozpoznaje szybki cykl kluczyka + prostszy kreator):
-- NAPRAWA GŁÓWNA: faza „wyłącz zapłon" rozpoznaje teraz też SZYBKI cykl kluczyka — jeśli ECU choć na
-  chwilę zamilkł (kluczyk OFF) a potem znów odpowiada, aplikacja od razu wysyła hasło security
-  (okno bootowania), zamiast czekać do limitu 25 s i zaczynać procedurę od nowa
-- usunięte czarne paski kroków z kreatora (wg zgłoszenia — błędne); kreator to teraz jedno wielkie
-  polecenie: „TERAZ WYŁĄCZ ZAPŁON" → „TERAZ WŁĄCZ ZAPŁON" → „ODBLOKOWANO — start odczytu"
-- stary komunikat procedury nie „wisi" już po ponownym połączeniu (czyszczenie statusu ROM przy łączeniu/rozłączaniu)
-- kreator nie znika już w trakcie procedury (osobny kanał przerwania — naprawa z 0.9.68)
-- ekran zawsze włączony podczas ROM/Flash (0.9.66)
+Wersja 0.9.70 (diagnoza odczytu flash: wariant 92 92 + zrzut surowych bajtów):
+- trop z udanego zgrania na Windows: notatka „odczyty 92 92 (82|0x10)" — ten ECU może odpowiadać
+  na odczyt flash ramkami typu 92 92 00 zamiast 82 82 00
+- po nieudanym odczycie bloku aplikacja AUTOMATYCZNIE próbuje wariantu 92 92 00 i zapamiętuje go
+  na resztę odczytu (bez powtarzania procedury kluczyka)
+- jeśli oba warianty dostaną ciszę, aplikacja zrzuca do logu SUROWE bajty odebrane po żądaniu
+  (ROM_RAW) — następny log pokaże, czy ECU w ogóle coś wysyła
+- procedura kluczyka: gdy ECU zamilknie choć na chwilę (kluczyk OFF) i znów odpowie, hasło idzie
+  natychmiast (okno bootowania); pomijanie czarnych pasków kroków wg zgłoszenia
