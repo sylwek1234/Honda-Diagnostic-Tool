@@ -222,6 +222,16 @@ fun App() {
     val sessionStore = remember { SessionStore(File(ctx.filesDir, "sessions"), BuildConfig.VERSION_NAME) }
     val logArchive = remember { LogArchive(File(ctx.filesDir, "logs")) }
     val prefs = remember { ctx.getSharedPreferences("hvfr_settings", Context.MODE_PRIVATE) }
+
+    // unique installation id: shown in "O programie" (tap to copy) and sent
+    // in the header of every uploaded diagnostic log (APP-ID)
+    val installId = remember {
+        val existing = prefs.getString("install_id", null)
+        val id = existing ?: java.util.UUID.randomUUID().toString()
+        if (existing == null) prefs.edit().putString("install_id", id).apply()
+        AppLogger.installId = id
+        id
+    }
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
@@ -1108,6 +1118,7 @@ fun App() {
     }
 
     LaunchedEffect(Unit) {
+        AppLogger.log("APP-ID", "ID instalacji: $installId")
         refreshDevices()
         // Startup auto-update check: opens the update dialog when a newer version
         // exists (with "Pomiń tę wersję" to skip it for this versionCode).
@@ -1492,6 +1503,7 @@ fun App() {
     // -- about dialog (menu ⋮ → O programie) ---------------------------------
     if (showAbout) {
         val aboutLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        var aboutIdCopied by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showAbout = false },
             modifier = Modifier.fillMaxWidth(0.94f),
@@ -1519,6 +1531,22 @@ fun App() {
                         "Honda Diagnostic Tool",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = if (aboutLandscape) 13.sp else 15.sp,
+                    )
+                    Text(
+                        "ID instalacji: $installId" + if (aboutIdCopied) "  (skopiowano ✓)" else "",
+                        fontSize = if (aboutLandscape) 11.sp else 13.sp,
+                        modifier = Modifier.clickable {
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("APP-ID", installId))
+                            aboutIdCopied = true
+                        },
+                    )
+                    Text(
+                        "Podaj ten identyfikator przy wysyłce logu — dzięki niemu dane na serwerze " +
+                            "można dopasować do Twojej aplikacji.",
+                        fontSize = if (aboutLandscape) 10.sp else 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         "Wersja: ${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE})",
@@ -2224,10 +2252,6 @@ fun DtcTab(
                 )
             }
         }
-        Text(
-            "Pełna diagnostyka, zapis ROM i replay — w wersji na laptopa.",
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 
     if (showClearConfirm) {

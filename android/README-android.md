@@ -74,5 +74,7 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   i „Odśwież listę USB” (automatyczne odświeżanie).
 - Nowe logo (0.9.82): ikona aplikacji = emblemat skrzydła Honda (legacy PNG + adaptive icon
   z radialnym gradientem); logo także w menu ⋮ → „O programie…”.
+- ID instalacji (0.9.83): losowy UUID widoczny w „O programie…” (klik = kopiuj) i w nagłówku
+  każdego wysyłanego logu (APP-ID) — jednoznaczna identyfikacja danych na serwerze.
 
 GPL-3.0-or-later.

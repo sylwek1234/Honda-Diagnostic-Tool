@@ -22,6 +22,15 @@ object AppLogger {
     private var logFile: File? = null
     const val UPLOAD_URL = "http://88.156.223.110/android/upload_log.php"
 
+    /**
+     * Unique installation id (random UUID, persisted in SharedPreferences).
+     * Set once by MainActivity at startup; visible in "O programie" and in the
+     * header of every uploaded log, so server-side data can be matched to the
+     * exact app installation that sent it.
+     */
+    @Volatile
+    var installId: String = "UNKNOWN"
+
     fun init(filesDir: File) {
         val dir = File(filesDir, "logs")
         dir.mkdirs()
@@ -54,12 +63,13 @@ object AppLogger {
     @Synchronized
     fun getLogFile(): File? = logFile
 
-    /** Full-disk tail (up to [MAX_UPLOAD_BYTES]) for diagnostics upload. */
+    /** Full-disk tail (up to [MAX_UPLOAD_BYTES]) for diagnostics upload,
+     *  prefixed with a header carrying the unique APP-ID. */
     @Synchronized
     fun getUploadText(): String {
         val f = logFile
-        if (f != null && f.isFile && f.length() > 0L) {
-            val res = runCatching {
+        val fromDisk = if (f != null && f.isFile && f.length() > 0L) {
+            runCatching {
                 java.io.RandomAccessFile(f, "r").use { raf ->
                     val len = raf.length()
                     val start = maxOf(0L, len - MAX_UPLOAD_BYTES)
@@ -70,9 +80,17 @@ object AppLogger {
                     if (start > 0L) s.substringAfter('\n', s) else s
                 }
             }.getOrNull()
-            if (!res.isNullOrBlank()) return res
+        } else null
+        val tail = if (!fromDisk.isNullOrBlank()) fromDisk else getRecentLog()
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        return buildString {
+            appendLine("=== Honda Diagnostic Tool — log diagnostyczny ===")
+            appendLine("APP-ID: $installId")
+            appendLine("Wersja: ${pl.hvfr.hondadtool.BuildConfig.VERSION_NAME} (versionCode ${pl.hvfr.hondadtool.BuildConfig.VERSION_CODE})")
+            appendLine("Wysłano: $stamp")
+            appendLine("=====================================================")
+            append(tail)
         }
-        return getRecentLog()
     }
 
     @Synchronized

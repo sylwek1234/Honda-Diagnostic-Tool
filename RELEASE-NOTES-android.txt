@@ -1,8 +1,12 @@
-Wersja 0.9.82 (nowe logo aplikacji Honda):
-- Ikona aplikacji podmieniona na przeslane logo — emblemat skrzydla Honda z napisem
-  HONDA na czerwonym kafelu z radialnym gradientem i srebrna obwodka:
-  * ikony legacy (mipmap PNG 48-192 px) dla Androida 7.x,
-  * adaptive icon (API 26+): warstwa tla = czerwony gradient radialny (probkowany
-    z logo), warstwa pierwsza = emblemat w strefie bezpiecznej maski.
-- Logo widoczne takze w menu ⋮ → „O programie…” nad tytulem okna.
+Wersja 0.9.83 (ID instalacji + porzadki w DTC):
+- NOWE: unikatowy identyfikator instalacji (APP-ID) — losowy UUID tworzony przy pierwszym
+  uruchomieniu i zapisywany w aplikacji:
+  * widoczny w menu ⋮ → „O programie…” — kliknij wiersz „ID instalacji: …”, aby skopiować
+    go do schowka,
+  * automatycznie wpisywany do NAGŁÓWKA każdego logu wysyłanego na serwer
+    („APP-ID: …” + wersja aplikacji + czas wysyłki),
+  * dodatkowo zapisywany w logu przy każdym starcie aplikacji.
+  Dzięki temu dane wysłane na serwer (diag_logs/...) można jednoznacznie dopasować do
+  konkretnej instalacji aplikacji i przekazać użytkownikowi wskazówki.
+- DTC: usunięty zbędny tekst „Pełna diagnostyka, zapis ROM i replay — w wersji na laptopa.”.
 - Testy: 37/37.
