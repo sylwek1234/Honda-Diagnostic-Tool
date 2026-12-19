@@ -1,14 +1,20 @@
-Wersja 0.9.76 (autoaktualizacja przy starcie + anulowanie procedury security):
-- AUTOAKTUALIZACJA PRZY STARCIE: po uruchomieniu aplikacja sprawdza serwer i gdy jest
-  nowsza wersja, sama otwiera okno aktualizacji (z listą zmian, pobieraniem z SHA-256
-  i instalacją przez systemowy instalator). Przycisk „Pomiń tę wersję” zapamiętuje
-  wersję do pominięcia — nie będzie proponowana przy kolejnych startach; nowsze wydania
-  znowu się pojawią. Pominiętą wersję można w każdej chwili zainstalować ręcznie
-  (menu ⋮ → Aktualizacje…). Okno tytułuje się „Dostępna aktualizacja”, gdy jest nowa wersja.
-- ANULOWANIE PROCEDURY SECURITY: kreator przejścia w tryb ROM (kluczyk OFF/ON, wysyłanie
-  hasła, odczyt) ma przycisk „Anuluj procedurę” widoczny na KAŻDYM etapie. Anulowanie
-  działa natychmiast: przerywa oczekiwanie na wyłączenie/włączenie zapłonu, wysyłanie
-  hasła security i sam odczyt flash; kreator znika, a okno wyniku pokazuje „Odczyt ROM
-  przerwany”. Podczas anulowania UI nie przyjmuje już nowych komunikatów procedury.
-- Testy: 36/36 (4 FlasherTest + 9 FramesTest + 5 LinkTest + 7 SessionTest + 10 UpdaterTest
-  + 1 nowy test anulowania + 1 test reguły pomijania wersji).
+Wersja 0.9.77 (naprawy wgrywania ROM + „O programie”):
+- NAPRAWA: wybór pliku .bin do wgrywania nie przełącza już aplikacji na ekran wykresu live.
+  Indeks zakładki i stan wyboru pliku są teraz zapisywane (rememberSaveable), a wybrany plik
+  dodatkowo trafia do pamięci podręcznej — przetrwa odtworzenie aktywności po powrocie
+  z systemowego okna wyboru pliku.
+- Wybór pliku otwiera się od razu w folderze Pobrane/Download (EXTRA_INITIAL_URI;
+  API 29+ przez MediaStore.Downloads, API 26-28 przez dokument „primary:Download”) —
+  czyli tam, gdzie aplikacja zapisuje zgrane ROM-y.
+- „Wgraj Flash” uruchamia teraz TĘ SAMĄ prowadzoną procedurę przejścia w tryb security
+  co „Zgraj ROM” (kluczyk OFF → kluczyk ON → wysłanie hasła w oknie bootowania ECU).
+  Wcześniej zapis próbował wysłać hasło po cichu i zwykle kończył się błędem.
+- Kreator procedury przy zapisie też ma przycisk „Anuluj procedurę” — bezpiecznie:
+  anulowanie działa tylko do momentu rozpoczęcia kasowania/zapisu ECU (potem celowo
+  ignorowane, aby nie uszkodzić sterownika).
+- Dialogi ostrzeżeń przed zapisem (ostrzeżenie, ostateczne potwierdzenie, Recovery 7B)
+  mieszczą się w oknie w trybie poziomym — kompaktowa czcionka i przewijana treść.
+- NOWE: menu ⋮ → „O programie…” — wersja aplikacji (versionName + versionCode), opis,
+  autor (Sylwester Kajor, Polska), klikalny e-mail (sylwek.kajor@gmail.com), link do strony
+  pobierania i GitHuba oraz informacja o licencji GPL-3.0-or-later.
+- Testy: 36/36 (FlasherTest 5 + FramesTest 9 + LinkTest 5 + SessionTest 7 + UpdaterTest 10).

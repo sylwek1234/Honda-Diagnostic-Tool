@@ -101,7 +101,7 @@ object Flasher {
                     onInstruction("[ON] ⚡ KROK 2 z 3: ECU wykryty po wyłączeniu — wysyłam hasło security!")
                     val ok = securityAccess(ecu, isCancelled)
                     if (ok) {
-                        onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
+                        onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte")
                         return true
                     }
                     onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
@@ -122,7 +122,7 @@ object Flasher {
                         if (wokeOn) {
                             val ok = securityAccess(ecu, isCancelled)
                             if (ok) {
-                                onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
+                                onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte")
                                 return true
                             }
                             onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
@@ -419,7 +419,7 @@ object Flasher {
         step(byteArrayOf(0x01, 0x01, 0x00))
     }
 
-    /** Full flash process from bin file. */
+    /** Full flash process from bin file (with the guided security wizard). */
     fun writeFlash(
         ecu: HondaEcu,
         binBytes: ByteArray,
@@ -427,6 +427,8 @@ object Flasher {
         fixChecksum: Boolean = false,
         recoverInit: Boolean = false,
         onStatus: ((String, Int, Int) -> Unit)? = null,
+        onInstruction: ((String) -> Unit)? = null,
+        isCancelled: () -> Boolean = { false },
     ): WriteReport {
         val romSize = romSizeKb * 1024
         val checksumAddress = CHECKSUM_ADDRESSES[romSizeKb] ?: (romSize - 8)
@@ -447,9 +449,56 @@ object Flasher {
             checksumFixed = true
         }
 
+        // Same guided security wizard as for the ROM read: in-session password
+        // attempts usually fail (the ECU accepts the key only in the boot
+        // window), so guide the user through the key cycle. Recovery (7B)
+        // enters the emergency session instead and needs no security.
+        if (!recoverInit && onInstruction != null) {
+            onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
+        }
         ecu.ensureAwake()
+        if (isCancelled()) {
+            AppLogger.log("FLASH", "Zapis anulowany przez użytkownika po wybudzeniu ECU")
+            throw InterruptedException("Zapis anulowany przez użytkownika")
+        }
         if (!recoverInit) {
-            securityAccess(ecu)
+            var secOk = securityAccess(ecu, isCancelled)
+            if (isCancelled()) {
+                AppLogger.log("FLASH", "Zapis anulowany przez użytkownika (wysyłanie hasła)")
+                throw InterruptedException("Zapis anulowany przez użytkownika")
+            }
+            if (!secOk) {
+                if (ecu.wakeAndInit()) {
+                    secOk = securityAccess(ecu, isCancelled)
+                }
+            }
+            if (isCancelled()) {
+                AppLogger.log("FLASH", "Zapis anulowany przez użytkownika (wysyłanie hasła 2)")
+                throw InterruptedException("Zapis anulowany przez użytkownika")
+            }
+            if (!secOk && onInstruction != null) {
+                secOk = securityPowerCycle(
+                    ecu = ecu,
+                    onInstruction = onInstruction,
+                    isCancelled = isCancelled,
+                )
+            }
+            if (isCancelled()) {
+                AppLogger.log("FLASH", "Zapis anulowany przez użytkownika (cykl zapłonu)")
+                throw InterruptedException("Zapis anulowany przez użytkownika")
+            }
+            if (!secOk) {
+                throw IllegalStateException(
+                    "[FAIL] Nie udało się odblokować Security Access — spróbuj ponownie (kluczyk OFF na 5 s, potem ON)",
+                )
+            }
+            AppLogger.log("FLASH", "Security OK — inicjalizacja zapisu flash")
+        }
+        // From here on cancellation is deliberately NOT honoured: once the ECU
+        // is being erased / programmed, aborting would leave it dead.
+        if (isCancelled()) {
+            AppLogger.log("FLASH", "Zapis anulowany przez użytkownika przed inicjalizacją")
+            throw InterruptedException("Zapis anulowany przez użytkownika")
         }
 
         val started = System.currentTimeMillis()

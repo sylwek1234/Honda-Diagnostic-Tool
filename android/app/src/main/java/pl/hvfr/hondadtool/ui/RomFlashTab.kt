@@ -1,17 +1,28 @@
 package pl.hvfr.hondadtool.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -170,23 +181,30 @@ fun RomFlashTab(
     val blue = Color(0xFF0A84FF)
     val red = Color(0xFFFF3B30)
 
-    var selectedSizeKb by remember { mutableStateOf(512) }
+    // saveable: the system file picker can recreate the activity on return —
+    // the staged file choice must survive that (bytes go to a cache file).
+    var selectedSizeKb by rememberSaveable { mutableStateOf(512) }
     var stagedBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var stagedName by remember { mutableStateOf("") }
-    var stagedChecksumInfo by remember { mutableStateOf("") }
-    var stagedOk by remember { mutableStateOf(false) }
+    var stagedPath by rememberSaveable { mutableStateOf("") }
+    var stagedName by rememberSaveable { mutableStateOf("") }
+    var stagedChecksumInfo by rememberSaveable { mutableStateOf("") }
+    var stagedOk by rememberSaveable { mutableStateOf(false) }
 
     var showConfirmDialog by remember { mutableStateOf(false) }
     var showFinalConfirmDialog by remember { mutableStateOf(false) }
     var showRecoverConfirmDialog by remember { mutableStateOf(false) }
 
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+    val filePicker = rememberLauncherForActivityResult(PickRomFile()) { uri: Uri? ->
         if (uri != null) {
             runCatching {
                 ctx.contentResolver.openInputStream(uri)?.use { stream ->
                     val bytes = stream.readBytes()
                     val name = uri.lastPathSegment?.substringAfterLast('/') ?: "plik.bin"
+                    // keep the selection across activity recreation (cache copy)
+                    val cache = File(ctx.cacheDir, "staged_rom.bin")
+                    cache.writeBytes(bytes)
                     stagedBytes = bytes
+                    stagedPath = cache.absolutePath
                     stagedName = name
                     if (bytes.size != 512 * 1024 && bytes.size != 256 * 1024 && bytes.size != 1024 * 1024) {
                         stagedChecksumInfo = "Błąd: rozmiar pliku ${bytes.size} B (oczekiwano 512 kB / 524 288 B)"
@@ -354,93 +372,159 @@ fun RomFlashTab(
 
     // Dialog potwierdzenia #1
     if (showConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showConfirmDialog = false },
-            title = { Text("Ostrzeżenie przed zapisem Flash") },
-            text = {
-                Text(
-                    "Zamierzasz zapisać plik \"$stagedName\" do pamięci ECU motocykla.\n\n" +
-                        "1. Upewnij się, że motocykl ma sprawny akumulator (min. 12.5V).\n" +
-                        "2. NIE rozłączaj kabla i NIE wyłączaj zapłonu w trakcie zapisu.\n\n" +
-                        "Czy chcesz przejść do ostatecznego potwierdzenia?",
-                )
+        CompactWarningDialog(
+            title = "Ostrzeżenie przed zapisem Flash",
+            body = "Zamierzasz zapisać plik \"$stagedName\" do pamięci ECU motocykla.\n\n" +
+                "1. Upewnij się, że motocykl ma sprawny akumulator (min. 12.5V).\n" +
+                "2. NIE rozłączaj kabla i NIE wyłączaj zapłonu w trakcie zapisu.\n\n" +
+                "Czy chcesz przejść do ostatecznego potwierdzenia?",
+            confirmLabel = "Rozumiem, dalej",
+            onConfirm = {
+                showConfirmDialog = false
+                showFinalConfirmDialog = true
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showConfirmDialog = false
-                        showFinalConfirmDialog = true
-                    },
-                    shape = btnShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = red),
-                ) {
-                    Text("Rozumiem, dalej")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }, shape = btnShape) { Text("Anuluj") }
-            },
+            onDismiss = { showConfirmDialog = false },
         )
     }
 
     // Dialog ostatecznego potwierdzenia #2
     if (showFinalConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showFinalConfirmDialog = false },
-            title = { Text("Ostateczne potwierdzenie") },
-            text = {
-                Text(
-                    "ECU zostanie skasowane, a następnie zaprogramowane nową zawartością.\n" +
-                        "Kliknij ZAPISZ FLASH, aby rozpocząć proces.",
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showFinalConfirmDialog = false
-                        stagedBytes?.let { onStartWrite(it, stagedName, false) }
-                    },
-                    shape = btnShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = red),
-                ) {
-                    Text("ZAPISZ FLASH")
+        CompactWarningDialog(
+            title = "Ostateczne potwierdzenie",
+            body = "ECU zostanie skasowane, a następnie zaprogramowane nową zawartością.\n" +
+                "Kliknij ZAPISZ FLASH, aby rozpocząć proces. Przed zapisem aplikacja " +
+                "przeprowadzi procedurę wejścia w tryb ROM (kluczyk OFF → ON).",
+            confirmLabel = "ZAPISZ FLASH",
+            onConfirm = {
+                showFinalConfirmDialog = false
+                val data = stagedBytes ?: stagedPath.takeIf { it.isNotBlank() }?.let { p ->
+                    runCatching { File(p).readBytes() }.getOrNull()
+                }
+                if (data != null) {
+                    onStartWrite(data, stagedName, false)
+                } else {
+                    stagedOk = false
+                    stagedChecksumInfo = "Wybrany plik jest niedostępny — wybierz plik ponownie."
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showFinalConfirmDialog = false }, shape = btnShape) { Text("Anuluj") }
-            },
+            onDismiss = { showFinalConfirmDialog = false },
         )
     }
 
     // Dialog Recovery
     if (showRecoverConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showRecoverConfirmDialog = false },
-            title = { Text("Ratunkowe wgrywanie (Recovery 7B)") },
-            text = {
-                Text(
-                    "Ta funkcja łączy się w trybie awaryjnym (brama 7B) i wgrywa wybrany plik $stagedName.\n" +
-                        "Używaj tylko wtedy, gdy ECU nie odpowiada normalnie po przerwaniu zapisu.\n\nRozpocząć?",
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRecoverConfirmDialog = false
-                        stagedBytes?.let { onStartWrite(it, stagedName, true) }
-                    },
-                    shape = btnShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = red),
-                ) {
-                    Text("Uruchom Recovery")
+        CompactWarningDialog(
+            title = "Ratunkowe wgrywanie (Recovery 7B)",
+            body = "Ta funkcja łączy się w trybie awaryjnym (brama 7B) i wgrywa wybrany plik $stagedName.\n" +
+                "Używaj tylko wtedy, gdy ECU nie odpowiada normalnie po przerwaniu zapisu.\n\nRozpocząć?",
+            confirmLabel = "Uruchom Recovery",
+            onConfirm = {
+                showRecoverConfirmDialog = false
+                val data = stagedBytes ?: stagedPath.takeIf { it.isNotBlank() }?.let { p ->
+                    runCatching { File(p).readBytes() }.getOrNull()
+                }
+                if (data != null) {
+                    onStartWrite(data, stagedName, true)
+                } else {
+                    stagedOk = false
+                    stagedChecksumInfo = "Wybrany plik jest niedostępny — wybierz plik ponownie."
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showRecoverConfirmDialog = false }, shape = btnShape) { Text("Anuluj") }
-            },
+            onDismiss = { showRecoverConfirmDialog = false },
         )
     }
+}
+
+/**
+ * Landscape-safe warning dialog: compact font, scrollable body and a width
+ * that fits the screen in both orientations (the old fixed dialog overflowed
+ * in landscape on phones).
+ */
+@Composable
+private fun CompactWarningDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth(0.94f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = {
+            Text(
+                title,
+                fontSize = if (landscape) 15.sp else 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (landscape) 3.dp else 6.dp),
+            ) {
+                Text(
+                    body,
+                    fontSize = if (landscape) 12.sp else 14.sp,
+                    lineHeight = if (landscape) 16.sp else 19.sp,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = BUTTON_SHAPE,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFF3B30),
+                    contentColor = Color.White,
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = if (landscape) 0.dp else 8.dp),
+            ) {
+                Text(confirmLabel, fontSize = if (landscape) 12.sp else 14.sp, maxLines = 1)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                shape = BUTTON_SHAPE,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = if (landscape) 0.dp else 8.dp),
+            ) {
+                Text("Anuluj", fontSize = if (landscape) 12.sp else 14.sp)
+            }
+        },
+    )
+}
+
+/**
+ * File picker that starts in the public Download folder — the same place where
+ * the app saves ROM dumps. ACTION_GET_CONTENT + EXTRA_INITIAL_URI:
+ * MediaStore.Downloads on API 29+, the externalstorage document URI on 26-28;
+ * older versions fall back to the plain picker.
+ */
+class PickRomFile : ActivityResultContract<String, Uri?>() {
+    override fun createIntent(context: Context, input: String): Intent {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = input
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        runCatching {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                    intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, MediaStore.Downloads.EXTERNAL_CONTENT_URI)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                    intent.putExtra(
+                        DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"),
+                    )
+            }
+        }
+        return intent
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+        intent?.data?.takeIf { resultCode == Activity.RESULT_OK }
 }
 
 @Composable

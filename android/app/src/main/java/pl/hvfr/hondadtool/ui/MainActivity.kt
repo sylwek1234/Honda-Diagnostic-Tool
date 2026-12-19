@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -190,7 +193,9 @@ fun App() {
     val scope = rememberCoroutineScope()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    var tab by remember { mutableStateOf(0) }
+    // rememberSaveable: the file picker (DocumentsUI) can recreate the activity
+    // on return — the user must land back on the ROM tab, not the live chart.
+    var tab by rememberSaveable { mutableStateOf(0) }
     var status by remember { mutableStateOf("rozłączono") }
     var connected by remember { mutableStateOf(false) }
     var connectedSim by remember { mutableStateOf(false) }
@@ -236,6 +241,7 @@ fun App() {
     var readStatus by remember { mutableStateOf("") }
     var romProcedure by remember { mutableStateOf<String?>(null) }
     var flashActive by remember { mutableStateOf(false) }
+    var flashCancelReq by remember { mutableStateOf(false) }
     var flashProgress by remember { mutableStateOf(0) }
     var flashStatus by remember { mutableStateOf("") }
     var lastReadBackup by remember { mutableStateOf<File?>(null) }
@@ -244,6 +250,7 @@ fun App() {
     // self-update state (dialog opened from the top-bar menu)
     var menuOpen by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
     var updateStatus by remember { mutableStateOf("") }
@@ -766,12 +773,23 @@ fun App() {
         AppLogger.log("ROM", "ANULOWANO przez użytkownika (etap: ${romProcedure ?: "odczyt"})")
     }
 
+    /** Cancel the flash-write security wizard (safe: works only before erase). */
+    fun cancelFlashWrite() {
+        if (!flashActive || flashCancelReq) return
+        flashCancelReq = true
+        flashStatus = "Anulowanie zapisu..."
+        AppLogger.log("FLASH", "ANULOWANO przez użytkownika (etap: ${romProcedure ?: "zapis"})")
+    }
+
     fun startFlashWrite(binBytes: ByteArray, fileName: String, recover: Boolean) {
         val s = liveSession
         if (!connected || busy || s == null || flashActive || readActive) return
         flashActive = true
+        flashCancelReq = false
         flashProgress = 0
-        flashStatus = if (recover) "Rozpoczynam Recovery (7B)..." else "Inicjalizacja zapisu..."
+        flashStatus = if (recover) "Rozpoczynam Recovery (7B)..." else "Rozpoczynam zapis..."
+        // same guided security wizard as for the ROM read (recovery 7B needs no security)
+        romProcedure = if (recover) null else "Nawiązuję połączenie z ECU..."
         busy = true
 
         scope.launch {
@@ -784,8 +802,18 @@ fun App() {
                             romSizeKb = binBytes.size / 1024,
                             fixChecksum = false,
                             recoverInit = recover,
+                            onInstruction = { stepMsg ->
+                                scope.launch(Dispatchers.Main) {
+                                    if (!flashCancelReq) {
+                                        romProcedure = stepMsg
+                                        flashStatus = stepMsg.substringAfter(']').trim()
+                                    }
+                                }
+                            },
+                            isCancelled = { flashCancelReq },
                             onStatus = { stage: String, pct: Int, _: Int ->
                                 scope.launch(Dispatchers.Main) {
+                                    romProcedure = null   // actual writing started — close the wizard
                                     flashProgress = pct
                                     flashStatus = stage
                                 }
@@ -795,11 +823,17 @@ fun App() {
                 }
                 flashStatus = "Sukces! Zapisano ${report.blocksWritten} bloków w ${report.seconds} s." +
                     if (report.checksumFixed) " (Suma kontrolna skorygowana)" else ""
+                AppLogger.log("FLASH", "Zapis zakończony: ${report.blocksWritten} bloków w ${report.seconds} s")
+            } catch (e: InterruptedException) {
+                flashStatus = "Zapis anulowany przez użytkownika."
+                AppLogger.log("FLASH", "Zapis anulowany przez użytkownika (procedura security)")
             } catch (e: Exception) {
                 flashStatus = "BŁĄD zapisu: ${e.message?.take(100)}"
+                AppLogger.log("FLASH", "Błąd zapisu: ${e.message?.take(120)}")
             } finally {
                 flashActive = false
                 busy = false
+                romProcedure = null
             }
         }
     }
@@ -1163,6 +1197,14 @@ fun App() {
                                     showUpdates = true
                                 },
                             )
+                            // 5. O programie (wersja + autor + kontakt)
+                            DropdownMenuItem(
+                                text = { Text("O programie…") },
+                                onClick = {
+                                    menuOpen = false
+                                    showAbout = true
+                                },
+                            )
                             HorizontalDivider()
                             // Narzędzia sesji i USB
                             DropdownMenuItem(
@@ -1491,6 +1533,99 @@ fun App() {
         )
     }
 
+    // -- about dialog (menu ⋮ → O programie) ---------------------------------
+    if (showAbout) {
+        val aboutLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            modifier = Modifier.fillMaxWidth(0.94f),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            title = {
+                Text(
+                    "O programie",
+                    fontSize = if (aboutLandscape) 16.sp else 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (aboutLandscape) 2.dp else 5.dp),
+                ) {
+                    Text(
+                        "Honda Diagnostic Tool",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = if (aboutLandscape) 13.sp else 15.sp,
+                    )
+                    Text(
+                        "Wersja: ${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE})",
+                        fontSize = if (aboutLandscape) 12.sp else 14.sp,
+                    )
+                    Text(
+                        "Diagnostyka Honda VFR800F (RC79) przez Honda K-Line (kabel KKL + USB-OTG).",
+                        fontSize = if (aboutLandscape) 11.sp else 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "Autor: Sylwester Kajor (Polska)",
+                        fontSize = if (aboutLandscape) 12.sp else 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(
+                                    Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:sylwek.kajor@gmail.com")),
+                                )
+                            }
+                        },
+                        shape = BUTTON_SHAPE,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text("✉ sylwek.kajor@gmail.com", fontSize = if (aboutLandscape) 12.sp else 14.sp)
+                    }
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://88.156.223.110/android/")))
+                            }
+                        },
+                        shape = BUTTON_SHAPE,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text("🌐 Strona pobierania (Android)", fontSize = if (aboutLandscape) 12.sp else 14.sp)
+                    }
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/sylwek1234/Honda-Diagnostic-Tool")),
+                                )
+                            }
+                        },
+                        shape = BUTTON_SHAPE,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text("GitHub: sylwek1234/Honda-Diagnostic-Tool", fontSize = if (aboutLandscape) 11.sp else 13.sp)
+                    }
+                    Text(
+                        "Licencja: GNU GPL v3 lub nowsza (GPL-3.0-or-later).",
+                        fontSize = if (aboutLandscape) 11.sp else 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "I love my Honda VFR 800F 💙",
+                        fontSize = if (aboutLandscape) 11.sp else 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showAbout = false }, shape = BUTTON_SHAPE) { Text("Zamknij") }
+            },
+        )
+    }
+
     // -- settings dialog (opened from the top-bar menu) ---------------------
     if (showSettings) {
         SettingsDialog(
@@ -1510,7 +1645,9 @@ fun App() {
         RomProcedureDialog(
             step = procStep,
             batteryV = samples.lastOrNull()?.bat,
-            onCancel = { cancelRomRead() },
+            onCancel = {
+                if (readActive) cancelRomRead() else if (flashActive) cancelFlashWrite()
+            },
         )
     }
 

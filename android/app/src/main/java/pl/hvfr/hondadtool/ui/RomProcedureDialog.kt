@@ -71,7 +71,7 @@ fun RomProcedureDialog(
         isFail -> "PROCEDURA PRZERWANA"
         isOff -> "TERAZ WYŁĄCZ ZAPŁON"
         isOn -> "TERAZ WŁĄCZ ZAPŁON"
-        isDone -> "ODBLOKOWANO — start odczytu"
+        isDone -> "ODBLOKOWANO — start operacji"
         else -> message
     }
     val subText = when {
@@ -84,7 +84,7 @@ fun RomProcedureDialog(
     val hint = when {
         isOff -> "Aplikacja sama wykryje uśpienie ECU (do 25 s)\ni natychmiast poprosi o włączenie zapłonu."
         isOn -> "Hasło security zostanie wysłane automatycznie\nw oknie rozruchu ECU (do 30 s)."
-        isDone -> "Rozpoczyna się odczyt pamięci ROM."
+        isDone -> "Hasło przyjęte — rozpoczynam operację na pamięci ROM."
         isFail -> "Po chwili procedura zostanie powtórzona automatycznie."
         else -> "Trwa komunikacja z ECU. Nie odłączaj kabla."
     }
