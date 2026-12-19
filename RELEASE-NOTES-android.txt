@@ -1,7 +1,7 @@
-Wersja 0.9.64 (nowe kanały live, szybsze odświeżanie, kasowanie DTC):
-- LIVE: dodano kanał IAT (temperatura dolotu) do parametrów oraz jako wybór drugiej wartości na wykresie
-- LIVE: dodano kanał „Paliwo” (zużycie L/h liczone z RPM i czasu wtrysku) — parametr i wybór na wykresie
-- szybsze odświeżanie live: pętla_poll co 100 ms (wcześniej 150 ms) — ok. 7-8 odczytów/s
-- DTC: nowy przycisk „Kasuj DTC...” z ostrzegawczym potwierdzeniem (operacji nie można cofnąć); po skasowaniu automatyczny odczyt kontrolny i zapis zdarzenia „clear” do historii sesji
-- sesje .hvfr i pełny log tekstowy zapisują teraz dodatkowo IAT i zużycie paliwa (format zgodny z importem Windows)
-- testy JVM: 33/33 PASS
+Wersja 0.9.65 (pełnoekranowy kreator procedury ROM + drugi cykl odczytu):
+- PEŁNOEKRANOWY, nieodłączalny kreator procedury security przy zgraniu ROM — ogromny tekst kroku na środku ekranu, niemożliwy do przeoczenia:
+  „🔑 KROK 1: WYŁĄCZ zapłon (kluczyk OFF)” (pomarańczowy) → „⚡ KROK 2: WŁĄCZ zapłon (kluczyk ON)” (zielony),
+  z licznikiem sekund każdego kroku, wskazówkami i ostrzeżeniem „Nie zamykaj aplikacji”
+- potwierdzone w logu: ECU przyjął hasło w oknie rozruchu i odpowiedział Keihinowskim handshake „I am” / „Fin.”
+- automatyczny DRUGI PEŁNY CYKL odczytu: jeśli po udanym security odczyt flash dostanie ciszę, aplikacja sama powtarza całą procedurę (kluczyk OFF/ON) z chunk=12 (rozmiar, który zadziałał w sesji garażowej Windows)
+- logowanie odpowiedzi security (hexdump + ASCII) w Logu komunikacji

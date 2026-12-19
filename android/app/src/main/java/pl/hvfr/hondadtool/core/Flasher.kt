@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.core
 
+import pl.hvfr.hondadtool.session.AppLogger
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -59,9 +60,14 @@ object Flasher {
         var ok = true
         for (key in SECURITY_KEYS) {
             try {
-                ecu.link.sendRequest(SECURITY_TYPE, key, retriesOverride = 1, timeoutOverrideMs = 600)
+                val r = ecu.link.sendRequest(SECURITY_TYPE, key, retriesOverride = 1, timeoutOverrideMs = 600)
+                val ascii = r.rdata.map { b ->
+                    if (b in 0x20..0x7E) b.toInt().toChar() else '·'
+                }.joinToString("")
+                AppLogger.log("SEC", "Odpowiedź ECU na klucz: ${Frames.hexdump(r.raw)} (ASCII: \"$ascii\")")
             } catch (_: Exception) {
                 ok = false
+                AppLogger.log("SEC_ERR", "Brak odpowiedzi na klucz security (ECU milczy)")
             }
         }
         return ok

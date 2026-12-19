@@ -231,6 +231,7 @@ fun App() {
     var readCancelReq by remember { mutableStateOf(false) }
     var readProgress by remember { mutableStateOf(0) }
     var readStatus by remember { mutableStateOf("") }
+    var romProcedure by remember { mutableStateOf<String?>(null) }
     var flashActive by remember { mutableStateOf(false) }
     var flashProgress by remember { mutableStateOf(0) }
     var flashStatus by remember { mutableStateOf("") }
@@ -600,6 +601,7 @@ fun App() {
         readCancelReq = false
         readProgress = 0
         readStatus = "Rozpoczynam odczyt $sizeKb kB..."
+        romProcedure = "Nawiązuję połączenie z ECU..."
         busy = true
 
         val backupsDir = File(ctx.filesDir, "backups")
@@ -609,38 +611,60 @@ fun App() {
 
         scope.launch {
             try {
-                val report: Flasher.ReadReport = ioLock.withLock {
-                    withContext(Dispatchers.IO) {
-                        Flasher.readFlash(
-                            ecu = s.ecu,
-                            outFile = outFile,
-                            romSizeKb = sizeKb,
-                            chunk = 8,
-                            retries = 3,
-                            withSecurity = true,
-                            onInstruction = { stepMsg ->
-                                scope.launch(Dispatchers.Main) {
-                                    readStatus = stepMsg
-                                }
-                            },
-                            onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
-                                scope.launch(Dispatchers.Main) {
-                                    readProgress = pct
-                                    readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
-                                }
-                                readCancelReq
-                            },
-                        )
+                var report: Flasher.ReadReport? = null
+                var lastError: Exception? = null
+                // two full cycles: security + read; the second uses chunk=12
+                // (the size that succeeded in the Windows garage session)
+                for (cycle in 0..1) {
+                    try {
+                        val chunk = if (cycle == 0) 8 else 12
+                        report = ioLock.withLock {
+                            withContext(Dispatchers.IO) {
+                                Flasher.readFlash(
+                                    ecu = s.ecu,
+                                    outFile = outFile,
+                                    romSizeKb = sizeKb,
+                                    chunk = chunk,
+                                    retries = 3,
+                                    withSecurity = true,
+                                    onInstruction = { stepMsg ->
+                                        scope.launch(Dispatchers.Main) {
+                                            romProcedure = stepMsg
+                                            readStatus = stepMsg
+                                        }
+                                    },
+                                    onProgress = { done: Int, total: Int, pct: Int, eta: Int ->
+                                        scope.launch(Dispatchers.Main) {
+                                            romProcedure = null
+                                            readProgress = pct
+                                            readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
+                                        }
+                                        readCancelReq
+                                    },
+                                )
+                            }
+                        }
+                        break
+                    } catch (e: Exception) {
+                        lastError = e
+                        if (cycle == 0) {
+                            AppLogger.log("ROM", "Cykl 1 nieudany (${e.message?.take(80)}) — ponawiam pełną procedurę, chunk=12")
+                            readStatus = "Pierwsza próba nieudana — ponawiam pełną procedurę (kluczyk OFF/ON)..."
+                        }
                     }
                 }
-                if (report.aborted) {
-                    readStatus = "Odczyt przerwany przez użytkownika (${report.bytesRead} B)"
+
+                val rep = report
+                if (rep == null) {
+                    readStatus = "BŁĄD odczytu: ${lastError?.message?.take(100)}"
+                } else if (rep.aborted) {
+                    readStatus = "Odczyt przerwany przez użytkownika (${rep.bytesRead} B)"
                 } else {
-                    val cs = report.checksum
+                    val cs = rep.checksum
                     val csText = if (cs != null && cs.ok) "Suma 0x%02X zgodna ✓".format(cs.stored)
                     else if (cs != null) "BŁĄD sumy: zapisana 0x%02X, obl 0x%02X".format(cs.stored, cs.computed)
-                    else "Zakończono (${report.seconds} s)"
-                    readStatus = "Zgrano ROM do ${outFile.name} (${report.seconds} s). $csText"
+                    else "Zakończono (${rep.seconds} s)"
+                    readStatus = "Zgrano ROM do ${outFile.name} (${rep.seconds} s). $csText"
                     lastReadBackup = outFile
                 }
             } catch (e: Exception) {
@@ -648,6 +672,7 @@ fun App() {
             } finally {
                 readActive = false
                 busy = false
+                romProcedure = null
             }
         }
     }
@@ -1295,6 +1320,12 @@ fun App() {
             onEchoModeChange = { updateEchoMode(it) },
             onDismiss = { showSettings = false },
         )
+    }
+
+    // -- full-screen ROM security procedure wizard ---------------------------
+    val procStep = romProcedure
+    if (procStep != null) {
+        RomProcedureDialog(step = procStep)
     }
 
     // -- app diagnostic log dialog ------------------------------------------
