@@ -7,6 +7,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,7 +24,8 @@ import pl.hvfr.hondadtool.session.SessionMeta
 /**
  * Full-screen, clean and straightforward session history view.
  * No heavy card backgrounds or nested borders — simple separated rows,
- * high contrast, with clear Odtwórz / Udostępnij / Log txt buttons.
+ * high contrast, with clear Odtwórz / Udostępnij / Log txt buttons and a
+ * delete action guarded by a confirmation dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,9 +36,11 @@ fun HistoryDialog(
     onReplay: (Long) -> Unit,
     onShareSession: (Long) -> Unit,
     onShareFullLog: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
 ) {
     val btnShape = RoundedCornerShape(6.dp)
     val btnDark = Color(0xFF2C2C2E)
+    var pendingDelete by remember { mutableStateOf<SessionMeta?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -136,12 +143,45 @@ fun HistoryDialog(
                                 onReplay = { onReplay(s.id) },
                                 onShareSession = { onShareSession(s.id) },
                                 onShareFullLog = { onShareFullLog(s.id) },
+                                onDelete = { pendingDelete = s },
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    // Confirmation before an irreversible delete (.hvfr + text log)
+    pendingDelete?.let { s ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Usunąć sesję?") },
+            text = {
+                Text(
+                    "Sesja #${s.id} (${s.started}, próbki: ${s.sampleCount}) zostanie " +
+                        "nieodwracalnie usunięta z pamięci telefonu, razem z logiem tekstowym.",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDelete = null
+                        onDelete(s.id)
+                    },
+                    shape = btnShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF453A),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text("Usuń")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }, shape = btnShape) { Text("Anuluj") }
+            },
+        )
     }
 }
 
@@ -153,6 +193,7 @@ private fun SessionRow(
     onReplay: () -> Unit,
     onShareSession: () -> Unit,
     onShareFullLog: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -208,12 +249,12 @@ private fun SessionRow(
             }
         }
 
-        // Line 3: Direct Action Buttons
+        // Line 3: Direct Action Buttons (replay / share / log / delete)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Button(
                 onClick = onReplay,
@@ -222,28 +263,38 @@ private fun SessionRow(
                     containerColor = btnDark,
                     contentColor = Color.White,
                 ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1.2f).height(34.dp),
             ) {
-                Text("▶ Odtwórz", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("▶ Odtwórz", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
 
             OutlinedButton(
                 onClick = onShareSession,
                 shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(34.dp),
             ) {
-                Text("Udostępnij", fontSize = 12.sp)
+                Text("Udostępnij", fontSize = 12.sp, maxLines = 1)
             }
 
             OutlinedButton(
                 onClick = onShareFullLog,
                 shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.weight(1f).height(34.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.weight(0.95f).height(34.dp),
             ) {
-                Text("Log sesji", fontSize = 12.sp)
+                Text("Log sesji", fontSize = 12.sp, maxLines = 1)
+            }
+
+            OutlinedButton(
+                onClick = onDelete,
+                shape = btnShape,
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF453A)),
+                modifier = Modifier.width(44.dp).height(34.dp),
+            ) {
+                Text("🗑", fontSize = 14.sp)
             }
         }
     }

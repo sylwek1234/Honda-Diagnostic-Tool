@@ -320,6 +320,9 @@ fun App() {
     fun connect(useSim: Boolean, device: UsbDevice?) {
         if (busy) return
         disconnect()
+        // fresh DTC state for the new session (previous codes belong to the old one)
+        dtcs = emptyList()
+        dtcRead = false
         val recordSessions = saveSessions
         val token = System.nanoTime()
         sessionToken = token
@@ -492,6 +495,27 @@ fun App() {
             if (r.playing) "" else " (pauza)"
     }
 
+    fun replayPlay(fromIndex: Int) {
+        val r = replay ?: return
+        val n = r.samples.size
+        val start = fromIndex.coerceIn(1, n)
+        val next = r.copy(index = start, playing = true)
+        replay = next
+        replayStatus(next)
+        replayJob?.cancel()
+        replayJob = scope.launch {
+            var idx = start
+            while (idx < n) {
+                delay(next.dtMs)
+                if (replay?.playing != true) break
+                idx += 1
+                val updated = next.copy(index = idx, playing = idx < n)
+                replay = updated
+                replayStatus(updated)
+            }
+        }
+    }
+
     fun startReplay(session: SavedSession) {
         val mapped = session.samples.map { it.toLiveSample() }
         if (mapped.size < 2) {
@@ -504,7 +528,15 @@ fun App() {
         tab = 0
         showHistory = false
         chartPaused = false
+        // surface the DTC read recorded in this session in the DTC tab
+        val lastRead = session.dtcEvents.lastOrNull { it.action == "read" }
+        if (lastRead != null) {
+            dtcs = lastRead.codes
+            dtcRead = true
+        }
         replayStatus(r)
+        // playback starts automatically right after landing on the main screen
+        replayPlay(1)
     }
 
     fun replayToggle() {
@@ -516,23 +548,8 @@ fun App() {
             replayStatus(next)
             return
         }
-        val n = r.samples.size
-        val start = if (r.index >= n) 1 else r.index
-        val next = r.copy(index = start, playing = true)
-        replay = next
-        replayStatus(next)
-        replayJob?.cancel()
-        replayJob = scope.launch {
-            var idx = start
-            while (idx < n) {
-                delay(r.dtMs)
-                if (replay?.playing != true) break
-                idx += 1
-                val updated = r.copy(index = idx, playing = idx < n)
-                replay = updated
-                replayStatus(updated)
-            }
-        }
+        val start = if (r.index >= r.samples.size) 1 else r.index
+        replayPlay(start)
     }
 
     fun replaySeek(pos: Int) {
@@ -549,6 +566,21 @@ fun App() {
         if (replay != null) {
             replay = null
             status = "zatrzymano odtwarzanie"
+        }
+    }
+
+    /** Delete a saved session (.hvfr + text log); stops replay if it was playing. */
+    fun deleteSession(id: Long) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { sessionStore.delete(id) }.getOrDefault(false)
+            }
+            if (replay?.session?.meta?.id == id) {
+                stopReplay()
+            }
+            historyMsg = if (ok) "Usunięto sesję #$id." else "Nie udało się usunąć sesji #$id."
+            refreshHistory()
+            AppLogger.log("HIST", "Usuwanie sesji #$id: ok=$ok")
         }
     }
 
@@ -1446,6 +1478,7 @@ fun App() {
                     }
                 }
             },
+            onDelete = { id -> deleteSession(id) },
         )
     }
 

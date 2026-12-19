@@ -54,12 +54,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   versionCode (pominięta wersja nie będzie proponowana przy startach; nowsze znowu tak,
   a pominiętą można zainstalować ręcznie z menu ⋮ → Aktualizacje…).
 - Anulowanie procedury security (0.9.76): kreator ma przycisk „Anuluj procedurę” na każdym
-- Wgrywanie ROM (0.9.77): wybór pliku otwiera folder Download (EXTRA_INITIAL_URI) i nie
-  przełącza już zakładki (stan zakładki i wyboru pliku zapisywany; plik kopiowany do cache);
-  „Wgraj Flash” prowadzi przez tą samą procedurę security co odczyt (kreator z Anuluj,
-  bezpiecznie: tylko do startu kasowania); dialogi ostrzeżeń mieszczą się w poziomie
-  (kompakt + przewijanie); menu ⋮ → „O programie…” (wersja, autor, kontakt, licencja).
   etapie (kluczyk OFF, kluczyk ON, wysyłanie hasła, odczyt); natychmiast przerywa
   oczekiwanie, security i odczyt flash, a okno wyniku pokazuje „Odczyt ROM przerwany”.
+- Wgrywanie ROM (0.9.77): wybór pliku otwiera folder Download (EXTRA_INITIAL_URI) i nie
+  przełącza już zakładki (stan zakładki i wyboru pliku zapisywany; plik kopiowany do cache);
+  „Wgraj Flash” prowadzi przez tę samą procedurę security co odczyt (kreator z Anuluj,
+  bezpiecznie: tylko do startu kasowania); dialogi ostrzeżeń mieszczą się w poziomie
+  (kompakt + przewijanie); menu ⋮ → „O programie…” (wersja, autor, kontakt, licencja).
+- Historia sesji (0.9.78): przycisk kosza przy każdej sesji (z potwierdzeniem; usuwa .hvfr
+  i towarzyszący log tekstowy); „Odtwórz” pokazuje kody DTC z ostatniego odczytu sesji
+  w zakładce DTC i startuje odtwarzanie automatycznie; nowe połączenie czyści stan DTC.
 
 GPL-3.0-or-later.

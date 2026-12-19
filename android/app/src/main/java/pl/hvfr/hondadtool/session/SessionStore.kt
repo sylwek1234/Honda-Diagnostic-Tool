@@ -254,6 +254,19 @@ class SessionStore(val dir: File, val appVersion: String) {
     }
 
     fun latest(): SavedSession? = list().firstOrNull()?.let { load(it.id) }
+
+    /**
+     * Delete the session .hvfr and its companion text log (filesDir/logs/session_<id>.log).
+     * Returns true only when the session file existed and was removed.
+     */
+    @Synchronized
+    fun delete(id: Long): Boolean {
+        val f = fileFor(id)
+        val existed = f.isFile
+        if (existed && !f.delete()) return false
+        runCatching { File(dir.parentFile, "logs/session_$id.log").delete() }
+        return existed
+    }
 }
 
 fun nowStamp(): String = formatTimestamp(System.currentTimeMillis() / 1000.0)

@@ -3,6 +3,7 @@ package pl.hvfr.hondadtool
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -148,6 +149,34 @@ class SessionTest {
     fun `dtc report handles empty read`() {
         val rep = DtcReport.build(emptyList(), "0.9.43", "2026-12-18 12:00:00")
         assertTrue(rep.contains("brak zapisanych błędów"))
+    }
+
+    @Test
+    fun `session store delete removes session and log file`() {
+        val dir = Files.createTempDirectory("hvfr-sessions-del").toFile()
+        try {
+            val store = SessionStore(dir, "0.9.78")
+            val s = SavedSession(
+                SessionMeta(2001L, "2026-12-19 10:00:00", null, "USB", "01 01 7A 01 03", 2, 1),
+                samples, events,
+            )
+            store.save(s, "fixed")
+            val logDir = java.io.File(dir.parentFile, "logs")
+            logDir.mkdirs()
+            val logFile = java.io.File(logDir, "session_2001.log")
+            logFile.writeText("test log")
+
+            assertTrue(store.fileFor(2001L).isFile)
+            assertTrue(store.delete(2001L))
+            assertFalse(java.io.File(dir, "session_2001.hvfr").exists())
+            assertFalse(logFile.exists())
+            assertNull(store.load(2001L))
+            assertTrue(store.list().isEmpty())
+            // deleting again is a no-op (reports false)
+            assertFalse(store.delete(2001L))
+        } finally {
+            dir.parentFile?.deleteRecursively()
+        }
     }
 
     @Test
