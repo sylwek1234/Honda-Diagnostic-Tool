@@ -1,13 +1,22 @@
-Wersja 0.9.74 (naprawa konfliktu pakietu przy aktualizacji + zrzut ROM w Pobranych):
-- NAPRAWA: wersja 0.9.73 została przypadkiem podpisana innym kluczem debug niż
-  wszystkie poprzednie wydania (0.9.36–0.9.72), dlatego Android odrzucał aktualizację
-  komunikatem „pakiet powoduje konflikt z istniejącym pakietem". 0.9.74 jest znów
-  podpisana tym samym kluczem co 0.9.72 — instaluje się jako zwykła aktualizacja,
-  bez odinstalowywania aplikacji.
-- skrypt publikacji tools/publish_android.py sprawdza teraz certyfikat podpisujący
-  APK (apksigner) i przerywa publikację, jeśli nie zgadza się z poprzednimi wersjami
-- każdy zrzut ROM (również przerwany) jest automatycznie kopiowany do publicznego
-  folderu Pobrane/Download jako ROM_<rozmiar>k_<data_godzina>.bin
-- Android 10+ zapisuje przez MediaStore (bez dodatkowych uprawnień), starsze wersje
-  bezpośrednio do folderu Download
-- status odczytu i log [ROM] pokazują ścieżkę pliku w Pobranych
+Wersja 0.9.75 (poprawki UI/UX + ikona + okno wyniku odczytu ROM):
+- Po zakończeniu zgrywania ROM wyświetla się okno wyniku z jednoznacznym komunikatem,
+  czy wszystko OK (rozmiar, czas, suma kontrolna, ścieżka pliku) — znika dopiero po
+  kliknięciu OK (nie auto-zamyka się, nie zamyka się dotknięciem obok).
+- Nowa ikona aplikacji Honda: czerwony zaokrąglony kafel z białym emblematem H —
+  adaptive icon dla Androida 8+ oraz ikony PNG dla starszych wersji.
+- Naprawiono „przeładowanie aplikacji” po podłączeniu kabla USB do telefonu:
+  MainActivity ma launchMode=singleTop, szerszą obsługę zmian konfiguracji i odświeża
+  listę urządzeń przez odbiornik USB zamiast tworzyć nową instancję.
+- Zakładka DTC: usunięty komunikat „(albo brak połączenia)”; komunikat zależy od
+  statusu połączenia i odczytu („Brak kodów błędów — ECU nie zgłasza usterek” po
+  odczycie, „Kody błędów nie zostały jeszcze odczytane…”, „Brak połączenia…” tylko
+  gdy naprawdę brak połączenia).
+- Górny pasek zmienia kolor wg stanu: zielony = połączono z ECU (USB),
+  pomarańczowy = symulator, czerwony = rozłączono.
+- Po naciśnięciu „Zgraj ROM” przycisk zmienia się w „Przerwij” wyrównany do prawej,
+  a w miejscu przycisku pojawia się grubszy niebieski pasek postępu z procentami.
+- Ekran ROM/Flash mieści się na jednym ekranie w pionie i poziomie (w poziomie układ
+  dwukolumnowy, kompaktowe odstępy; kompaktowy także kreator procedury).
+- Napięcie akumulatora u góry po prawej dużą czcionką na ekranie zgrywania/wgrywania
+  ROM oraz w kreatorze procedury (kolor wg napięcia: zielony >=12,5 V, pomarańczowy
+  >=12,0 V, czerwony poniżej).

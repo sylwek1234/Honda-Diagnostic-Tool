@@ -193,6 +193,7 @@ fun App() {
     var tab by remember { mutableStateOf(0) }
     var status by remember { mutableStateOf("rozłączono") }
     var connected by remember { mutableStateOf(false) }
+    var connectedSim by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var devices by remember { mutableStateOf<List<UsbDevice>>(emptyList()) }
     var dtcs by remember { mutableStateOf<List<Int>>(emptyList()) }
@@ -238,6 +239,7 @@ fun App() {
     var flashProgress by remember { mutableStateOf(0) }
     var flashStatus by remember { mutableStateOf("") }
     var lastReadBackup by remember { mutableStateOf<File?>(null) }
+    var romResult by remember { mutableStateOf<RomReadOutcome?>(null) }
 
     // self-update state (dialog opened from the top-bar menu)
     var menuOpen by remember { mutableStateOf(false) }
@@ -292,6 +294,7 @@ fun App() {
             scheduleSave(rec, nowStamp(), announce = false)
         }
         connected = false
+        connectedSim = false
         busy = false
         status = "rozłączono"
         samples = emptyList()
@@ -344,6 +347,7 @@ fun App() {
                         liveSession = session
                         recorder = rec
                         connected = true
+                        connectedSim = useSim
                         busy = false
                         status = "połączono (${if (useSim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
                     }
@@ -407,6 +411,7 @@ fun App() {
                     }
                     status = "BŁĄD: ${e.message?.take(120)}"
                     connected = false
+                    connectedSim = false
                     liveSession = null
                 }
             } finally {
@@ -608,6 +613,7 @@ fun App() {
         readActive = true
         readCancelReq = false
         readProgress = 0
+        romResult = null
         readStatus = "Rozpoczynam odczyt $sizeKb kB..."
         romProcedure = "Nawiązuję połączenie z ECU..."
         busy = true
@@ -666,27 +672,78 @@ fun App() {
                 val downloadError = downloadResult?.exceptionOrNull()
 
                 if (rep == null) {
-                    readStatus = "BŁĄD odczytu: ${lastError?.message?.take(140)}"
+                    val errMsg = lastError?.message?.take(200) ?: "nieznany błąd"
+                    readStatus = "BŁĄD odczytu: $errMsg"
+                    romResult = RomReadOutcome(
+                        title = "Odczyt ROM — BŁĄD",
+                        message = "Nie udało się zgrać pamięci ROM.\n\nPowód: $errMsg",
+                        ok = false,
+                    )
                 } else if (rep.aborted) {
+                    val extra = when {
+                        downloadPath != null -> "\n\nCzęściowy plik zapisano w: $downloadPath"
+                        downloadError != null -> "\n\nBłąd zapisu w Pobranych: ${downloadError.message?.take(100)}"
+                        else -> ""
+                    }
                     readStatus = "Odczyt przerwany przez użytkownika (${rep.bytesRead} B)" +
                         if (downloadPath != null) " • plik w $downloadPath"
                         else if (downloadError != null) " • błąd zapisu w Pobranych: ${downloadError.message?.take(80)}"
                         else ""
+                    romResult = RomReadOutcome(
+                        title = "Odczyt ROM przerwany",
+                        message = "Odczyt został przerwany przez użytkownika.\n\nOdczytano: ${rep.bytesRead} z ${rep.totalBytes} B\nCzas: ${rep.seconds} s$extra",
+                        ok = false,
+                    )
                 } else {
                     val cs = rep.checksum
-                    val csText = if (cs != null && cs.ok) "Suma 0x%02X zgodna ✓".format(cs.stored)
-                    else if (cs != null) "BŁĄD sumy: zapisana 0x%02X, obl 0x%02X".format(cs.stored, cs.computed)
-                    else "Zakończono (${rep.seconds} s)"
+                    val csOk = cs != null && cs.ok
+                    val allOk = csOk && downloadError == null
+                    val csText = when {
+                        cs == null -> "Nie sprawdzono sumy kontrolnej"
+                        cs.ok -> "Suma kontrolna 0x%02X — ZGODNA ✓".format(cs.stored)
+                        else -> "BŁĄD sumy kontrolnej: zapisana 0x%02X, obliczona 0x%02X".format(cs.stored, cs.computed)
+                    }
                     readStatus = "Zgrano ROM do ${downloadPath ?: outFile.name} (${rep.seconds} s). $csText" +
                         if (downloadError != null) " • Nie udało się zapisać w Pobranych: ${downloadError.message?.take(80)}"
                         else ""
                     lastReadBackup = outFile
+                    val romSizeKb = rep.totalBytes / 1024
+                    val msg = buildString {
+                        append(
+                            when {
+                                allOk -> "Wszystko OK — ROM zgrany poprawnie.\n\n"
+                                !csOk -> "ROM zgrany, ale suma kontrolna NIE zgadza się.\n\n"
+                                else -> "ROM zgrany, ale nie udało się skopiować pliku do Pobranych.\n\n"
+                            }
+                        )
+                        append("Plik: ${downloadPath ?: outFile.name}\n")
+                        append("Rozmiar: ${rep.totalBytes} B ($romSizeKb kB)\n")
+                        append("Czas: ${rep.seconds} s\n")
+                        append(csText)
+                        if (downloadError != null) {
+                            append("\n\nNie udało się zapisać kopii w Pobranych: ${downloadError.message?.take(120)}")
+                        }
+                    }
+                    romResult = RomReadOutcome(
+                        title = when {
+                            allOk -> "Odczyt ROM — wszystko OK ✓"
+                            !csOk -> "Odczyt ROM — problem z sumą kontrolną"
+                            else -> "Odczyt ROM — problem z zapisem kopii"
+                        },
+                        message = msg,
+                        ok = allOk,
+                    )
                 }
                 downloadPath?.let { AppLogger.log("ROM", "Plik ROM zapisany w Pobranych: $it") }
                 downloadError?.let { AppLogger.log("ROM", "Nie udało się zapisać ROM w Pobranych: ${it.message?.take(140)}") }
                 AppLogger.log("ROM", "Wynik: $readStatus")
             } catch (e: Exception) {
                 readStatus = "BŁĄD odczytu: ${e.message?.take(100)}"
+                romResult = RomReadOutcome(
+                    title = "Odczyt ROM — BŁĄD",
+                    message = "Błąd procedury odczytu ROM.\n\n${e.message?.take(200) ?: "nieznany błąd"}",
+                    ok = false,
+                )
                 AppLogger.log("ROM", "Błąd procedury odczytu: ${e.message?.take(120)}")
             } finally {
                 readActive = false
@@ -930,6 +987,36 @@ fun App() {
         }
     }
 
+    // USB cable attach/detach: refresh the adapter list without recreating the
+    // activity (manifest launchMode="singleTop" + this receiver = no app reload
+    // when the cable is plugged into the phone).
+    DisposableEffect(Unit) {
+        val usbReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                        refreshDevices()
+                        if (!connected && !busy) status = "Wykryto kabel USB — wybierz ⋮ → Połącz z ECU"
+                    }
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                        refreshDevices()
+                        if (!connected) status = "Odłączono kabel USB"
+                    }
+                }
+            }
+        }
+        val usbFilter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ctx.registerReceiver(usbReceiver, usbFilter, Context.RECEIVER_EXPORTED)
+        } else {
+            ctx.registerReceiver(usbReceiver, usbFilter)
+        }
+        onDispose { ctx.unregisterReceiver(usbReceiver) }
+    }
+
     // Keep the screen ON while a ROM/flash operation is running. Phones cut
     // USB-OTG power when the screen locks — that killed both garage attempts
     // ("USB get_status request failed" / "Connection closed" mid-procedure).
@@ -950,9 +1037,17 @@ fun App() {
         checkUpdates(silent = true)
     }
 
+    // Top bar colour reflects the connection state:
+    // green = real ECU over USB, orange = simulator, red = disconnected.
+    val topBarColor = when {
+        connected && connectedSim -> Color(0xFFC96A00)
+        connected -> Color(0xFF1B873F)
+        else -> Color(0xFFC62828)
+    }
+
     Scaffold(
         topBar = {
-            Surface(tonalElevation = 3.dp, shadowElevation = 4.dp) {
+            Surface(color = topBarColor, contentColor = Color.White, tonalElevation = 0.dp, shadowElevation = 4.dp) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -962,6 +1057,7 @@ fun App() {
                 ) {
                     Text(
                         "Honda Diagnostic Tool",
+                        color = Color.White,
                         fontSize = if (landscape) 13.sp else 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -972,12 +1068,13 @@ fun App() {
                         Spacer(Modifier.width(12.dp))
                         Text(
                             "Status: $status",
+                            color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f),
                         )
-                        MetricSelector(liveMetric, { liveMetric = it }, compact = true)
+                        MetricSelector(liveMetric, { liveMetric = it }, compact = true, onColoredBar = true)
                         Spacer(Modifier.width(2.dp))
                     } else {
                         Spacer(Modifier.weight(1f))
@@ -987,7 +1084,7 @@ fun App() {
                             onClick = { menuOpen = true },
                             modifier = Modifier.size(if (landscape) 34.dp else 40.dp),
                         ) {
-                            Text("⋮", fontSize = if (landscape) 20.sp else 24.sp)
+                            Text("⋮", color = Color.White, fontSize = if (landscape) 20.sp else 24.sp)
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             // 1. Połącz z ECU / Rozłącz
@@ -1183,6 +1280,8 @@ fun App() {
                             readActive = readActive,
                             flashActive = flashActive,
                             lastReadBackup = lastReadBackup,
+                            landscape = true,
+                            batteryV = samples.lastOrNull()?.bat,
                         )
                     }
                 }
@@ -1232,6 +1331,8 @@ fun App() {
                         readActive = readActive,
                         flashActive = flashActive,
                         lastReadBackup = lastReadBackup,
+                        landscape = false,
+                        batteryV = samples.lastOrNull()?.bat,
                     )
                 }
             }
@@ -1359,7 +1460,12 @@ fun App() {
     // -- full-screen ROM security procedure wizard ---------------------------
     val procStep = romProcedure
     if (procStep != null) {
-        RomProcedureDialog(step = procStep)
+        RomProcedureDialog(step = procStep, batteryV = samples.lastOrNull()?.bat)
+    }
+
+    // -- ROM read result dialog (explicit OK click required) -----------------
+    romResult?.let { outcome ->
+        RomReadResultDialog(outcome = outcome, onDismiss = { romResult = null })
     }
 
     // -- app diagnostic log dialog ------------------------------------------
@@ -1542,6 +1648,7 @@ fun MetricSelector(
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
     compact: Boolean,
+    onColoredBar: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -1555,6 +1662,10 @@ fun MetricSelector(
             OutlinedButton(
                 onClick = { menuOpen = true },
                 shape = BUTTON_SHAPE,
+                colors = if (onColoredBar) ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                         else ButtonDefaults.outlinedButtonColors(),
+                border = if (onColoredBar) androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.75f))
+                         else ButtonDefaults.outlinedButtonBorder(enabled = true),
                 contentPadding = PaddingValues(
                     horizontal = if (compact) 8.dp else 16.dp,
                     vertical = 0.dp,
@@ -1932,7 +2043,17 @@ fun DtcTab(
                 Text("Kasuj DTC...")
             }
         }
-        if (dtcs.isEmpty()) Text("Brak kodów błędów (albo brak połączenia)")
+        if (dtcs.isEmpty()) {
+            Text(
+                when {
+                    connected && canShare -> "Brak kodów błędów — ECU nie zgłasza usterek."
+                    connected -> "Kody błędów nie zostały jeszcze odczytane — kliknij „Odczytaj DTC”."
+                    canShare -> "Brak kodów błędów (ostatni odczyt)."
+                    else -> "Brak połączenia — połącz z ECU, aby odczytać kody błędów."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         dtcs.forEach { code ->
             Text(
                 "DTC: 0x%02X — %s".format(code, DtcDb.name(code)),

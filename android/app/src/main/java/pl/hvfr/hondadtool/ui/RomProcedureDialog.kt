@@ -1,11 +1,13 @@
 package pl.hvfr.hondadtool.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -21,7 +23,8 @@ import kotlinx.coroutines.delay
  * Phases arrive from Flasher as explicit tags: [OFF] [ON] [DONE] [FAIL] [INFO].
  */
 @Composable
-fun RomProcedureDialog(step: String) {
+fun RomProcedureDialog(step: String, batteryV: Double? = null) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var elapsed by remember(step) { mutableIntStateOf(0) }
     LaunchedEffect(step) {
         elapsed = 0
@@ -92,65 +95,98 @@ fun RomProcedureDialog(step: String) {
             modifier = Modifier.fillMaxSize(),
             color = if (isFail) Color(0xFF2A0A0A) else MaterialTheme.colorScheme.background,
         ) {
+            Box(Modifier.fillMaxSize()) {
+            // Compact spacing in landscape so the whole wizard fits one screen
+            // in both orientations without scrolling.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .padding(if (landscape) 10.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(icon, fontSize = 52.sp)
-                Spacer(Modifier.height(12.dp))
+                Text(icon, fontSize = if (landscape) 28.sp else 52.sp)
+                Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
                 Text(
                     if (isFail) "Błąd procedury security" else "Procedura wejścia w tryb ROM",
-                    fontSize = 15.sp,
+                    fontSize = if (landscape) 11.sp else 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (landscape) 4.dp else 24.dp))
 
                 Text(
                     bigText,
-                    fontSize = if (isFail) 24.sp else 32.sp,
+                    fontSize = when {
+                        landscape -> if (isFail) 19.sp else 24.sp
+                        isFail -> 24.sp
+                        else -> 32.sp
+                    },
                     fontWeight = FontWeight.Black,
                     color = accent,
                     textAlign = TextAlign.Center,
                 )
                 if (subText.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(if (landscape) 2.dp else 10.dp))
                     Text(
                         subText,
-                        fontSize = 17.sp,
+                        fontSize = if (landscape) 13.sp else 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                     )
                 }
                 if (!isFail) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
                     Text(
                         "Czas kroku: $elapsed s",
-                        fontSize = 13.sp,
+                        fontSize = if (landscape) 11.sp else 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(if (landscape) 8.dp else 28.dp))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (landscape) 6.dp else 20.dp))
                 Text(
                     hint,
-                    fontSize = 14.sp,
+                    fontSize = if (landscape) 11.sp else 14.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (landscape) 4.dp else 12.dp))
                 Text(
                     "Ekran pozostanie włączony do końca procedury.\nNie zamykaj aplikacji i nie odłączaj kabla USB.",
-                    fontSize = 13.sp,
+                    fontSize = if (landscape) 11.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
                 )
+            }
+            val v = batteryV
+            if (v != null && v > 0.5) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(if (landscape) 10.dp else 16.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Text(
+                        "Akumulator",
+                        fontSize = if (landscape) 9.sp else 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "%.1f V".format(v),
+                        fontSize = if (landscape) 22.sp else 28.sp,
+                        fontWeight = FontWeight.Black,
+                        color = when {
+                            v >= 12.5 -> Color(0xFF1E8E3E)
+                            v >= 12.0 -> Color(0xFFB25E00)
+                            else -> Color(0xFFC62828)
+                        },
+                    )
+                }
+            }
             }
         }
     }
