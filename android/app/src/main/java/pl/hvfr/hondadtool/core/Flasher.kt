@@ -83,7 +83,7 @@ object Flasher {
         onInstruction: (String) -> Unit,
         isCancelled: () -> Boolean,
     ): Boolean {
-        onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) — wyjmij kluczyk ze stacyjki")
+        onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF)")
         var silent = 0
         var lastNudge = System.currentTimeMillis()
         val offDeadline = System.currentTimeMillis() + 25000
@@ -98,13 +98,13 @@ object Flasher {
             }
             if (silent == 0 && System.currentTimeMillis() - lastNudge > 8000) {
                 lastNudge = System.currentTimeMillis()
-                onInstruction("[OFF] Wciąż czekam na wyłączenie zapłonu... (kluczyk całkiem OUT ze stacyjki)")
+                onInstruction("[OFF] Wciąż czekam na wyłączenie zapłonu (kluczyk OFF)...")
             }
             Thread.sleep(300)
         }
 
         if (silent < 3) {
-            onInstruction("[FAIL] Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Wyjmij kluczyk CAŁKOWICIE ze stacyjki i spróbuj ponownie.")
+            onInstruction("[FAIL] Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Spróbuj ponownie.")
             return false
         }
 
@@ -145,6 +145,7 @@ object Flasher {
         withSecurity: Boolean = true,
         onInstruction: ((String) -> Unit)? = null,
         onProgress: ((Int, Int, Int, Int) -> Boolean)? = null,
+        isCancelled: () -> Boolean = { false },
     ): ReadReport {
         val romSize = romSizeKb * 1024
         val checksumAddress = CHECKSUM_ADDRESSES[romSizeKb] ?: (romSize - 8)
@@ -166,7 +167,7 @@ object Flasher {
                 secOk = securityPowerCycle(
                     ecu = ecu,
                     onInstruction = onInstruction,
-                    isCancelled = { onProgress?.invoke(0, romSize, 0, 0) == true },
+                    isCancelled = isCancelled,
                 )
             }
             if (!secOk) {

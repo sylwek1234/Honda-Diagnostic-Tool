@@ -82,7 +82,7 @@ fun RomProcedureDialog(step: String) {
     }
     val subText = when {
         isFail -> message
-        isOff -> "wyjmij kluczyk ze stacyjki"
+        isOff -> "kluczyk w pozycji OFF"
         isOn -> "przekręć kluczyk na ON — nie klikaj niczego"
         isDone -> "hasło przyjęte przez ECU"
         else -> ""

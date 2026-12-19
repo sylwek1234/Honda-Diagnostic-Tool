@@ -1,9 +1,8 @@
-Wersja 0.9.67 (naprawa błędnego kroku w kreatorze — jawne fazy procedury):
-- NAPRAWA BŁĘDU: komunikat „Nie wykryto wyłączenia zapłonu..." zawierał słowo „wyłączenia" i kreator
-  mylnie pokazywał go jako wielki „TERAZ WYŁĄCZ ZAPŁON" — dlatego widziałeś dwa razy „wyłącz" i nigdy „włącz"
-- fazy procedury przesyłane są teraz jako jawne znaczniki: [OFF] / [ON] / [DONE] / [FAIL] / [INFO] — zero zgadywania
-- nowy ekran błędu (czerwony): „PROCEDURA PRZERWANA" + przyczyna + informacja o automatycznym powtórzeniu
-- przed powtórzeniem procedury ekran informuje: „Restart procedury — przygotuj się: kluczyk OFF..."
-- szybkie wykrycie wyłączenia zapłonu (3 sondy po ~1 s), z przypomnieniem co 8 s: „kluczyk całkiem OUT ze stacyjki"
-- brak odczytu bez security (wcześniej app czekała ~7 s na ciszę) — natychmiastowy jasny błąd i powtórka
-- ekran zawsze włączony podczas ROM/Flash (naprawa odcinania zasilania USB-OTG po wygaszeniu ekranu)
+Wersja 0.9.68 (naprawa znikania kreatora po wyłączeniu zapłonu):
+- NAPRAWA GŁÓWNA: flaga przerwania procedury była podpięta przez onProgress(0,...), który czyścił
+  ekran kreatora — kreator ZNIKAŁ przy każdej sondzie tuż po wyłączeniu zapłonu (dokładnie Twój objaw:
+  „komunikat znika i nic się dalej nie pojawia”)
+- teraz przerwanie ma osobny kanał (isCancelled) i kreator pozostaje na ekranie przez CAŁĄ procedurę:
+  🔑 TERAZ WYŁĄCZ ZAPŁON → ⚡ TERAZ WŁĄCZ ZAPŁON → 🔓 ODBLOKOWANO → pasek postępu odczytu
+- po przyjęciu hasła i zielonym „ODBLOKOWANO” odczyt rusza automatycznie; jeśli ECU nie odpowie na
+  odczyt flash, procedura powtarza się z jasnym komunikatem (czerwony ekran błędu, 4 s) i nowym krokiem kluczyka
