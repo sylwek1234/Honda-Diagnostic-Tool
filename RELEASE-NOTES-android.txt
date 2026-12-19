@@ -1,12 +1,6 @@
-Wersja 0.9.78 (historia sesji: usuwanie + DTC + autostart odtwarzania):
-- Historia sesji: nowy przycisk 🗑 (Usuń) przy każdej sesji, z oknem potwierdzenia.
-  Usuwa plik .hvfr oraz towarzyszący log tekstowy z pamięci telefonu (nieodwracalne).
-  Jeśli usuwana sesja była właśnie odtwarzana, odtwarzanie jest zatrzymywane.
-- Odtwórz: jeśli sesja zawiera zapisane odczyty DTC, kody z ostatniego odczytu są
-  od razu widoczne w zakładce DTC (z opisami) — przycisk „Udostępnij DTC” działa
-  również bez połączenia z ECU.
-- Odtwórz: odtwarzanie startuje AUTOMATYCZNIE po przejściu na ekran główny
-  (wcześniej trzeba było kliknąć Wznów). Pauza/Wznów/suwak działają jak wcześniej.
-- Przy nowym połączeniu (ECU lub symulator) stan DTC jest czyszczony — kody
-  z poprzedniej sesji nie „wiszą” w zakładce DTC.
-- Testy: 37/37 (nowy test usuwania sesji w SessionTest).
+Wersja 0.9.79 (ustawienia mieszczą się w trybie poziomym):
+- Naprawa: okno Ustawień w trybie poziomym nie mieściło tekstów (zwłaszcza opisu
+  „Echo adaptera KKL”). Teraz: treść okna jest przewijana, czcionka kompaktowa
+  w poziomie, a samo okno jest szerze (94% szerokości ekranu) — wszystko mieści się
+  na jednym ekranie w pionie i poziomie.
+- Testy: 37/37 (bez zmian funkcjonalnych poza UI).

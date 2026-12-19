@@ -64,5 +64,7 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 - Historia sesji (0.9.78): przycisk kosza przy każdej sesji (z potwierdzeniem; usuwa .hvfr
   i towarzyszący log tekstowy); „Odtwórz” pokazuje kody DTC z ostatniego odczytu sesji
   w zakładce DTC i startuje odtwarzanie automatycznie; nowe połączenie czyści stan DTC.
+- Ustawienia (0.9.79): okno w trybie poziomym mieści teksty — przewijana treść, kompaktowa
+  czcionka w poziomie, okno 94% szerokości ekranu.
 
 GPL-3.0-or-later.

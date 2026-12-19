@@ -1,11 +1,14 @@
 package pl.hvfr.hondadtool.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -14,10 +17,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 
-/** Settings dialog for auto-saving sessions, text logs and adapter echo mode. */
+/**
+ * Settings dialog for auto-saving sessions, text logs and adapter echo mode.
+ * Scrollable body with landscape-compact fonts so every description fits
+ * on one screen in both orientations.
+ */
 @Composable
 fun SettingsDialog(
     saveSessions: Boolean,
@@ -28,75 +38,84 @@ fun SettingsDialog(
     onEchoModeChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val btnShape = RoundedCornerShape(8.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ustawienia") },
+        modifier = Modifier.fillMaxWidth(0.94f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = {
+            Text(
+                "Ustawienia",
+                fontSize = if (landscape) 16.sp else 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else 14.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Zapisuj sesje (.hvfr)", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Automatycznie zapisuje próbki i DTC do historii z możliwością odtworzenia i udostępnienia.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = saveSessions,
-                        onCheckedChange = onSaveSessionsChange,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Zapisuj pełny log tekstowy", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Tworzy czytelny plik .txt z każdą próbką i zdarzeniem DTC gotowy do wysłania.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = saveLogs,
-                        onCheckedChange = onSaveLogsChange,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Echo adaptera KKL (odbicie TX)", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Domyślnie włączone (aplikacja najpierw odrzuca echo nadanej ramki, jak w kablach VAG KKL). Wyłącz, jeśli używasz adaptera z separacją linii.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = echoMode,
-                        onCheckedChange = onEchoModeChange,
-                    )
-                }
+                SettingRow(
+                    label = "Zapisuj sesje (.hvfr)",
+                    description = "Automatycznie zapisuje próbki i DTC do historii z możliwością odtworzenia i udostępnienia.",
+                    checked = saveSessions,
+                    onChange = onSaveSessionsChange,
+                    landscape = landscape,
+                )
+                SettingRow(
+                    label = "Zapisuj pełny log tekstowy",
+                    description = "Tworzy czytelny plik .txt z każdą próbką i zdarzeniem DTC gotowy do wysłania.",
+                    checked = saveLogs,
+                    onChange = onSaveLogsChange,
+                    landscape = landscape,
+                )
+                SettingRow(
+                    label = "Echo adaptera KKL (odbicie TX)",
+                    description = "Domyślnie włączone (aplikacja najpierw odrzuca echo nadanej ramki, jak w kablach VAG KKL). Wyłącz, jeśli używasz adaptera z separacją linii.",
+                    checked = echoMode,
+                    onChange = onEchoModeChange,
+                    landscape = landscape,
+                )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, shape = btnShape) { Text("Zamknij") }
+            TextButton(onClick = onDismiss, shape = btnShape) {
+                Text("Zamknij", fontSize = if (landscape) 12.sp else 14.sp)
+            }
         },
     )
+}
+
+@Composable
+private fun SettingRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    landscape: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                label,
+                fontSize = if (landscape) 13.sp else 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                description,
+                fontSize = if (landscape) 11.sp else 13.sp,
+                lineHeight = if (landscape) 14.sp else 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+        )
+    }
 }
