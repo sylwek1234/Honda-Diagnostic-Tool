@@ -96,10 +96,11 @@ class LinkTest {
         val payload = res.payloadFor(byteArrayOf(Frames.CMD_READ_TABLE.toByte(), 0x10))
         // LIVE_PAYLOAD_SIZES[0x10] = 17
         assertEquals(17, payload.size)
-        // sanity: decode gives real-world values (rpm 0, ECT 6 C, 12.6 V)
+        // sanity: decode gives real-world values (rpm 0, ECT 6 C, IAT 3 C, 12.6 V)
         val decoded = pl.hvfr.hondadtool.core.Decode.decodeLive(0x10, payload)
         assertEquals(0.0, decoded["rpm"]!!, 0.001)
         assertEquals(6.0, decoded["ect_c"]!!, 0.001)
+        assertEquals(3.0, decoded["iat_c"]!!, 0.001)
         assertEquals(12.6, decoded["battery_v"]!!, 0.001)
     }
 

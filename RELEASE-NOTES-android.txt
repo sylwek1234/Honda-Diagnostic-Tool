@@ -1,15 +1,7 @@
-Wersja 0.9.63 (PRZEŁOM: pierwsze połączenie z realnym motocyklem! + poprawa niezawodności ramek):
-- LOG Z GARAŻU POTWIERDZA: aplikacja połączyła się z prawdziwym ECU VFR800F!
-  Wake OK (0E 04 72 7C), init OK, ECM ID = 01 01 7A 01 03 (soft 01017A - nasz ECU),
-  tabela live 0x10 z realnymi danymi: RPM 0 (silnik zgaszony), ECT 6°C, IAT 3°C,
-  akumulator 12.6 V, MAP 990 mBar - wszystko zgodne z rzeczywistością
-- naprawa pozostałych ~25% błędów ramek (ucięte odpowiedzi / przesunięcie strumienia):
-  1. read() w USB nigdy nie wyrzuca nadmiarowych bajtów - gdy echo TX i odpowiedź ECU
-     przyjdą sklejone w jednym pakiecie FTDI (64 B), nadmiar trafia do bufora i jest
-     zwracany przez kolejne odczyty (wcześniej nadmiar był DISKAROWANY!)
-  2. czyszczenie bufora RX przed KAŻDĄ transmisją (dokładnie jak w oryginalnym
-     HondaECU send(): dev.flush()) - stare bajty nie mogą już zatruć następnej ramki
-  3. wspólny deadline dla całej odpowiedzi (echo + nagłówek + reszta) jak w HondaECU
-- nowe testy LinkTest (5 testów z odtworzonym transportem): sklejone echo+odpowiedź,
-  odczyt tabeli live, czyszczenie starych bajtów, limity prób
-- testy JVM: 31/31 PASS
+Wersja 0.9.64 (nowe kanały live, szybsze odświeżanie, kasowanie DTC):
+- LIVE: dodano kanał IAT (temperatura dolotu) do parametrów oraz jako wybór drugiej wartości na wykresie
+- LIVE: dodano kanał „Paliwo” (zużycie L/h liczone z RPM i czasu wtrysku) — parametr i wybór na wykresie
+- szybsze odświeżanie live: pętla_poll co 100 ms (wcześniej 150 ms) — ok. 7-8 odczytów/s
+- DTC: nowy przycisk „Kasuj DTC...” z ostrzegawczym potwierdzeniem (operacji nie można cofnąć); po skasowaniu automatyczny odczyt kontrolny i zapis zdarzenia „clear” do historii sesji
+- sesje .hvfr i pełny log tekstowy zapisują teraz dodatkowo IAT i zużycie paliwa (format zgodny z importem Windows)
+- testy JVM: 33/33 PASS

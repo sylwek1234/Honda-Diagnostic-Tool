@@ -31,8 +31,8 @@ class SessionTest {
         dtcCount = 1,
     )
     private val samples = listOf(
-        SampleRecord(1000.0, 1200, 82.0, 0.0, 280, 13.8, 10, 2.3, 12.5),
-        SampleRecord(1000.15, 2100, 82.5, 18.0, 380, 13.9, 36, 4.1, 15.0),
+        SampleRecord(1000.0, 1200, 82.0, 0.0, 280, 13.8, 10, 2.3, 12.5, iat = 3.0, fuel = 1.4),
+        SampleRecord(1000.15, 2100, 82.5, 18.0, 380, 13.9, 36, 4.1, 15.0, iat = 3.5, fuel = 8.2),
     )
     private val events = listOf(DtcEvent("2026-12-18 10:01:00", "read", listOf(21, 7)))
     private val session = SavedSession(meta, samples, events)
@@ -72,6 +72,8 @@ class SessionTest {
         assertEquals(10, s0.getInt("speed_kmh"))
         assertEquals(2.3, s0.getDouble("injector_ms"), 1e-9)
         assertEquals(12.5, s0.getDouble("ignition_deg"), 1e-9)
+        assertEquals(3.0, s0.getDouble("iat_c"), 1e-9)
+        assertEquals(1.4, s0.getDouble("fuel_lh"), 1e-9)
 
         val dtcArr = JSONArray(entry(bytes, "dtc_events.json"))
         val e0 = dtcArr.getJSONObject(0)
@@ -128,6 +130,8 @@ class SessionTest {
         assertTrue(log.contains("PRÓBKI (2):"))
         assertTrue(log.contains("\t1200\t"))
         assertTrue(log.contains("\t2100\t"))
+        assertTrue(log.contains("iat_c\tfuel_lh"))
+        assertTrue(log.contains("\t3.0\t"))
     }
 
     @Test

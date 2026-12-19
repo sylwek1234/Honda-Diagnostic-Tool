@@ -77,6 +77,16 @@ class FramesTest {
         kotlin.test.assertTrue(pl.hvfr.hondadtool.core.Frames.validateFrame(wake.raw))
     }
 
+    @Test
+    fun `clear dtc over sim is acknowledged and codes stay empty`() {
+        val t = pl.hvfr.hondadtool.sim.SimTransport()
+        t.open()
+        val ecu = pl.hvfr.hondadtool.core.HondaEcu(pl.hvfr.hondadtool.core.KLineLink(t))
+        kotlin.test.assertTrue(ecu.wakeAndInit())
+        ecu.clearDtcs() // must not throw
+        kotlin.test.assertTrue(emptyList<Int>() == ecu.readDtcs())
+    }
+
     private fun hex(s: String): ByteArray =
         s.split(" ").map { ((Character.digit(it[0], 16) shl 4) + Character.digit(it[1], 16)).toByte() }.toByteArray()
 }

@@ -54,7 +54,7 @@ object FullLog {
         }
         sb.appendLine("-".repeat(64))
         sb.appendLine("PRÓBKI (${session.samples.size}):")
-        sb.appendLine("ts\trpm\tect_c\tthrottle_pct\tmap_mbar\tbattery_v\tspeed_kmh\tinjector_ms\tignition_deg")
+        sb.appendLine("ts\trpm\tect_c\tthrottle_pct\tmap_mbar\tbattery_v\tspeed_kmh\tinjector_ms\tignition_deg\tiat_c\tfuel_lh")
         for (s in session.samples) {
             sb.appendLine(
                 listOf(
@@ -67,6 +67,8 @@ object FullLog {
                     s.speed.toString(),
                     fmt2(s.inj),
                     fmt1(s.ign),
+                    fmt1(s.iat),
+                    fmt2(s.fuel),
                 ).joinToString("\t")
             )
         }

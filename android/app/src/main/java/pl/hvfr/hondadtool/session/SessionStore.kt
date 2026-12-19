@@ -23,6 +23,8 @@ data class SampleRecord(
     val speed: Int,
     val inj: Double,
     val ign: Double,
+    val iat: Double = 0.0,
+    val fuel: Double = 0.0,
 )
 
 /** One DTC action (read/clear) recorded in a session. */
@@ -81,6 +83,8 @@ object SessionCodec {
                     .put("speed_kmh", s.speed)
                     .put("injector_ms", s.inj)
                     .put("ignition_deg", s.ign)
+                    .put("iat_c", s.iat)
+                    .put("fuel_lh", s.fuel)
             )
         }
 
@@ -130,6 +134,8 @@ object SessionCodec {
                 speed = o.optInt("speed_kmh", 0),
                 inj = o.optDouble("injector_ms", 0.0),
                 ign = o.optDouble("ignition_deg", 0.0),
+                iat = o.optDouble("iat_c", 0.0),
+                fuel = o.optDouble("fuel_lh", 0.0),
             )
         }
         val eventsArr = JSONArray(files["dtc_events.json"] ?: "[]")

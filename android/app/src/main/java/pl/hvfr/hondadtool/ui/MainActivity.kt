@@ -91,6 +91,7 @@ val BUTTON_SHAPE = RoundedCornerShape(8.dp)
 data class LiveSample(
     val rpm: Int, val ect: Double, val tps: Double,
     val map: Int, val bat: Double, val speed: Int, val inj: Double, val ign: Double,
+    val iat: Double = 0.0, val fuel: Double = 0.0,
 )
 
 /** Second (blue) series on the chart: selectable by the user next to the fixed red RPM. */
@@ -104,11 +105,13 @@ enum class LiveMetric(
     val pick: (LiveSample) -> Float,
 ) {
     ECT("ECT — temperatura cieczy", "ECT", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
+    IAT("IAT — temperatura dolotu", "IAT", "°C", -40f, 80f, 0, { it.iat.toFloat() }),
     TPS("TPS — przepustnica", "TPS", "%", 0f, 100f, 0, { it.tps.toFloat() }),
     MAP("MAP — ciśnienie", "MAP", "mBar", 0f, 1000f, 0, { it.map.toFloat() }),
     BAT("Akumulator", "Akumulator", "V", 8f, 16f, 1, { it.bat.toFloat() }),
     SPEED("Prędkość", "Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
     INJ("Wtrysk", "Wtrysk", "ms", 0f, 10f, 1, { it.inj.toFloat() }),
+    FUEL("Zużycie paliwa", "Paliwo", "L/h", 0f, 20f, 1, { it.fuel.toFloat() }),
 }
 
 /** Active ECU session (transport + protocol object) shared by the live loop and DTC read. */
@@ -124,10 +127,10 @@ data class ReplayState(
 )
 
 private fun SampleRecord.toLiveSample() =
-    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign)
+    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel)
 
 private fun LiveSample.toRecord(ts: Double) =
-    SampleRecord(ts, rpm, ect, tps, map, bat, speed, inj, ign)
+    SampleRecord(ts, rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel)
 
 /** Slice of history currently shown on the chart. */
 data class ChartWindow(
@@ -347,6 +350,8 @@ fun App() {
                                 speed = (d["speed_kmh"] ?: 0.0).toInt(),
                                 inj = d["injector_ms"] ?: 0.0,
                                 ign = d["ignition_deg"] ?: 0.0,
+                                iat = d["iat_c"] ?: 0.0,
+                                fuel = d["fuel_lh"] ?: 0.0,
                             )
                             val ts = System.currentTimeMillis() / 1000.0
                             withContext(Dispatchers.Main) {
@@ -378,7 +383,7 @@ fun App() {
                             } catch (_: Exception) {
                             }
                         }
-                        delay(150)
+                        delay(100)
                     }
                 }
             } catch (e: CancellationException) {
@@ -718,6 +723,37 @@ fun App() {
                 }
             } catch (e: Exception) {
                 status = "BŁĄD DTC: ${e.message?.take(80)}"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun clearDtcsCmd() {
+        val session = liveSession
+        if (!connected || busy || session == null) return
+        busy = true
+        scope.launch {
+            try {
+                val old = dtcs
+                ioLock.withLock {
+                    withContext(Dispatchers.IO) { session.ecu.clearDtcs() }
+                }
+                AppLogger.log("DTC", "Kasowanie DTC wykonane (było kodów: ${old.size})")
+                val rec = recorder
+                if (rec != null) {
+                    rec.dtcEvents.add(DtcEvent(nowStamp(), "clear", old))
+                    scheduleSave(rec, if (connected) null else nowStamp(), announce = false)
+                }
+                // re-read right away to confirm the clear
+                val list = ioLock.withLock {
+                    withContext(Dispatchers.IO) { session.ecu.readDtcs() }
+                }
+                dtcs = list
+                dtcRead = true
+                status = "DTC skasowane; odczyt po kasowaniu: ${list.size}"
+            } catch (e: Exception) {
+                status = "BŁĄD kasowania DTC: ${e.message?.take(80)}"
             } finally {
                 busy = false
             }
@@ -1067,8 +1103,10 @@ fun App() {
                         DtcTab(
                             connected, dtcs,
                             canShare = dtcRead,
+                            busy = busy,
                             onRead = { readDtcs() },
                             onShare = { shareDtcRead() },
+                            onClear = { clearDtcsCmd() },
                         )
                     }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -1116,8 +1154,10 @@ fun App() {
                     1 -> DtcTab(
                         connected, dtcs,
                         canShare = dtcRead,
+                        busy = busy,
                         onRead = { readDtcs() },
                         onShare = { shareDtcRead() },
+                        onClear = { clearDtcsCmd() },
                     )
                     else -> RomFlashTab(
                         connected = connected,
@@ -1317,12 +1357,14 @@ fun LiveTab(
     val cells = listOf(
         "RPM" to "${last?.rpm ?: "—"}",
         "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
+        "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—"),
         "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
         "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
         "Akumulator" to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
         "Prędkość" to (last?.let { "${it.speed} km/h" } ?: "—"),
         "Wtrysk" to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
         "Zapłon" to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
+        "Paliwo" to (last?.let { "%.1f L/h".format(it.fuel) } ?: "—"),
         "Próbki" to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
     )
 
@@ -1805,14 +1847,24 @@ fun DtcTab(
     connected: Boolean,
     dtcs: List<Int>,
     canShare: Boolean = false,
+    busy: Boolean = false,
     onRead: () -> Unit,
     onShare: () -> Unit = {},
+    onClear: () -> Unit = {},
 ) {
+    var showClearConfirm by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRead, enabled = connected, shape = BUTTON_SHAPE) { Text("Odczytaj DTC") }
+            Button(onClick = onRead, enabled = connected && !busy, shape = BUTTON_SHAPE) { Text("Odczytaj DTC") }
             OutlinedButton(onClick = onShare, enabled = canShare, shape = BUTTON_SHAPE) {
                 Text("Udostępnij DTC")
+            }
+            OutlinedButton(
+                onClick = { showClearConfirm = true },
+                enabled = connected && !busy,
+                shape = BUTTON_SHAPE,
+            ) {
+                Text("Kasuj DTC...")
             }
         }
         if (dtcs.isEmpty()) Text("Brak kodów błędów (albo brak połączenia)")
@@ -1833,6 +1885,38 @@ fun DtcTab(
         Text(
             "Pełna diagnostyka, zapis ROM i replay — w wersji na laptopa.",
             style = MaterialTheme.typography.bodySmall,
+        )
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("Kasowanie DTC") },
+            text = {
+                Text(
+                    "Czy na pewno skasować wszystkie zapisane błędy z pamięci ECU?\n\n" +
+                        "Tej operacji NIE można cofnąć. Kody znikną z pamięci sterownika " +
+                        "(warto wcześniej zapisać raport przyciskiem „Udostępnij DTC”).",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearConfirm = false
+                        onClear()
+                    },
+                    shape = BUTTON_SHAPE,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF3B30),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text("Kasuj błędy")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }, shape = BUTTON_SHAPE) { Text("Anuluj") }
+            },
         )
     }
 }
