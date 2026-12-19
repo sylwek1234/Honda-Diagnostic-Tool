@@ -9,13 +9,14 @@ GPL-3.0-or-later. Czesciowa referencja protokolu: HondaECU (GPL-3.0).
 
 Projekt ma **dwie niezalezne linie wersji** (osobne numery, wspolne repo):
 
-| Aplikacja | Biezaca wersja | Kanal aktualizacji | GitHub Releases (tag) |
-|---|---|---|---|
-| **Windows (EXE)** | 0.9.36 | [http://88.156.223.110/](http://88.156.223.110/) (auto-update w aplikacji) | `v0.9.36-windows`, `v0.9.30-windows` |
-| **Android (APK)** | 0.9.86+ | [http://88.156.223.110/android/](http://88.156.223.110/android/) (auto-update w aplikacji) | `v0.9.XX-android` (najnowsze = Latest) |
+| Aplikacja | Biezaca wersja | Kanal aktualizacji | Google Dysk (zawsze najnowsza) | GitHub Releases (tag) |
+|---|---|---|---|---|
+| **Windows 10 (EXE)** | 0.9.36 | [http://88.156.223.110/](http://88.156.223.110/) (auto-update w aplikacji) | [HondaDiagnosticTool.exe](https://drive.google.com/file/d/1N8YL4HwsWg-A4vDFKZGrT-QYMLsng3Di/view?usp=sharing) | `v0.9.36-windows`, `v0.9.30-windows` |
+| **Android (APK)** | 0.9.87+ | [http://88.156.223.110/android/](http://88.156.223.110/android/) (auto-update w aplikacji) | [HondaDiagnosticTool.apk](https://drive.google.com/file/d/1bg98vwPWJE5l4UyrAVcmStBeimIkqXXo/view?usp=sharing) | `v0.9.XX-android` (najnowsze = Latest) |
 
-- Windows EXE do recznego pobrania: [Releases -> v0.9.36-windows](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases/tag/v0.9.36-windows)
-- Android APK do pierwszej instalacji: [http://88.156.223.110/android/](http://88.156.223.110/android/) lub [Releases -> v0.9.86-android](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases/tag/v0.9.86-android)
+- Windows EXE do recznego pobrania: [Google Dysk](https://drive.google.com/file/d/1N8YL4HwsWg-A4vDFKZGrT-QYMLsng3Di/view?usp=sharing) lub [Releases -> v0.9.36-windows](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases/tag/v0.9.36-windows)
+- Android APK do pierwszej instalacji: [Google Dysk](https://drive.google.com/file/d/1bg98vwPWJE5l4UyrAVcmStBeimIkqXXo/view?usp=sharing), [http://88.156.223.110/android/](http://88.156.223.110/android/) lub [Releases -> v0.9.87-android](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases/tag/v0.9.87-android)
+- Pliki na Dysku sa nadpisywane przy kazdym wydaniu — link zawsze daje najnowsza wersje
 - Uwaga: panel "Releases" po prawej stronie repo pokazuje tylko jedno najnowsze wydanie
   (obecnie Android). Wersje PC znajdziesz w pelnej liscie [Releases](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases)
   pod tagami z sufiksem `-windows`.
