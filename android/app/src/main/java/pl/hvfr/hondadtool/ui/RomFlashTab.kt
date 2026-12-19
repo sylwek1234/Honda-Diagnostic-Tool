@@ -190,9 +190,9 @@ fun RomFlashTab(
     var stagedChecksumInfo by rememberSaveable { mutableStateOf("") }
     var stagedOk by rememberSaveable { mutableStateOf(false) }
 
-    var showConfirmDialog by remember { mutableStateOf(false) }
-    var showFinalConfirmDialog by remember { mutableStateOf(false) }
-    var showRecoverConfirmDialog by remember { mutableStateOf(false) }
+    var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var showFinalConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var showRecoverConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
     val filePicker = rememberLauncherForActivityResult(PickRomFile()) { uri: Uri? ->
         if (uri != null) {

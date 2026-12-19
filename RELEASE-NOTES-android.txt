@@ -1,6 +1,14 @@
-Wersja 0.9.79 (ustawienia mieszczą się w trybie poziomym):
-- Naprawa: okno Ustawień w trybie poziomym nie mieściło tekstów (zwłaszcza opisu
-  „Echo adaptera KKL”). Teraz: treść okna jest przewijana, czcionka kompaktowa
-  w poziomie, a samo okno jest szerze (94% szerokości ekranu) — wszystko mieści się
-  na jednym ekranie w pionie i poziomie.
-- Testy: 37/37 (bez zmian funkcjonalnych poza UI).
+Wersja 0.9.80 (obrót ekranu nie gubi stanu zakładki ROM/Flash):
+- NAPRAWA (potwierdzona na symulatorze): obrót ekranu gubił stan zakładki ROM/Flash —
+  znikał komunikat/ostrzeżenie po kliknięciu „Wgraj Flash”, a wybrany plik .bin ginął
+  i przycisk „Wgraj Flash” się dezaktywował. Przyczyna: zakładka była osobno wywoływana
+  w gałęzi poziomej i pionowej interfejsu, więc obrót „przenosił” ją w inne miejsce
+  drzewa Compose i wyrzucał wszystkie zapamiętane wartości. Teraz każda zakładka ma
+  JEDNO wywołanie (orientacja przekazywana jako parametr), a przewijanie jest w środku
+  zakładki — obrót zachowuje wybór pliku, otwarte dialogi i komunikaty.
+- Dodatkowo flagi dialogów potwierdzeń zapisu (ostrzeżenie / ostateczne potwierdzenie /
+  Recovery 7B) są odporne też na odtworzenie aktywności (rememberSaveable).
+- Uwaga testowa: na SYMULATORZE procedura security przy zapisie zawsze kończy się
+  błędem po ~25 s kreatora (symulator nie implementuje cyklu kluczyka) — to oczekiwane;
+  na rzeczywistym ECU procedura przebiega normalnie.
+- Testy: 37/37.

@@ -1336,84 +1336,38 @@ fun App() {
         val seekUi: (Int) -> Unit = { if (rp != null) replaySeek(it) else seekChart(it) }
         val onReplayStopUi: (() -> Unit)? = if (rp != null) ({ stopReplay() }) else null
 
-        if (landscape) {
-            Box(
-                Modifier
-                    .padding(pad)
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                when (tab) {
-                    0 -> LiveTab(
-                        samples = chartSamples,
-                        sampleTotal = chartTotal,
-                        chartEndAbs = chartEnd,
-                        chartPaused = chartPausedUi,
-                        onTogglePause = togglePauseUi,
-                        onSeek = seekUi,
-                        liveMetric = liveMetric,
-                        onMetricChange = { liveMetric = it },
-                        status = status,
-                        landscape = true,
-                        replayActive = rp != null,
-                        replayPlaying = rp?.playing == true,
-                        onReplayStop = onReplayStopUi,
-                    )
-                    1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        DtcTab(
-                            connected, dtcs,
-                            canShare = dtcRead,
-                            busy = busy,
-                            onRead = { readDtcs() },
-                            onShare = { shareDtcRead() },
-                            onClear = { clearDtcsCmd() },
-                        )
-                    }
-                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        RomFlashTab(
-                            connected = connected,
-                            busy = busy,
-                            onStartRead = { startRomRead(it) },
-                            onCancelRead = { cancelRomRead() },
-                            onStartWrite = { bytes, name, recover -> startFlashWrite(bytes, name, recover) },
-                            onShareFile = { shareBackupBin(it) },
-                            readProgress = readProgress,
-                            readStatus = readStatus,
-                            flashProgress = flashProgress,
-                            flashStatus = flashStatus,
-                            readActive = readActive,
-                            flashActive = flashActive,
-                            lastReadBackup = lastReadBackup,
-                            landscape = true,
-                            batteryV = samples.lastOrNull()?.bat,
-                        )
-                    }
-                }
-            }
-        } else {
-            Column(
-                Modifier
-                    .padding(pad)
-                    .padding(12.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                when (tab) {
-                    0 -> LiveTab(
-                        samples = chartSamples,
-                        sampleTotal = chartTotal,
-                        chartEndAbs = chartEnd,
-                        chartPaused = chartPausedUi,
-                        onTogglePause = togglePauseUi,
-                        onSeek = seekUi,
-                        liveMetric = liveMetric,
-                        onMetricChange = { liveMetric = it },
-                        status = status,
-                        landscape = false,
-                        replayActive = rp != null,
-                        replayPlaying = rp?.playing == true,
-                        onReplayStop = onReplayStopUi,
-                    )
-                    1 -> DtcTab(
+        // ONE composition slot per tab (single call site; orientation passed as a
+        // parameter). Previously the landscape and portrait branches each had
+        // their own call, so rotating the screen swapped slots and threw away
+        // all remembered state inside the tab (staged .bin choice, open
+        // confirmation dialogs, DTC confirm dialog).
+        Box(
+            Modifier
+                .padding(pad)
+                .fillMaxSize()
+                .then(
+                    if (landscape) Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    else Modifier.padding(12.dp)
+                )
+        ) {
+            when (tab) {
+                0 -> LiveTab(
+                    samples = chartSamples,
+                    sampleTotal = chartTotal,
+                    chartEndAbs = chartEnd,
+                    chartPaused = chartPausedUi,
+                    onTogglePause = togglePauseUi,
+                    onSeek = seekUi,
+                    liveMetric = liveMetric,
+                    onMetricChange = { liveMetric = it },
+                    status = status,
+                    landscape = landscape,
+                    replayActive = rp != null,
+                    replayPlaying = rp?.playing == true,
+                    onReplayStop = onReplayStopUi,
+                )
+                1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    DtcTab(
                         connected, dtcs,
                         canShare = dtcRead,
                         busy = busy,
@@ -1421,7 +1375,9 @@ fun App() {
                         onShare = { shareDtcRead() },
                         onClear = { clearDtcsCmd() },
                     )
-                    else -> RomFlashTab(
+                }
+                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    RomFlashTab(
                         connected = connected,
                         busy = busy,
                         onStartRead = { startRomRead(it) },
@@ -1435,7 +1391,7 @@ fun App() {
                         readActive = readActive,
                         flashActive = flashActive,
                         lastReadBackup = lastReadBackup,
-                        landscape = false,
+                        landscape = landscape,
                         batteryV = samples.lastOrNull()?.bat,
                     )
                 }
@@ -1804,7 +1760,12 @@ fun LiveTab(
             )
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             // -- status: up to 3 lines so long error messages stay fully visible --
             Text(
                 "Status: $status",

@@ -66,5 +66,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w zakładce DTC i startuje odtwarzanie automatycznie; nowe połączenie czyści stan DTC.
 - Ustawienia (0.9.79): okno w trybie poziomym mieści teksty — przewijana treść, kompaktowa
   czcionka w poziomie, okno 94% szerokości ekranu.
+- Obrót ekranu (0.9.80): każda zakładka ma jedno wywołanie (orientacja jako parametr) — obrót
+  nie gubi już stanu ROM/Flash (wybór pliku, otwarte dialogi, komunikaty); przewijanie przeniesione
+  do środka zakładek.
 
 GPL-3.0-or-later.
