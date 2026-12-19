@@ -2226,15 +2226,30 @@ fun DtcTab(
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRead, enabled = connected && !busy, shape = BUTTON_SHAPE) { Text(L10n.tr("Odczytaj DTC")) }
-            OutlinedButton(onClick = onShare, enabled = canShare, shape = BUTTON_SHAPE) {
-                Text(L10n.tr("Udostępnij DTC"))
+        // two rows with equal widths: three buttons never overflow the tab,
+        // regardless of language label length (PL/EN)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onRead,
+                    enabled = connected && !busy,
+                    shape = BUTTON_SHAPE,
+                    modifier = Modifier.weight(1f),
+                ) { Text(L10n.tr("Odczytaj DTC"), maxLines = 1) }
+                OutlinedButton(
+                    onClick = onShare,
+                    enabled = canShare,
+                    shape = BUTTON_SHAPE,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(L10n.tr("Udostępnij DTC"), maxLines = 1)
+                }
             }
             OutlinedButton(
                 onClick = { showClearConfirm = true },
                 enabled = connected && !busy,
                 shape = BUTTON_SHAPE,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(L10n.tr("Kasuj DTC..."))
             }

@@ -1,10 +1,7 @@
-Wersja 0.9.85 (poprawa ikony - logo miesci sie w calosci):
-- NAPRAWA: emblemat w ikonie adaptacyjnej wychodził poza okrągły kafel na telefonie.
-  Dwie przyczyny: (1) wklejone logo miało WYPALONY wzór "szachownicy" (udający
-  przezroczystość) w narożnikach - widoczny jako kwadrat wokół okrągłego logo;
-  (2) emblemat był za duży relative do maski launchera. Teraz: tło oczyszczone
-  geometycznie (maska koła wykryta automatycznie), a emblemat zmniejszony do
-  strefy bezpiecznej 66 dp kanwy 108 dp - całe okrągłe logo mieści się w całości
-  na każdym launcherze (wokół emblematu widoczny pierścień gradientu tła).
-- Ikony legacy: badge 88% (kwadrat) / 97% (okrągła).
+Wersja 0.9.86 (uklad przyciskow DTC):
+- Zakładka DTC: trzy przyciski (Odczytaj DTC / Udostępnij DTC / Kasuj DTC...) nie mieściły
+  się w jednym rzędzie — przy dłuższych etykietach ostatni był ucinany lub wypychany poza
+  ekran (widoczne szczególnie w wersji angielskiej). Teraz: „Odczytaj DTC” i „Udostępnij DTC”
+  obok siebie (połówki szerokości), a „Kasuj DTC...” pełną szerokością pod spodem — wygląda
+  poprawnie w obu językach i obu orientacjach.
 - Testy: 37/37.
