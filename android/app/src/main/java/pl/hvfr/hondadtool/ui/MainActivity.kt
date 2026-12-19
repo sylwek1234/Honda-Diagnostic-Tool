@@ -352,14 +352,14 @@ fun App() {
                 } else {
                     val manager =
                         ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
-                    UsbSerialTransport(manager, device ?: throw IllegalStateException("brak urządzenia USB"))
+                    UsbSerialTransport(manager, device ?: throw IllegalStateException(L10n.tr("brak urządzenia USB")))
                 }
                 withContext(Dispatchers.IO) {
                     transport.open()
                     val link = KLineLink(transport, echo = if (useSim) true else echoMode)
                     val ecu = HondaEcu(link)
                     if (!ecu.wakeAndInit()) {
-                        throw IllegalStateException("ECU nie odpowiedział (czy zapłon jest ON?)")
+                        throw IllegalStateException(L10n.tr("ECU nie odpowiedział (czy zapłon jest ON?)"))
                     }
                     val table = ecu.detectLiveTable()
                     AppLogger.log("CONN", "Wykryto tabelę live: 0x%02X".format(table))
@@ -594,7 +594,7 @@ fun App() {
             if (replay?.session?.meta?.id == id) {
                 stopReplay()
             }
-            historyMsg = if (ok) "Usunięto sesję #$id." else "Nie udało się usunąć sesji #$id."
+            historyMsg = if (ok) L10n.histDeleted(id) else L10n.histDeleteFail(id)
             refreshHistory()
             AppLogger.log("HIST", "Usuwanie sesji #$id: ok=$ok")
         }
@@ -622,8 +622,8 @@ fun App() {
             runCatching {
                 Sharing.shareFile(
                     ctx, file, "text/plain",
-                    "Pełny log sesji #${session.meta.id}",
-                    "Honda Diagnostic Tool — pełny log sesji #${session.meta.id}",
+                    L10n.fullLogShareTitle(session.meta.id),
+                    L10n.fullLogShareText(session.meta.id),
                 )
             }.onFailure { status = L10n.tr("Nie udało się udostępnić logu: ") + (it.message?.take(80) ?: "") }
         }
@@ -648,7 +648,7 @@ fun App() {
         readProgress = 0
         romResult = null
         readStatus = L10n.romStart(sizeKb)
-        romProcedure = "Nawiązuję połączenie z ECU..."
+        romProcedure = L10n.tr("Nawiązuję połączenie z ECU...")
         busy = true
 
         val backupsDir = File(ctx.filesDir, "backups")
@@ -765,10 +765,10 @@ fun App() {
                 downloadError?.let { AppLogger.log("ROM", "Nie udało się zapisać ROM w Pobranych: ${it.message?.take(140)}") }
                 AppLogger.log("ROM", "Wynik: $readStatus")
             } catch (e: Exception) {
-                readStatus = "BŁĄD odczytu: ${e.message?.take(100)}"
+                readStatus = L10n.tr("BŁĄD odczytu: ") + (e.message?.take(100) ?: "")
                 romResult = RomReadOutcome(
-                    title = "Odczyt ROM — BŁĄD",
-                    message = "Błąd procedury odczytu ROM.\n\n${e.message?.take(200) ?: "nieznany błąd"}",
+                    title = L10n.romErrTitle(),
+                    message = L10n.tr("Błąd procedury odczytu ROM.") + "\n\n" + (e.message?.take(200) ?: L10n.tr("nieznany błąd")),
                     ok = false,
                 )
                 AppLogger.log("ROM", "Błąd procedury odczytu: ${e.message?.take(120)}")
@@ -1110,6 +1110,7 @@ fun App() {
 
     LaunchedEffect(Unit) {
         AppLogger.log("APP-ID", "ID instalacji: $installId")
+        if (!connected) status = L10n.tr("rozłączono")
         refreshDevices()
         // Startup auto-update check: opens the update dialog when a newer version
         // exists (with "Pomiń tę wersję" to skip it for this versionCode).
@@ -1678,7 +1679,7 @@ fun App() {
                 }
             },
             onUploadServer = {
-                appLogUploadStatus = "Wysyłam log na serwer..."
+                appLogUploadStatus = L10n.tr("Wysyłam log na serwer...")
                 scope.launch {
                     val res = AppLogger.uploadToServer()
                     appLogUploadStatus = res
@@ -1851,7 +1852,7 @@ fun MetricSelector(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (!compact) {
-            Text("Druga wartość:", style = MaterialTheme.typography.labelLarge)
+            Text(L10n.tr("Druga wartość:"), style = MaterialTheme.typography.labelLarge)
         }
         Box {
             OutlinedButton(
@@ -1872,7 +1873,7 @@ fun MetricSelector(
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 LiveMetric.entries.forEach { m ->
                     DropdownMenuItem(
-                        text = { Text(m.label) },
+                        text = { Text(L10n.tr(m.label)) },
                         onClick = {
                             onMetricChange(m)
                             menuOpen = false
@@ -2036,16 +2037,16 @@ fun DualLiveChart(
             }
 
             Row(Modifier.fillMaxWidth().padding(start = 46.dp, end = 48.dp)) {
-                val label = if (shown.isEmpty()) "−0 próbek"
-                else "${shown.size} próbek (${view.winStart + 1}–$curEnd z $hi)"
+                val label = if (shown.isEmpty()) L10n.samplesNone()
+                else L10n.samplesWindow(shown.size, view.winStart + 1, curEnd, hi)
                 Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 Text(
                     when {
-                        replayActive && replayPlaying -> "odtwarzanie"
-                        replayActive -> "zatrzymane"
-                        paused -> "zatrzymane"
-                        else -> "teraz"
+                        replayActive && replayPlaying -> L10n.tr("odtwarzanie")
+                        replayActive -> L10n.tr("zatrzymane")
+                        paused -> L10n.tr("zatrzymane")
+                        else -> L10n.tr("teraz")
                     },
                     color = Color(0xFFAAAAAA),
                     fontSize = 10.sp,
@@ -2076,10 +2077,10 @@ fun DualLiveChart(
                 ) {
                     Text(
                         when {
-                            replayActive && replayPlaying -> "⏸ Pauza"
-                            replayActive -> "▶ Wznów"
-                            paused -> "▶ Wznów"
-                            else -> "⏸ Pauza"
+                            replayActive && replayPlaying -> L10n.tr("⏸ Pauza")
+                            replayActive -> L10n.tr("▶ Wznów")
+                            paused -> L10n.tr("▶ Wznów")
+                            else -> L10n.tr("⏸ Pauza")
                         },
                         fontSize = if (fillHeight) 11.sp else 13.sp,
                     )

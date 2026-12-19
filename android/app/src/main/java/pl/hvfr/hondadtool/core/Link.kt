@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.core
 
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.AppLogger
 import pl.hvfr.hondadtool.transport.Transport
 
@@ -77,14 +78,14 @@ class KLineLink(
             // K-Line is half duplex over a single wire: KKL adapters loop our
             // own transmission back to RX. Discard it before reading the reply.
             if (echo && readExactShared(msg.size) == null) {
-                lastError = KLineTimeout("brak echa z adaptera (kabel KKL bez echa lub odłączony)")
+                lastError = KLineTimeout(L10n.linkNoEcho())
                 AppLogger.log("RX_ERR", "Brak echa nadanej ramki (${msg.size} B)")
                 return@repeat
             }
 
             val head = readExactShared(typeLen + 1)
             if (head == null) {
-                lastError = KLineTimeout("brak nagłówka odpowiedzi z ECU (deadline ${timeoutMs}ms)")
+                lastError = KLineTimeout(L10n.linkNoHeader(timeoutMs))
                 AppLogger.log("RX_ERR", "Brak nagłówka odpowiedzi (deadline)")
                 return@repeat
             }
@@ -96,14 +97,14 @@ class KLineLink(
             // type&0x0F, flash/security frames do not always). The real gate
             // is frame length + checksum, exactly like the HondaECU reference.
             if (length < typeLen + 3) {
-                lastError = ProtocolError("błędna długość odpowiedzi $length (nagłówek ${Frames.hexdump(rmtype)})")
+                lastError = ProtocolError(L10n.linkBadLength(length, Frames.hexdump(rmtype)))
                 AppLogger.log("RX_ERR", "Zła długość: $length (nagłówek ${Frames.hexdump(rmtype)})")
                 return@repeat
             }
 
             val rest = readExactShared(length - typeLen - 1)
             if (rest == null) {
-                lastError = KLineTimeout("ucięta odpowiedź z ECU (oczekiwano ${length - typeLen - 1} B reszty)")
+                lastError = KLineTimeout(L10n.linkTruncated(length - typeLen - 1))
                 AppLogger.log("RX_ERR", "Ucięta reszta ramki (brak ${length - typeLen - 1} B)")
                 return@repeat
             }
@@ -113,7 +114,7 @@ class KLineLink(
             onFrame?.invoke("rx", frame)
             if (logFrames) AppLogger.log("RX", Frames.hexdump(frame))
             if (!Frames.validateFrame(frame)) {
-                lastError = ChecksumError("błędna suma kontrolna: ${Frames.hexdump(frame)}")
+                lastError = ChecksumError(L10n.linkChecksum(Frames.hexdump(frame)))
                 AppLogger.log("RX_ERR", "Błędna suma kontrolna ramki: ${Frames.hexdump(frame)}")
                 return@repeat
             }
@@ -121,6 +122,6 @@ class KLineLink(
             val rdata = frame.copyOfRange(typeLen + 1, frame.size - 1)
             return RequestResult(rmtype, rdata, frame)
         }
-        throw MaxRetriesError("brak odpowiedzi po ${retries + 1} próbach: ${lastError?.message}")
+        throw MaxRetriesError(L10n.linkMaxRetries(retries + 1, lastError?.message))
     }
 }

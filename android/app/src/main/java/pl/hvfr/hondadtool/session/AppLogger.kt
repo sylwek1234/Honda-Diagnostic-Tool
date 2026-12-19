@@ -58,7 +58,7 @@ object AppLogger {
 
     @Synchronized
     fun getRecentLog(): String {
-        return if (buffer.isEmpty()) "(brak wpisów w logu)" else buffer.joinToString("\n")
+        return if (buffer.isEmpty()) L10n.tr("(brak wpisów w logu)") else buffer.joinToString("\n")
     }
 
     @Synchronized

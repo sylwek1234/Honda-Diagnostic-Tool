@@ -288,6 +288,48 @@ object L10n {
         else "Ta funkcja łączy się w trybie awaryjnym (brama 7B) i wgrywa wybrany plik $name.\n" +
             "Używaj tylko wtedy, gdy ECU nie odpowiada normalnie po przerwaniu zapisu.\n\nRozpocząć?"
 
+    // -- link-layer exceptions (visible in error statuses) --
+    fun linkNoEcho() = tr("brak echa z adaptera (kabel KKL bez echa lub odłączony)")
+    fun linkNoHeader(timeoutMs: Int) =
+        if (isEn) "no response header from the ECU (deadline ${timeoutMs}ms)"
+        else "brak nagłówka odpowiedzi z ECU (deadline ${timeoutMs}ms)"
+    fun linkBadLength(length: Int, headerHex: String) =
+        if (isEn) "wrong response length $length (header $headerHex)"
+        else "błędna długość odpowiedzi $length (nagłówek $headerHex)"
+    fun linkTruncated(missing: Int) =
+        if (isEn) "truncated ECU response ($missing B of the rest missing)"
+        else "ucięta odpowiedź z ECU (oczekiwano $missing B reszty)"
+    fun linkChecksum(frameHex: String) =
+        if (isEn) "wrong checksum: $frameHex" else "błędna suma kontrolna: $frameHex"
+    fun linkMaxRetries(attempts: Int, lastErr: String?) =
+        if (isEn) "no response after $attempts attempts: ${lastErr ?: ""}"
+        else "brak odpowiedzi po $attempts próbach: ${lastErr ?: ""}"
+    fun usbNoConsent(name: String) =
+        if (isEn) "No USB consent for $name (unplug and re-plug the OTG cable so Android asks again)"
+        else "Brak zgody na USB dla $name (odłącz i podłącz kabel OTG, aby Android zapytał o zgodę)"
+
+    // -- full session log --
+    fun fullLogTitle(v: String) =
+        if (isEn) "Honda Diagnostic Tool v$v - full session log"
+        else "Honda Diagnostic Tool v$v - pełny log sesji"
+    fun fullLogShareTitle(id: Long) =
+        if (isEn) "Full session log #$id" else "Pełny log sesji #$id"
+    fun fullLogShareText(id: Long) =
+        if (isEn) "Honda Diagnostic Tool — full session log #$id"
+        else "Honda Diagnostic Tool — pełny log sesji #$id"
+    fun fullLogReadNone(ts: String) =
+        if (isEn) "[$ts] READ: no stored faults" else "[$ts] ODCZYT: brak zapisanych błędów"
+    fun fullLogReadCodes(ts: String, n: Int) =
+        if (isEn) "[$ts] READ — fault codes ($n):" else "[$ts] ODCZYT - kody błędów ($n):"
+    fun fullLogCleared(ts: String, codes: String) =
+        if (isEn) "[$ts] CLEAR: fault memory erased (after clearing: $codes)"
+        else "[$ts] KASOWANIE: pamięć błędów wykasowana (po kasowaniu: $codes)"
+    fun fullLogSamples(n: Int) =
+        if (isEn) "SAMPLES ($n):" else "PRÓBKI ($n):"
+    fun samplesNone() = if (isEn) "-0 samples" else "−0 próbek"
+    fun samplesWindow(n: Int, from: Int, to: Int, hi: Int) =
+        if (isEn) "$n samples ($from–$to of $hi)" else "$n próbek ($from–$to z $hi)"
+
     // -- static strings (Polish -> English) ---------------------------------
 
     private val EN: Map<String, String> = mapOf(
@@ -491,5 +533,54 @@ object L10n {
         "Log komunikacji (USB / K-Line) Honda Diagnostic Tool" to
             "Communication log (USB / K-Line) of Honda Diagnostic Tool",
         "nieznany kod" to "unknown code",
+        // audit round 1 — missing tr() keys
+        "BŁĄD kasowania DTC: " to "DTC clear ERROR: ",
+        "Błąd serwera HTTP " to "Server HTTP error ",
+        "Błąd wysyłania: " to "Send error: ",
+        "Błąd zapisu sesji: " to "Session save error: ",
+        "DTC skasowane; odczyt po kasowaniu: " to "DTC cleared; post-clear read: ",
+        "Nie znaleziono adaptera FTDI — podłącz kabel USB-OTG i spróbuj ponownie" to
+            "FTDI adapter not found — connect the USB-OTG cable and try again",
+        "Odczyt DTC" to "DTC read",
+        "Odmowa dostępu do USB — nie można połączyć z kablem" to
+            "USB access denied — cannot connect to the cable",
+        "Prośba o zgodę na dostęp do kabla USB..." to "Asking for the USB cable access permission...",
+        "Przyznano dostęp do USB — łączę z ECU..." to "USB access granted — connecting to the ECU...",
+        "Rozłącz się przed odtworzeniem sesji." to "Disconnect before replaying a session.",
+        "Za mało próbek do odtworzenia (" to "Too few samples to replay (",
+        // audit round 1 — newly wrapped strings
+        "Nawiązuję połączenie z ECU..." to "Connecting to the ECU...",
+        "Wysyłam log na serwer..." to "Sending the log to the server...",
+        "Druga wartość:" to "Second value:",
+        "▶ Wznów" to "▶ Resume",
+        "⏸ Pauza" to "⏸ Pause",
+        "ECT — temperatura cieczy" to "ECT — coolant temp",
+        "IAT — temperatura dolotu" to "IAT — intake temp",
+        "TPS — przepustnica" to "TPS — throttle",
+        "MAP — ciśnienie" to "MAP — pressure",
+        "brak urządzenia USB" to "no USB device",
+        "ECU nie odpowiedział (czy zapłon jest ON?)" to "The ECU did not answer (is the ignition ON?)",
+        "(brak wpisów w logu)" to "(no log entries)",
+        "brak" to "none",
+        "Nie udało się utworzyć pliku w Pobranych" to "Could not create the file in Downloads",
+        "Nie udało się otworzyć pliku w Pobranych" to "Could not open the file in Downloads",
+        "Brak dostępu do folderu Pobrane" to "No access to the Downloads folder",
+        "brak echa z adaptera (kabel KKL bez echa lub odłączony)" to
+            "no echo from the adapter (echo-less KKL cable or disconnected)",
+        "nagłówek " to "header ",
+        // FullLog labels
+        "Sesja: #" to "Session: #",
+        "Etykieta:" to "Label:",
+        "Rozpoczęto:" to "Started:",
+        "Zakończono:" to "Ended:",
+        "(trwa)" to "(ongoing)",
+        "Zdarzenia DTC:" to "DTC events:",
+        "ZDARZENIA DTC:" to "DTC EVENTS:",
+        "(brak)" to "(none)",
+        "ODCZYT: brak zapisanych błędów" to "READ: no stored faults",
+        // audit round 1 — chart status fragments
+        "odtwarzanie" to "replaying",
+        "zatrzymane" to "stopped",
+        "teraz" to "now",
     )
 }

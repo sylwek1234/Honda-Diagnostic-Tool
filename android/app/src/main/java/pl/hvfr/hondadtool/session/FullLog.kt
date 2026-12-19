@@ -23,38 +23,38 @@ fun logFileName(id: Long): String = "session_$id.log"
 object FullLog {
     fun build(session: SavedSession, appVersion: String, generated: String): String {
         val sb = StringBuilder()
-        sb.appendLine("Honda Diagnostic Tool v$appVersion - pełny log sesji")
-        sb.appendLine("Wygenerowano: $generated")
+        sb.appendLine(L10n.fullLogTitle(appVersion))
+        sb.appendLine(L10n.shareGenerated(generated))
         sb.appendLine("-".repeat(64))
-        sb.appendLine("Sesja: #${session.meta.id}")
+        sb.appendLine(L10n.tr("Sesja: #") + session.meta.id)
         sb.appendLine("Etykieta: ${session.meta.label.ifBlank { "-" }}")
         sb.appendLine("ECM ID: ${session.meta.ecmId.ifBlank { "-" }}")
-        sb.appendLine("Rozpoczęto: ${session.meta.started}")
-        sb.appendLine("Zakończono: ${session.meta.ended ?: "(trwa)"}")
-        sb.appendLine("Próbki: ${session.samples.size}")
-        sb.appendLine("Zdarzenia DTC: ${session.dtcEvents.size}")
+        sb.appendLine(L10n.tr("Rozpoczęto:") + " " + session.meta.started)
+        sb.appendLine(L10n.tr("Zakończono:") + " " + (session.meta.ended ?: L10n.tr("(trwa)")))
+        sb.appendLine(L10n.tr("Próbki:") + " " + session.samples.size)
+        sb.appendLine(L10n.tr("Zdarzenia DTC:") + " " + session.dtcEvents.size)
         sb.appendLine("-".repeat(64))
-        sb.appendLine("ZDARZENIA DTC:")
+        sb.appendLine(L10n.tr("ZDARZENIA DTC:"))
         if (session.dtcEvents.isEmpty()) {
-            sb.appendLine("(brak)")
+            sb.appendLine(L10n.tr("(brak)"))
         }
         for (e in session.dtcEvents) {
             if (e.action == "read") {
                 if (e.codes.isEmpty()) {
-                    sb.appendLine("[${e.ts}] ODCZYT: brak zapisanych błędów")
+                    sb.appendLine(L10n.fullLogReadNone(e.ts))
                 } else {
-                    sb.appendLine("[${e.ts}] ODCZYT - kody błędów (${e.codes.size}):")
+                    sb.appendLine(L10n.fullLogReadCodes(e.ts, e.codes.size))
                     for (c in e.codes) {
                         sb.appendLine("    0x%02X - %s".format(c, DtcDb.describe(c)))
                     }
                 }
             } else {
-                val list = e.codes.joinToString(" ") { "0x%02X".format(it) }.ifBlank { "brak" }
+                val list = e.codes.joinToString(" ") { "0x%02X".format(it) }.ifBlank { L10n.tr("brak") }
                 sb.appendLine("[${e.ts}] ${e.action.uppercase(Locale.US)}: $list")
             }
         }
         sb.appendLine("-".repeat(64))
-        sb.appendLine("PRÓBKI (${session.samples.size}):")
+        sb.appendLine(L10n.fullLogSamples(session.samples.size))
         sb.appendLine("ts\trpm\tect_c\tthrottle_pct\tmap_mbar\tbattery_v\tspeed_kmh\tinjector_ms\tignition_deg\tiat_c\tfuel_lh")
         for (s in session.samples) {
             sb.appendLine(

@@ -5,6 +5,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.AppLogger
 
 /**
@@ -48,7 +49,7 @@ class UsbSerialTransport(
         val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
             ?: throw KLineOpenError("brak sterownika USB dla ${device.deviceName}")
         val connection = manager.openDevice(device)
-            ?: throw KLineOpenError("Brak zgody na USB dla ${device.deviceName} (odłącz i podłącz kabel OTG, aby Android zapytał o zgodę)")
+            ?: throw KLineOpenError(L10n.usbNoConsent(device.deviceName))
         val p = driver.ports[0]
         p.open(connection)
         p.setParameters(baudrate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
