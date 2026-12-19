@@ -297,6 +297,12 @@ fun App() {
         sampleTotal = 0
         chartEndAbs = 0
         chartPaused = false
+        // clear stale ROM/flash messages so they never linger after a reconnect
+        readStatus = ""
+        readProgress = 0
+        romProcedure = null
+        flashStatus = ""
+        flashProgress = 0
     }
 
     fun connect(useSim: Boolean, device: UsbDevice?) {
@@ -618,7 +624,9 @@ fun App() {
                 // (the size that succeeded in the Windows garage session)
                 for (cycle in 0..1) {
                     try {
-                        val chunk = if (cycle == 0) 8 else 12
+                        // cycle 1 uses chunk=12 — the exact size that succeeded in
+                        // the Windows garage dump; cycle 2 falls back to 8
+                        val chunk = if (cycle == 0) 12 else 8
                         report = ioLock.withLock {
                             withContext(Dispatchers.IO) {
                                 Flasher.readFlash(

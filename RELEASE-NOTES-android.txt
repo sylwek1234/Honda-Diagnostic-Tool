@@ -1,8 +1,9 @@
-Wersja 0.9.68 (naprawa znikania kreatora po wyłączeniu zapłonu):
-- NAPRAWA GŁÓWNA: flaga przerwania procedury była podpięta przez onProgress(0,...), który czyścił
-  ekran kreatora — kreator ZNIKAŁ przy każdej sondzie tuż po wyłączeniu zapłonu (dokładnie Twój objaw:
-  „komunikat znika i nic się dalej nie pojawia”)
-- teraz przerwanie ma osobny kanał (isCancelled) i kreator pozostaje na ekranie przez CAŁĄ procedurę:
-  🔑 TERAZ WYŁĄCZ ZAPŁON → ⚡ TERAZ WŁĄCZ ZAPŁON → 🔓 ODBLOKOWANO → pasek postępu odczytu
-- po przyjęciu hasła i zielonym „ODBLOKOWANO” odczyt rusza automatycznie; jeśli ECU nie odpowie na
-  odczyt flash, procedura powtarza się z jasnym komunikatem (czerwony ekran błędu, 4 s) i nowym krokiem kluczyka
+Wersja 0.9.69 (procedura ROM rozpoznaje szybki cykl kluczyka + prostszy kreator):
+- NAPRAWA GŁÓWNA: faza „wyłącz zapłon" rozpoznaje teraz też SZYBKI cykl kluczyka — jeśli ECU choć na
+  chwilę zamilkł (kluczyk OFF) a potem znów odpowiada, aplikacja od razu wysyła hasło security
+  (okno bootowania), zamiast czekać do limitu 25 s i zaczynać procedurę od nowa
+- usunięte czarne paski kroków z kreatora (wg zgłoszenia — błędne); kreator to teraz jedno wielkie
+  polecenie: „TERAZ WYŁĄCZ ZAPŁON" → „TERAZ WŁĄCZ ZAPŁON" → „ODBLOKOWANO — start odczytu"
+- stary komunikat procedury nie „wisi" już po ponownym połączeniu (czyszczenie statusu ROM przy łączeniu/rozłączaniu)
+- kreator nie znika już w trakcie procedury (osobny kanał przerwania — naprawa z 0.9.68)
+- ekran zawsze włączony podczas ROM/Flash (0.9.66)

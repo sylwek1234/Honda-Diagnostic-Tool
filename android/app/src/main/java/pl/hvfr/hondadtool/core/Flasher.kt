@@ -85,16 +85,51 @@ object Flasher {
     ): Boolean {
         onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF)")
         var silent = 0
+        var sawSilence = false
         var lastNudge = System.currentTimeMillis()
         val offDeadline = System.currentTimeMillis() + 25000
         while (System.currentTimeMillis() < offDeadline) {
             if (isCancelled()) return false
             val woke = try { ecu.wakeAndInit(attempts = 1) } catch (_: Exception) { false }
             if (woke) {
+                if (sawSilence) {
+                    // ECU just powered back up after going quiet = BOOT WINDOW:
+                    // send the security password RIGHT NOW
+                    onInstruction("[ON] ⚡ KROK 2 z 3: ECU wykryty po wyłączeniu — wysyłam hasło security!")
+                    val ok = securityAccess(ecu)
+                    if (ok) {
+                        onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
+                        return true
+                    }
+                    onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
+                    return false
+                }
                 silent = 0
             } else {
                 silent++
-                if (silent >= 3) break // ECU is powered down
+                if (silent >= 2) sawSilence = true // ECU went quiet (zapłon OFF)
+                if (silent >= 3) {
+                    // fully powered down -> switch to the ON phase
+                    onInstruction("[ON] ⚡ KROK 2 z 3: TERAZ WŁĄCZ ZAPŁON (kluczyk ON) — nie klikaj niczego!")
+                    Thread.sleep(1000)
+                    val onDeadline = System.currentTimeMillis() + 30000
+                    while (System.currentTimeMillis() < onDeadline) {
+                        if (isCancelled()) return false
+                        val wokeOn = try { ecu.wakeAndInit(attempts = 1) } catch (_: Exception) { false }
+                        if (wokeOn) {
+                            val ok = securityAccess(ecu)
+                            if (ok) {
+                                onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
+                                return true
+                            }
+                            onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
+                            return false
+                        }
+                        Thread.sleep(300)
+                    }
+                    onInstruction("[FAIL] Przekroczono limit czasu na włączenie zapłonu (30 s).")
+                    return false
+                }
             }
             if (silent == 0 && System.currentTimeMillis() - lastNudge > 8000) {
                 lastNudge = System.currentTimeMillis()
@@ -103,31 +138,7 @@ object Flasher {
             Thread.sleep(300)
         }
 
-        if (silent < 3) {
-            onInstruction("[FAIL] Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Spróbuj ponownie.")
-            return false
-        }
-
-        Thread.sleep(1000) // let ECU capacitors fully discharge
-        onInstruction("[ON] ⚡ KROK 2 z 3: TERAZ WŁĄCZ ZAPŁON (kluczyk ON) — nie klikaj niczego!")
-        val onDeadline = System.currentTimeMillis() + 30000
-        while (System.currentTimeMillis() < onDeadline) {
-            if (isCancelled()) return false
-            val woke = try { ecu.wakeAndInit(attempts = 1) } catch (_: Exception) { false }
-            if (woke) {
-                val ok = securityAccess(ecu)
-                if (ok) {
-                    onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte, zaczynam odczyt ROM...")
-                    return true
-                } else {
-                    onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
-                    return false
-                }
-            }
-            Thread.sleep(300)
-        }
-
-        onInstruction("[FAIL] Przekroczono limit czasu na włączenie zapłonu (30 s).")
+        onInstruction("[FAIL] Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Spróbuj ponownie.")
         return false
     }
 
@@ -177,9 +188,23 @@ object Flasher {
                     "[FAIL] Nie udało się odblokować Security Access — spróbuj ponownie (kluczyk OFF na 5 s, potem ON)",
                 )
             }
+
+            // After the Keihin handshake ("I am" / "Fin.") give the ECU a moment
+            // to transition into the secure state, then make sure the normal
+            // diagnostic session is still alive before the first flash read.
+            onInstruction?.invoke("[INFO] ECU odblokowany — nawiązuję sesję diagnostyczną...")
+            Thread.sleep(500)
+            runCatching {
+                ecu.link.sendRequest(
+                    byteArrayOf(Frames.TYPE_DIAG.toByte()),
+                    byteArrayOf(Frames.CMD_ENTER_DIAG.toByte(), Frames.DIAG_MODE_NORMAL.toByte()),
+                    retriesOverride = 2,
+                )
+            }
         }
 
         val started = System.currentTimeMillis()
+        var writeStartMs = 0L
         var aborted = false
         var recovered = false
         var addr = startOffset
@@ -205,10 +230,13 @@ object Flasher {
                     ecu.link.sendRequest(FLASH_READ_TYPE, data, retriesOverride = retries, timeoutOverrideMs = 1000)
                 } catch (e: Exception) {
                     if (!recovered) {
+                        // one in-place recovery: fresh session + security again,
+                        // then retry THIS block (the ECU may drop the session)
                         val woke = try { ecu.wakeAndInit() } catch (_: Exception) { false }
                         if (woke) {
                             recovered = true
                             runCatching { securityAccess(ecu) }
+                            AppLogger.log("ROM", "Odzyskanie sesji w trakcie odczytu — ponawiam blok @0x%06X".format(addr))
                             continue
                         }
                     }
