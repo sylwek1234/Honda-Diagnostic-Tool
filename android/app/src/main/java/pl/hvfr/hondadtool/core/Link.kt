@@ -36,13 +36,14 @@ class KLineLink(
     /** Optional frame log callback: (direction "tx"/"rx", frame bytes). */
     var onFrame: ((String, ByteArray) -> Unit)? = null
 
-    private fun readExact(n: Int, timeoutMs: Int): ByteArray? {
-        val buf = transport.read(n, timeoutMs)
-        return if (buf.size != n) null else buf
-    }
-
     /** Send a request and return a validated response.
-     *  Throws [MaxRetriesError] when the ECU does not answer properly. */
+     *  Throws [MaxRetriesError] when the ECU does not answer properly.
+     *
+     *  Matches the original HondaECU `send()`:
+     *   - RX buffers are flushed BEFORE every transmission (stale bytes from a
+     *     late previous response must never poison the next exchange),
+     *   - the whole response (echo + header + data) shares ONE deadline.
+     */
     fun sendRequest(
         mtype: ByteArray,
         data: ByteArray = ByteArray(0),
@@ -56,23 +57,34 @@ class KLineLink(
 
         var lastError: KLineError? = null
         repeat(retries + 1) {
+            // discard anything stale before transmitting (HondaECU: dev.flush())
+            runCatching { transport.clearRx() }
             transport.write(msg)
             txCount += msg.size
             onFrame?.invoke("tx", msg)
             AppLogger.log("TX", Frames.hexdump(msg))
 
+            // one shared deadline for echo + header + rest of the frame
+            val deadline = System.currentTimeMillis() + timeoutMs
+            fun readExactShared(n: Int): ByteArray? {
+                val remainMs = (deadline - System.currentTimeMillis()).toInt()
+                if (remainMs <= 0) return null
+                val buf = transport.read(n, remainMs)
+                return if (buf.size != n) null else buf
+            }
+
             // K-Line is half duplex over a single wire: KKL adapters loop our
             // own transmission back to RX. Discard it before reading the reply.
-            if (echo && readExact(msg.size, timeoutMs) == null) {
+            if (echo && readExactShared(msg.size) == null) {
                 lastError = KLineTimeout("brak echa z adaptera (kabel KKL bez echa lub odłączony)")
                 AppLogger.log("RX_ERR", "Brak echa nadanej ramki (${msg.size} B)")
                 return@repeat
             }
 
-            val head = readExact(typeLen + 1, timeoutMs)
+            val head = readExactShared(typeLen + 1)
             if (head == null) {
-                lastError = KLineTimeout("brak nagłówka odpowiedzi z ECU (timeout ${timeoutMs}ms)")
-                AppLogger.log("RX_ERR", "Brak nagłówka odpowiedzi (timeout)")
+                lastError = KLineTimeout("brak nagłówka odpowiedzi z ECU (deadline ${timeoutMs}ms)")
+                AppLogger.log("RX_ERR", "Brak nagłówka odpowiedzi (deadline)")
                 return@repeat
             }
             AppLogger.log("RX_HEAD", Frames.hexdump(head))
@@ -88,7 +100,7 @@ class KLineLink(
                 return@repeat
             }
 
-            val rest = readExact(length - typeLen - 1, timeoutMs)
+            val rest = readExactShared(length - typeLen - 1)
             if (rest == null) {
                 lastError = KLineTimeout("ucięta odpowiedź z ECU (oczekiwano ${length - typeLen - 1} B reszty)")
                 AppLogger.log("RX_ERR", "Ucięta reszta ramki (brak ${length - typeLen - 1} B)")

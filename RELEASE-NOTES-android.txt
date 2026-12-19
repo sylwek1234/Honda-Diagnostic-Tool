@@ -1,7 +1,15 @@
-Wersja 0.9.62 (podwójna metoda wybudzania ECU wg oryginalnego HondaECU):
-- porównano nasz kod z oryginalnym źródłem HondaECU 3.3.0 (roccofz1/HondaECU, GPL-3.0): protokół ramek, init, security, odczyt i zapis flash są zgodne bajt po bajcie
-- dodano ALTERNATYWNE wybudzanie ECU: 80 bajtów 0x00 przy 10400 bps (K-Line w stanie niskim ~77 ms) — metoda używana przez HondaECU/TunerPro, gdy zwykły impuls break nie działa na danym adapterze FTDI
-- wybudzanie na zmianę: 1. i 3. próba = break 70/130 ms, 2. i 4. próba = 80x0x00 (do 4 prób)
-- przywrócono czyszczenie buforów (purge) po fazie HIGH, tuż przed wysłaniem ramki WAKE — dokładnie jak w oryginalnym HondaECU init(): break -> sleep(130) -> flush -> send
-- wydłużono czas oczekiwania na pierwszą odpowiedź WAKE z 600 ms do 1000 ms (ECU dopiero się wybudza)
-- testy JVM: 26/26 (nowy test obu metod wybudzania na symulatorze)
+Wersja 0.9.63 (PRZEŁOM: pierwsze połączenie z realnym motocyklem! + poprawa niezawodności ramek):
+- LOG Z GARAŻU POTWIERDZA: aplikacja połączyła się z prawdziwym ECU VFR800F!
+  Wake OK (0E 04 72 7C), init OK, ECM ID = 01 01 7A 01 03 (soft 01017A - nasz ECU),
+  tabela live 0x10 z realnymi danymi: RPM 0 (silnik zgaszony), ECT 6°C, IAT 3°C,
+  akumulator 12.6 V, MAP 990 mBar - wszystko zgodne z rzeczywistością
+- naprawa pozostałych ~25% błędów ramek (ucięte odpowiedzi / przesunięcie strumienia):
+  1. read() w USB nigdy nie wyrzuca nadmiarowych bajtów - gdy echo TX i odpowiedź ECU
+     przyjdą sklejone w jednym pakiecie FTDI (64 B), nadmiar trafia do bufora i jest
+     zwracany przez kolejne odczyty (wcześniej nadmiar był DISKAROWANY!)
+  2. czyszczenie bufora RX przed KAŻDĄ transmisją (dokładnie jak w oryginalnym
+     HondaECU send(): dev.flush()) - stare bajty nie mogą już zatruć następnej ramki
+  3. wspólny deadline dla całej odpowiedzi (echo + nagłówek + reszta) jak w HondaECU
+- nowe testy LinkTest (5 testów z odtworzonym transportem): sklejone echo+odpowiedź,
+  odczyt tabeli live, czyszczenie starych bajtów, limity prób
+- testy JVM: 31/31 PASS

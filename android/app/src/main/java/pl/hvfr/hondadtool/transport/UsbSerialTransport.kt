@@ -19,6 +19,13 @@ class UsbSerialTransport(
 ) : Transport {
     private var port: UsbSerialPort? = null
 
+    // Bytes read from the USB port but not yet consumed by the framing layer.
+    // A single 64-byte FTDI packet can carry the TX echo AND the start of the
+    // ECU response - the excess must NEVER be discarded, it is stashed here
+    // and returned by the following read() calls.
+    private var pending = ByteArray(0)
+    private var pendingOffset = 0
+
     companion object {
         const val BREAK_MS = 70
         const val WAKE_HIGH_MS = 130
@@ -80,10 +87,28 @@ class UsbSerialTransport(
 
     override fun read(n: Int, timeoutMs: Int): ByteArray {
         val p = port ?: throw KLineOpenError("transport not open")
-        val buf = ByteArray(n)
-        val slice = ByteArray(maxOf(n, 64))
-        val deadline = System.currentTimeMillis() + timeoutMs
+        val out = ByteArray(n)
         var got = 0
+
+        // 1. serve stashed bytes first (never discard anything)
+        if (pendingOffset < pending.size) {
+            val take = minOf(pending.size - pendingOffset, n)
+            System.arraycopy(pending, pendingOffset, out, 0, take)
+            pendingOffset += take
+            got = take
+            if (pendingOffset >= pending.size) {
+                pending = ByteArray(0)
+                pendingOffset = 0
+            }
+        }
+        if (got >= n) return out
+
+        // 2. read from the USB port until the deadline; the FTDI endpoint
+        //    packet is 64 bytes (2 status + up to 62 data), so the read buffer
+        //    must be exactly one packet - bigger reads would block waiting
+        //    for more data instead of returning the short packet in hand.
+        val slice = ByteArray(64)
+        val deadline = System.currentTimeMillis() + timeoutMs
         while (got < n) {
             val remainMs = (deadline - System.currentTimeMillis()).toInt()
             if (remainMs <= 0) break
@@ -95,13 +120,18 @@ class UsbSerialTransport(
             }
             if (readNow <= 0) {
                 Thread.sleep(2)
-            } else {
-                val take = minOf(readNow, n - got)
-                System.arraycopy(slice, 0, buf, got, take)
-                got += take
+                continue
+            }
+            val take = minOf(readNow, n - got)
+            System.arraycopy(slice, 0, out, got, take)
+            got += take
+            if (readNow > take) {
+                // stash the excess for the next read() call
+                pending = slice.copyOfRange(take, readNow)
+                pendingOffset = 0
             }
         }
-        return buf.copyOf(got.coerceAtLeast(0))
+        return out.copyOf(got)
     }
 
     override fun wakePulse() {
@@ -118,6 +148,8 @@ class UsbSerialTransport(
     }
 
     override fun clearRx() {
+        pending = ByteArray(0)
+        pendingOffset = 0
         val p = port ?: return
         runCatching { p.purgeHwBuffers(true, false) }
     }
