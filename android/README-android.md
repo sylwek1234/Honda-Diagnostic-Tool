@@ -76,5 +76,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   z radialnym gradientem); logo także w menu ⋮ → „O programie…”.
 - ID instalacji (0.9.83): losowy UUID widoczny w „O programie…” (klik = kopiuj) i w nagłówku
   każdego wysyłanego logu (APP-ID) — jednoznaczna identyfikacja danych na serwerze.
+- Język (0.9.84): przełącznik Polski/English w menu (zmiana na żywo, zapamiętywana);
+  tłumaczenie EN zgodne ze słownikiem aplikacji PC (i18n.py); L10n w pl/hvfr/hondadtool
+  (polskie źródła jako klucze + mapowanie EN + helpery dla komunikatów parametryzowanych).
 
 GPL-3.0-or-later.

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
+import pl.hvfr.hondadtool.L10n
 
 /**
  * Full-screen, non-dismissable guided wizard for the ROM security procedure.
@@ -49,7 +50,9 @@ fun RomProcedureDialog(
     }
     val message = step.substringAfter(']').trim()
 
-    val isOff = tag == "OFF" && !message.contains("Wciąż czekam", ignoreCase = true)
+    val isOff = tag == "OFF" &&
+        !message.contains("Wciąż czekam", ignoreCase = true) &&
+        !message.contains("Still waiting", ignoreCase = true)
     val isOn = tag == "ON"
     val isDone = tag == "DONE"
     val isFail = tag == "FAIL"
@@ -68,25 +71,25 @@ fun RomProcedureDialog(
         else -> "🔌"
     }
     val bigText = when {
-        isFail -> "PROCEDURA PRZERWANA"
-        isOff -> "TERAZ WYŁĄCZ ZAPŁON"
-        isOn -> "TERAZ WŁĄCZ ZAPŁON"
-        isDone -> "ODBLOKOWANO — start operacji"
+        isFail -> L10n.tr("PROCEDURA PRZERWANA")
+        isOff -> L10n.tr("TERAZ WYŁĄCZ ZAPŁON")
+        isOn -> L10n.tr("TERAZ WŁĄCZ ZAPŁON")
+        isDone -> L10n.tr("ODBLOKOWANO — start operacji")
         else -> message
     }
     val subText = when {
         isFail -> message
-        isOff -> "kluczyk w pozycji OFF"
-        isOn -> "przekręć kluczyk na ON — nie klikaj niczego"
-        isDone -> "hasło przyjęte przez ECU"
+        isOff -> L10n.tr("kluczyk w pozycji OFF")
+        isOn -> L10n.tr("przekręć kluczyk na ON — nie klikaj niczego")
+        isDone -> L10n.tr("hasło przyjęte przez ECU")
         else -> ""
     }
     val hint = when {
-        isOff -> "Aplikacja sama wykryje uśpienie ECU (do 25 s)\ni natychmiast poprosi o włączenie zapłonu."
-        isOn -> "Hasło security zostanie wysłane automatycznie\nw oknie rozruchu ECU (do 30 s)."
-        isDone -> "Hasło przyjęte — rozpoczynam operację na pamięci ROM."
-        isFail -> "Po chwili procedura zostanie powtórzona automatycznie."
-        else -> "Trwa komunikacja z ECU. Nie odłączaj kabla."
+        isOff -> L10n.tr("Aplikacja sama wykryje uśpienie ECU (do 25 s)\ni natychmiast poprosi o włączenie zapłonu.")
+        isOn -> L10n.tr("Hasło security zostanie wysłane automatycznie\nw oknie rozruchu ECU (do 30 s).")
+        isDone -> L10n.tr("Hasło przyjęte — rozpoczynam operację na pamięci ROM.")
+        isFail -> L10n.tr("Po chwili procedura zostanie powtórzona automatycznie.")
+        else -> L10n.tr("Trwa komunikacja z ECU. Nie odłączaj kabla.")
     }
 
     Dialog(
@@ -114,7 +117,7 @@ fun RomProcedureDialog(
                 Text(icon, fontSize = if (landscape) 28.sp else 52.sp)
                 Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
                 Text(
-                    if (isFail) "Błąd procedury security" else "Procedura wejścia w tryb ROM",
+                    if (isFail) L10n.tr("Błąd procedury security") else L10n.tr("Procedura wejścia w tryb ROM"),
                     fontSize = if (landscape) 11.sp else 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -144,7 +147,7 @@ fun RomProcedureDialog(
                 if (!isFail) {
                     Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
                     Text(
-                        "Czas kroku: $elapsed s",
+                        L10n.tr("Czas kroku: ") + "$elapsed s",
                         fontSize = if (landscape) 11.sp else 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -161,7 +164,7 @@ fun RomProcedureDialog(
                 )
                 Spacer(Modifier.height(if (landscape) 4.dp else 12.dp))
                 Text(
-                    "Ekran pozostanie włączony do końca procedury.\nNie zamykaj aplikacji i nie odłączaj kabla USB.",
+                    L10n.tr("Ekran pozostanie włączony do końca procedury.\nNie zamykaj aplikacji i nie odłączaj kabla USB."),
                     fontSize = if (landscape) 11.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
@@ -183,7 +186,7 @@ fun RomProcedureDialog(
                         modifier = Modifier.height(if (landscape) 32.dp else 42.dp),
                     ) {
                         Text(
-                            if (cancelling) "Anulowanie..." else "Anuluj procedurę",
+                            if (cancelling) L10n.tr("Anulowanie...") else L10n.tr("Anuluj procedurę"),
                             fontSize = if (landscape) 12.sp else 14.sp,
                             fontWeight = FontWeight.Bold,
                         )

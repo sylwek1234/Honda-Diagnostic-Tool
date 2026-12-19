@@ -1,12 +1,13 @@
-Wersja 0.9.83 (ID instalacji + porzadki w DTC):
-- NOWE: unikatowy identyfikator instalacji (APP-ID) — losowy UUID tworzony przy pierwszym
-  uruchomieniu i zapisywany w aplikacji:
-  * widoczny w menu ⋮ → „O programie…” — kliknij wiersz „ID instalacji: …”, aby skopiować
-    go do schowka,
-  * automatycznie wpisywany do NAGŁÓWKA każdego logu wysyłanego na serwer
-    („APP-ID: …” + wersja aplikacji + czas wysyłki),
-  * dodatkowo zapisywany w logu przy każdym starcie aplikacji.
-  Dzięki temu dane wysłane na serwer (diag_logs/...) można jednoznacznie dopasować do
-  konkretnej instalacji aplikacji i przekazać użytkownikowi wskazówki.
-- DTC: usunięty zbędny tekst „Pełna diagnostyka, zapis ROM i replay — w wersji na laptopa.”.
+Wersja 0.9.84 (przełącznik języka Polski / English):
+- NOWE: menu ⋮ → „Język / Language” — przełącza cały interfejs między polskim
+  a angielskim NA ŻYWO (bez restartu); wybór zapamiętywany na kolejne starty.
+- Tłumaczenie angielskie uwzględnia sformułowania ze słownika aplikacji na PC
+  (i18n.py): Connect/Disconnect, Read DTC, Clear DTC, ROM backup, FLASH ERROR,
+  Skip this version, Replay itd.
+- Przetłumaczone: menu, pasek statusu, zakładki LIVE/DTC/ROM-Flash (karty, przyciski,
+  dialogi potwierdzeń, okno wyniku odczytu), kreator procedury security (komunikaty
+  z core/Flasher), Historia sesji, Ustawienia, Log diagnostyczny, Aktualizacje,
+  O programie, raporty DTC/pełny log sesji, opisy kodów DTC (MAP sensor, O2 sensor...).
+- Nietłumaczone celowo: nazwy parametrów (RPM/ECT/TPS...), wartości i komunikaty
+  wyjątków z warstwy protokołu.
 - Testy: 37/37.

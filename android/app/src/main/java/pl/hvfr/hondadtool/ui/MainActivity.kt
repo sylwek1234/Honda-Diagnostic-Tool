@@ -58,6 +58,7 @@ import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.R
 import pl.hvfr.hondadtool.session.AppLogger
 import pl.hvfr.hondadtool.session.DtcEvent
@@ -232,6 +233,8 @@ fun App() {
         AppLogger.installId = id
         id
     }
+    // saved language choice (live switch, no restart needed)
+    remember { L10n.lang = prefs.getString("lang", "pl") ?: "pl"; true }
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
@@ -294,9 +297,9 @@ fun App() {
             }
             if (announce) {
                 result.onSuccess {
-                    status = "Zapisano sesję #${snap.meta.id} (${snap.samples.size} próbek)"
+                    status = L10n.sessionSaved(snap.meta.id, snap.samples.size)
                 }.onFailure {
-                    status = "Błąd zapisu sesji: ${it.message?.take(80)}"
+                    status = L10n.tr("Błąd zapisu sesji: ") + (it.message?.take(80) ?: "")
                 }
             }
         }
@@ -317,7 +320,7 @@ fun App() {
         connected = false
         connectedSim = false
         busy = false
-        status = "rozłączono"
+        status = L10n.tr("rozłączono")
         samples = emptyList()
         sampleTotal = 0
         chartEndAbs = 0
@@ -340,7 +343,7 @@ fun App() {
         val token = System.nanoTime()
         sessionToken = token
         busy = true
-        status = if (useSim) "łączę z symulatorem..." else "łączę USB..."
+        status = L10n.connecting(useSim)
         sessionJob = scope.launch {
             try {
                 AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName})")
@@ -374,7 +377,7 @@ fun App() {
                         connected = true
                         connectedSim = useSim
                         busy = false
-                        status = "połączono (${if (useSim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
+                        status = L10n.connectedStatus(useSim, table)
                     }
                     while (isActive) {
                         try {
@@ -434,7 +437,7 @@ fun App() {
                     if (saveSessions && r != null && (r.samples.isNotEmpty() || r.dtcEvents.isNotEmpty())) {
                         scheduleSave(r, nowStamp(), announce = false)
                     }
-                    status = "BŁĄD: ${e.message?.take(120)}"
+                    status = L10n.err(e.message?.take(120) ?: "")
                     connected = false
                     connectedSim = false
                     liveSession = null
@@ -450,7 +453,7 @@ fun App() {
         if (manager.hasPermission(dev)) {
             connect(useSim = false, device = dev)
         } else {
-            status = "Prośba o zgodę na dostęp do kabla USB..."
+            status = L10n.tr("Prośba o zgodę na dostęp do kabla USB...")
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PendingIntent.FLAG_MUTABLE
             } else 0
@@ -470,7 +473,7 @@ fun App() {
         devices = found
         val dev = found.firstOrNull()
         if (dev == null) {
-            status = "Nie znaleziono adaptera FTDI — podłącz kabel USB-OTG i spróbuj ponownie"
+            status = L10n.tr("Nie znaleziono adaptera FTDI — podłącz kabel USB-OTG i spróbuj ponownie")
         } else {
             connectDeviceWithPermission(dev)
         }
@@ -505,8 +508,7 @@ fun App() {
     }
 
     fun replayStatus(r: ReplayState) {
-        status = "odtwarzanie #${r.session.meta.id}: ${r.index}/${r.samples.size}" +
-            if (r.playing) "" else " (pauza)"
+        status = L10n.replayStatus(r.session.meta.id, r.index, r.samples.size, !r.playing)
     }
 
     fun replayPlay(fromIndex: Int) {
@@ -533,7 +535,7 @@ fun App() {
     fun startReplay(session: SavedSession) {
         val mapped = session.samples.map { it.toLiveSample() }
         if (mapped.size < 2) {
-            historyMsg = "Za mało próbek do odtworzenia (${mapped.size})."
+            historyMsg = L10n.tr("Za mało próbek do odtworzenia (") + "${mapped.size})."
             return
         }
         stopReplayJob()
@@ -579,7 +581,7 @@ fun App() {
         stopReplayJob()
         if (replay != null) {
             replay = null
-            status = "zatrzymano odtwarzanie"
+            status = L10n.tr("zatrzymano odtwarzanie")
         }
     }
 
@@ -600,8 +602,8 @@ fun App() {
 
     fun shareDtcRead() {
         val text = DtcReport.build(dtcs, BuildConfig.VERSION_NAME, nowStamp())
-        runCatching { Sharing.shareText(ctx, "Odczyt DTC", text) }
-            .onFailure { status = "Nie udało się udostępnić DTC: ${it.message?.take(80)}" }
+        runCatching { Sharing.shareText(ctx, L10n.tr("Odczyt DTC"), text) }
+            .onFailure { status = L10n.tr("Nie udało się udostępnić DTC: ") + (it.message?.take(80) ?: "") }
     }
 
     fun shareFullLog(session: SavedSession) {
@@ -614,7 +616,7 @@ fun App() {
                 }
             }.getOrNull()
             if (file == null) {
-                historyMsg = "Nie udało się utworzyć pełnego logu."
+                historyMsg = L10n.tr("Nie udało się utworzyć pełnego logu.")
                 return@launch
             }
             runCatching {
@@ -623,19 +625,19 @@ fun App() {
                     "Pełny log sesji #${session.meta.id}",
                     "Honda Diagnostic Tool — pełny log sesji #${session.meta.id}",
                 )
-            }.onFailure { status = "Nie udało się udostępnić logu: ${it.message?.take(80)}" }
+            }.onFailure { status = L10n.tr("Nie udało się udostępnić logu: ") + (it.message?.take(80) ?: "") }
         }
     }
 
     fun shareSavedSession(id: Long) {
         val f = sessionStore.fileFor(id)
         if (!f.isFile) {
-            historyMsg = "Brak pliku sesji #$id."
+            historyMsg = L10n.tr("Brak pliku sesji #") + "$id."
             return
         }
         runCatching {
             Sharing.shareFile(ctx, f, "application/zip", "Sesja Honda #$id (.hvfr)", "Sesja .hvfr (#$id)")
-        }.onFailure { historyMsg = "Błąd udostępniania: ${it.message?.take(80)}" }
+        }.onFailure { historyMsg = L10n.tr("Błąd udostępniania: ") + (it.message?.take(80) ?: "") }
     }
 
     fun startRomRead(sizeKb: Int) {
@@ -645,7 +647,7 @@ fun App() {
         readCancelReq = false
         readProgress = 0
         romResult = null
-        readStatus = "Rozpoczynam odczyt $sizeKb kB..."
+        readStatus = L10n.romStart(sizeKb)
         romProcedure = "Nawiązuję połączenie z ECU..."
         busy = true
 
@@ -680,7 +682,7 @@ fun App() {
                                         if (!readCancelReq) {
                                             romProcedure = null
                                             readProgress = pct
-                                            readStatus = "Odczytano $done z $total B ($pct%) • ETA: ${eta / 60}m ${eta % 60}s"
+                                            readStatus = L10n.romProgress(done, total, pct, eta)
                                         }
                                     }
                                     readCancelReq
@@ -707,26 +709,26 @@ fun App() {
                 val downloadError = downloadResult?.exceptionOrNull()
 
                 if (rep == null) {
-                    val errMsg = lastError?.message?.take(200) ?: "nieznany błąd"
-                    readStatus = "BŁĄD odczytu: $errMsg"
+                    val errMsg = lastError?.message?.take(200) ?: L10n.tr("nieznany błąd")
+                    readStatus = L10n.tr("BŁĄD odczytu: ") + errMsg
                     romResult = RomReadOutcome(
-                        title = "Odczyt ROM — BŁĄD",
-                        message = "Nie udało się zgrać pamięci ROM.\n\nPowód: $errMsg",
+                        title = L10n.romErrTitle(),
+                        message = L10n.romErrMsg(errMsg),
                         ok = false,
                     )
                 } else if (rep.aborted) {
                     val extra = when {
-                        downloadPath != null -> "\n\nCzęściowy plik zapisano w: $downloadPath"
-                        downloadError != null -> "\n\nBłąd zapisu w Pobranych: ${downloadError.message?.take(100)}"
+                        downloadPath != null -> "\n\n" + L10n.tr("• plik w") + " $downloadPath"
+                        downloadError != null -> "\n\n" + L10n.tr("• błąd zapisu w Pobranych:") + " ${downloadError.message?.take(100)}"
                         else -> ""
                     }
-                    readStatus = "Odczyt przerwany przez użytkownika (${rep.bytesRead} B)" +
-                        if (downloadPath != null) " • plik w $downloadPath"
-                        else if (downloadError != null) " • błąd zapisu w Pobranych: ${downloadError.message?.take(80)}"
+                    readStatus = L10n.romAborted(rep.bytesRead) +
+                        if (downloadPath != null) " " + L10n.tr("• plik w") + " $downloadPath"
+                        else if (downloadError != null) " " + L10n.tr("• błąd zapisu w Pobranych:") + " ${downloadError.message?.take(80)}"
                         else ""
                     romResult = RomReadOutcome(
-                        title = "Odczyt ROM przerwany",
-                        message = "Odczyt został przerwany przez użytkownika.\n\nOdczytano: ${rep.bytesRead} z ${rep.totalBytes} B\nCzas: ${rep.seconds} s$extra",
+                        title = L10n.romAbortTitle(),
+                        message = L10n.romAbortMsg(rep.bytesRead, rep.totalBytes, rep.seconds, extra),
                         ok = false,
                     )
                 } else {
@@ -734,36 +736,26 @@ fun App() {
                     val csOk = cs != null && cs.ok
                     val allOk = csOk && downloadError == null
                     val csText = when {
-                        cs == null -> "Nie sprawdzono sumy kontrolnej"
-                        cs.ok -> "Suma kontrolna 0x%02X — ZGODNA ✓".format(cs.stored)
-                        else -> "BŁĄD sumy kontrolnej: zapisana 0x%02X, obliczona 0x%02X".format(cs.stored, cs.computed)
+                        cs == null -> L10n.tr("Nie sprawdzono sumy kontrolnej")
+                        cs.ok -> L10n.csOk(cs.stored)
+                        else -> L10n.csBad(cs.stored, cs.computed)
                     }
-                    readStatus = "Zgrano ROM do ${downloadPath ?: outFile.name} (${rep.seconds} s). $csText" +
-                        if (downloadError != null) " • Nie udało się zapisać w Pobranych: ${downloadError.message?.take(80)}"
+                    readStatus = L10n.romDone(downloadPath ?: outFile.name, rep.seconds, csText) +
+                        if (downloadError != null) " " + L10n.tr(" • Nie udało się zapisać w Pobranych:") + " ${downloadError.message?.take(80)}"
                         else ""
                     lastReadBackup = outFile
                     val romSizeKb = rep.totalBytes / 1024
-                    val msg = buildString {
-                        append(
-                            when {
-                                allOk -> "Wszystko OK — ROM zgrany poprawnie.\n\n"
-                                !csOk -> "ROM zgrany, ale suma kontrolna NIE zgadza się.\n\n"
-                                else -> "ROM zgrany, ale nie udało się skopiować pliku do Pobranych.\n\n"
-                            }
-                        )
-                        append("Plik: ${downloadPath ?: outFile.name}\n")
-                        append("Rozmiar: ${rep.totalBytes} B ($romSizeKb kB)\n")
-                        append("Czas: ${rep.seconds} s\n")
-                        append(csText)
-                        if (downloadError != null) {
-                            append("\n\nNie udało się zapisać kopii w Pobranych: ${downloadError.message?.take(120)}")
-                        }
+                    val copyErr = downloadError?.message?.take(120)
+                    val msg = when {
+                        allOk -> L10n.romOkMsg(downloadPath ?: outFile.name, rep.totalBytes, romSizeKb, rep.seconds, csText, copyErr)
+                        !csOk -> L10n.romCsFailMsg(downloadPath ?: outFile.name, rep.totalBytes, romSizeKb, rep.seconds, csText, copyErr)
+                        else -> L10n.romSaveTitle() + "\n\n" + (copyErr ?: "")
                     }
                     romResult = RomReadOutcome(
                         title = when {
-                            allOk -> "Odczyt ROM — wszystko OK ✓"
-                            !csOk -> "Odczyt ROM — problem z sumą kontrolną"
-                            else -> "Odczyt ROM — problem z zapisem kopii"
+                            allOk -> L10n.romOkTitle()
+                            !csOk -> L10n.romCsTitle()
+                            else -> L10n.romSaveTitle()
                         },
                         message = msg,
                         ok = allOk,
@@ -792,7 +784,7 @@ fun App() {
     fun cancelRomRead() {
         if (!readActive || readCancelReq) return
         readCancelReq = true
-        readStatus = "Anulowanie odczytu..."
+        readStatus = L10n.tr("Anulowanie odczytu...")
         AppLogger.log("ROM", "ANULOWANO przez użytkownika (etap: ${romProcedure ?: "odczyt"})")
     }
 
@@ -800,7 +792,7 @@ fun App() {
     fun cancelFlashWrite() {
         if (!flashActive || flashCancelReq) return
         flashCancelReq = true
-        flashStatus = "Anulowanie zapisu..."
+        flashStatus = L10n.tr("Anulowanie zapisu...")
         AppLogger.log("FLASH", "ANULOWANO przez użytkownika (etap: ${romProcedure ?: "zapis"})")
     }
 
@@ -810,7 +802,7 @@ fun App() {
         flashActive = true
         flashCancelReq = false
         flashProgress = 0
-        flashStatus = if (recover) "Rozpoczynam Recovery (7B)..." else "Rozpoczynam zapis..."
+        flashStatus = if (recover) L10n.tr("Rozpoczynam Recovery (7B)...") else L10n.tr("Rozpoczynam zapis...")
         // same guided security wizard as for the ROM read (recovery 7B needs no security)
         romProcedure = if (recover) null else "Nawiązuję połączenie z ECU..."
         busy = true
@@ -844,14 +836,14 @@ fun App() {
                         )
                     }
                 }
-                flashStatus = "Sukces! Zapisano ${report.blocksWritten} bloków w ${report.seconds} s." +
-                    if (report.checksumFixed) " (Suma kontrolna skorygowana)" else ""
+                flashStatus = L10n.flashOk(report.blocksWritten, report.seconds) +
+                    if (report.checksumFixed) L10n.tr(" (Suma kontrolna skorygowana)") else ""
                 AppLogger.log("FLASH", "Zapis zakończony: ${report.blocksWritten} bloków w ${report.seconds} s")
             } catch (e: InterruptedException) {
-                flashStatus = "Zapis anulowany przez użytkownika."
+                flashStatus = L10n.tr("Zapis anulowany przez użytkownika.")
                 AppLogger.log("FLASH", "Zapis anulowany przez użytkownika (procedura security)")
             } catch (e: Exception) {
-                flashStatus = "BŁĄD zapisu: ${e.message?.take(100)}"
+                flashStatus = L10n.tr("BŁĄD zapisu: ") + (e.message?.take(100) ?: "")
                 AppLogger.log("FLASH", "Błąd zapisu: ${e.message?.take(120)}")
             } finally {
                 flashActive = false
@@ -867,11 +859,11 @@ fun App() {
                 ctx = ctx,
                 file = file,
                 mime = "application/octet-stream",
-                title = "Kopia ROM motocykla (${file.name})",
-                text = "Zrzut ROM wygenerowany przez aplikację Honda Diagnostic Tool (${file.name})",
+                title = L10n.romShareTitle(file.name),
+                text = L10n.romShareText(file.name),
             )
         }.onFailure {
-            status = "Błąd udostępniania pliku: ${it.message?.take(80)}"
+            status = L10n.tr("Błąd udostępniania pliku: ") + (it.message?.take(80) ?: "")
         }
     }
 
@@ -886,14 +878,14 @@ fun App() {
                 }
                 dtcs = list
                 dtcRead = true
-                status = "DTC odczytane: ${list.size}"
+                status = L10n.dtcReadResult(list.size)
                 val rec = recorder
                 if (rec != null) {
                     rec.dtcEvents.add(DtcEvent(nowStamp(), "read", list))
                     scheduleSave(rec, if (connected) null else nowStamp(), announce = false)
                 }
             } catch (e: Exception) {
-                status = "BŁĄD DTC: ${e.message?.take(80)}"
+                status = L10n.dtcErr(e.message?.take(80) ?: "")
             } finally {
                 busy = false
             }
@@ -922,9 +914,9 @@ fun App() {
                 }
                 dtcs = list
                 dtcRead = true
-                status = "DTC skasowane; odczyt po kasowaniu: ${list.size}"
+                status = L10n.tr("DTC skasowane; odczyt po kasowaniu: ") + "${list.size}"
             } catch (e: Exception) {
-                status = "BŁĄD kasowania DTC: ${e.message?.take(80)}"
+                status = L10n.tr("BŁĄD kasowania DTC: ") + (e.message?.take(80) ?: "")
             } finally {
                 busy = false
             }
@@ -948,7 +940,7 @@ fun App() {
     fun checkUpdates(silent: Boolean, startup: Boolean = false) {
         if (updateChecking) return
         updateChecking = true
-        if (!silent) updateStatus = "Sprawdzam aktualizacje..."
+        if (!silent) updateStatus = L10n.tr("Sprawdzam aktualizacje...")
         scope.launch {
             try {
                 val info = withContext(Dispatchers.IO) {
@@ -956,9 +948,9 @@ fun App() {
                 }
                 updateInfo = info
                 if (info == null) {
-                    updateStatus = if (silent) "" else "Masz najnowszą wersję (${BuildConfig.VERSION_NAME})."
+                    updateStatus = if (silent) "" else L10n.updLatest(BuildConfig.VERSION_NAME)
                 } else {
-                    updateStatus = "Dostępna wersja ${info.version} (masz ${BuildConfig.VERSION_NAME})."
+                    updateStatus = L10n.updAvailable(info.version, BuildConfig.VERSION_NAME)
                     // Startup auto-update: open the update dialog automatically for a
                     // newer version, unless the user chose "Pomiń tę wersję" earlier.
                     if (startup && Updater.shouldPromptAtStartup(info, BuildConfig.VERSION_CODE, skippedUpdateCode)) {
@@ -967,7 +959,7 @@ fun App() {
                     }
                 }
             } catch (e: Exception) {
-                if (!silent) updateStatus = "Błąd sprawdzania: ${e.message?.take(100)}"
+                if (!silent) updateStatus = L10n.tr("Błąd sprawdzania: ") + (e.message?.take(100) ?: "")
             } finally {
                 updateChecking = false
             }
@@ -986,16 +978,16 @@ fun App() {
     fun installDownloaded() {
         val file = downloadedApk ?: return
         if (!Installer.canInstall(ctx)) {
-            updateStatus = "Zezwól na instalację z tej aplikacji, wróć i kliknij \"Zainstaluj\" ponownie."
+            updateStatus = L10n.tr("Zezwól na instalację z tej aplikacji, wróć i kliknij \"Zainstaluj\" ponownie.")
             runCatching { Installer.openInstallPermissionSettings(ctx) }
-                .onFailure { updateStatus = "Nie udało się otworzyć ustawień: ${it.message?.take(80)}" }
+                .onFailure { updateStatus = L10n.tr("Nie udało się otworzyć ustawień: ") + (it.message?.take(80) ?: "") }
             return
         }
         // Close the update dialog first so the system installer takes over cleanly
         showUpdates = false
         runCatching { Installer.installApk(ctx, file) }
             .onFailure {
-                updateStatus = "Błąd instalatora: ${it.message?.take(80)}"
+                updateStatus = L10n.tr("Błąd instalatora: ") + (it.message?.take(80) ?: "")
                 showUpdates = true
             }
     }
@@ -1010,7 +1002,7 @@ fun App() {
         }
         updateBusy = true
         updateProgress = 0
-        updateStatus = "Pobieram ${info.version}..."
+        updateStatus = L10n.updDownloading(info.version)
         scope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
@@ -1021,20 +1013,19 @@ fun App() {
                             scope.launch(Dispatchers.Main) {
                                 val p = pct.coerceIn(0, 100)
                                 updateProgress = p
-                                updateStatus = "Pobieranie $p%" +
-                                    if (total > 0) " (${done / 1048576} / ${total / 1048576} MB)" else ""
+                                updateStatus = L10n.updDownloadingPct(p, (done / 1048576).toInt(), (total / 1048576).toInt())
                             }
                         },
                     )
                 }
                 downloadedApk = file
                 updateProgress = 100
-                updateStatus = "Pobrano wersję ${info.version}. Uruchamiam instalator..."
+                updateStatus = L10n.updDownloaded(info.version)
                 AppLogger.log("UPDATE", "APK pobrany i zweryfikowany: ${file.name} (${file.length()} B), uruchamiam instalator")
                 installDownloaded()
             } catch (e: Exception) {
                 updateProgress = -1
-                updateStatus = "Błąd pobierania: ${e.message?.take(100)}"
+                updateStatus = L10n.tr("Błąd pobierania: ") + (e.message?.take(100) ?: "")
             } finally {
                 updateBusy = false
             }
@@ -1053,10 +1044,10 @@ fun App() {
                     }
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     if (granted && dev != null) {
-                        status = "Przyznano dostęp do USB — łączę z ECU..."
+                        status = L10n.tr("Przyznano dostęp do USB — łączę z ECU...")
                         connect(useSim = false, device = dev)
                     } else {
-                        status = "Odmowa dostępu do USB — nie można połączyć z kablem"
+                        status = L10n.tr("Odmowa dostępu do USB — nie można połączyć z kablem")
                     }
                 }
             }
@@ -1081,11 +1072,11 @@ fun App() {
                 when (intent?.action) {
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
                         refreshDevices()
-                        if (!connected && !busy) status = "Wykryto kabel USB — wybierz ⋮ → Połącz z ECU"
+                        if (!connected && !busy) status = L10n.tr("Wykryto kabel USB — wybierz ⋮ → Połącz z ECU")
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                         refreshDevices()
-                        if (!connected) status = "Odłączono kabel USB"
+                        if (!connected) status = L10n.tr("Odłączono kabel USB")
                     }
                 }
             }
@@ -1155,7 +1146,7 @@ fun App() {
                         // Landscape: status line + second-value selector live in the title bar
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Status: $status",
+                            L10n.tr("Status: ") + status,
                             color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -1175,10 +1166,10 @@ fun App() {
                             Text("⋮", color = Color.White, fontSize = if (landscape) 20.sp else 24.sp)
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            // 1. Połącz z ECU / Rozłącz
+                            // 1. Connect / Disconnect
                             if (!connected) {
                                 DropdownMenuItem(
-                                    text = { Text("Połącz z ECU") },
+                                    text = { Text(L10n.tr("Połącz z ECU")) },
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
@@ -1187,17 +1178,17 @@ fun App() {
                                 )
                             } else {
                                 DropdownMenuItem(
-                                    text = { Text("Rozłącz") },
+                                    text = { Text(L10n.tr("Rozłącz")) },
                                     onClick = {
                                         menuOpen = false
                                         disconnect()
                                     },
                                 )
                             }
-                            // 2. Symulator
+                            // 2. Simulator
                             if (!connected) {
                                 DropdownMenuItem(
-                                    text = { Text("Symulator") },
+                                    text = { Text(L10n.tr("Symulator")) },
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
@@ -1205,17 +1196,17 @@ fun App() {
                                     },
                                 )
                             }
-                            // 3. Ustawienia
+                            // 3. Settings
                             DropdownMenuItem(
-                                text = { Text("Ustawienia…") },
+                                text = { Text(L10n.tr("Ustawienia…")) },
                                 onClick = {
                                     menuOpen = false
                                     showSettings = true
                                 },
                             )
-                            // 4. Historia sesji
+                            // 4. Session history
                             DropdownMenuItem(
-                                text = { Text("Historia sesji…") },
+                                text = { Text(L10n.tr("Historia sesji…")) },
                                 onClick = {
                                     menuOpen = false
                                     historyMsg = ""
@@ -1223,9 +1214,9 @@ fun App() {
                                     showHistory = true
                                 },
                             )
-                            // 5. Aktualizacje
+                            // 5. Updates
                             DropdownMenuItem(
-                                text = { Text("Aktualizacje…") },
+                                text = { Text(L10n.tr("Aktualizacje…")) },
                                 onClick = {
                                     menuOpen = false
                                     showUpdates = true
@@ -1233,16 +1224,32 @@ fun App() {
                             )
                             // 6. O programie (wersja + autor + kontakt)
                             DropdownMenuItem(
-                                text = { Text("O programie…") },
+                                text = { Text(L10n.tr("O programie…")) },
                                 onClick = {
                                     menuOpen = false
                                     showAbout = true
                                 },
                             )
-                            HorizontalDivider()
-                            // Narzędzia USB
+                            // 7. Język / Language (live switch, persisted)
                             DropdownMenuItem(
-                                text = { Text("Log komunikacji") },
+                                text = {
+                                    Text(
+                                        L10n.tr("Język / Language") + ": " +
+                                            if (L10n.isEn) "English" else "Polski",
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    val next = if (L10n.isEn) "pl" else "en"
+                                    L10n.lang = next
+                                    prefs.edit().putString("lang", next).apply()
+                                    AppLogger.log("LANG", "Język/Language: $next")
+                                },
+                            )
+                            HorizontalDivider()
+                            // USB tools
+                            DropdownMenuItem(
+                                text = { Text(L10n.tr("Log komunikacji")) },
                                 onClick = {
                                     menuOpen = false
                                     appLogText = AppLogger.getRecentLog()
@@ -1251,7 +1258,7 @@ fun App() {
                             )
                             devices.forEach { dev ->
                                 DropdownMenuItem(
-                                    text = { Text("Wybierz port: ${dev.deviceName}") },
+                                    text = { Text(L10n.tr("Wybierz port: ") + dev.deviceName) },
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
@@ -1385,14 +1392,14 @@ fun App() {
             onDismiss = { showHistory = false },
             onReplay = { id ->
                 if (connected) {
-                    historyMsg = "Rozłącz się przed odtworzeniem sesji."
+                    historyMsg = L10n.tr("Rozłącz się przed odtworzeniem sesji.")
                 } else {
                     scope.launch {
                         val s = withContext(Dispatchers.IO) {
                             runCatching { sessionStore.load(id) }.getOrNull()
                         }
                         if (s == null) {
-                            historyMsg = "Nie udało się wczytać sesji #$id."
+                            historyMsg = L10n.histLoadFail(id)
                         } else {
                             startReplay(s)
                         }
@@ -1406,7 +1413,7 @@ fun App() {
                         runCatching { sessionStore.load(id) }.getOrNull()
                     }
                     if (s == null) {
-                        historyMsg = "Nie udało się wczytać sesji #$id."
+                        historyMsg = L10n.histLoadFail(id)
                     } else {
                         shareFullLog(s)
                     }
@@ -1421,10 +1428,10 @@ fun App() {
     if (showUpdates) {
         AlertDialog(
             onDismissRequest = { showUpdates = false },
-            title = { Text(if (info != null) "Dostępna aktualizacja" else "Aktualizacje") },
+            title = { Text(L10n.tr(if (info != null) "Dostępna aktualizacja" else "Aktualizacje")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Zainstalowana wersja: ${BuildConfig.VERSION_NAME}")
+                    Text(L10n.installedVersion(BuildConfig.VERSION_NAME))
                     if (updateStatus.isNotEmpty()) {
                         Text(updateStatus, style = MaterialTheme.typography.bodySmall)
                     }
@@ -1441,14 +1448,16 @@ fun App() {
                         }
                         if (skippedUpdateCode == info.versionCode) {
                             Text(
-                                "Ta wersja została pominięta — przy starcie nie będzie już proponowana.",
+                                L10n.tr("Ta wersja została pominięta — przy starcie nie będzie już proponowana."),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }
                     Text(
-                        "Źródło: http://88.156.223.110/android/ (weryfikacja SHA-256). " +
-                            "Android poprosi o zgodę na instalację nieznanej aplikacji.",
+                        L10n.tr(
+                            "Źródło: http://88.156.223.110/android/ (weryfikacja SHA-256). " +
+                                "Android poprosi o zgodę na instalację nieznanej aplikacji.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -1460,7 +1469,7 @@ fun App() {
                         enabled = !updateChecking,
                         shape = BUTTON_SHAPE,
                     ) {
-                        Text(if (updateChecking) "Sprawdzam..." else "Sprawdź aktualizacje")
+                        Text(if (updateChecking) L10n.tr("Sprawdzam...") else L10n.tr("Sprawdź aktualizacje"))
                     }
                     if (info != null) {
                         Button(
@@ -1472,9 +1481,9 @@ fun App() {
                         ) {
                             Text(
                                 when {
-                                    downloadedApk?.isFile == true -> "Zainstaluj ${info.version}"
-                                    updateBusy -> "Pobieram..."
-                                    else -> "Pobierz ${info.version}"
+                                    downloadedApk?.isFile == true -> L10n.tr("Zainstaluj ") + info.version
+                                    updateBusy -> L10n.tr("Pobieram...")
+                                    else -> L10n.tr("Pobierz ") + info.version
                                 }
                             )
                         }
@@ -1487,14 +1496,14 @@ fun App() {
                             enabled = !updateBusy,
                             shape = BUTTON_SHAPE,
                         ) {
-                            Text("Pomiń tę wersję")
+                            Text(L10n.tr("Pomiń tę wersję"))
                         }
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showUpdates = false }, shape = BUTTON_SHAPE) {
-                    Text("Zamknij")
+                    Text(L10n.tr("Zamknij"))
                 }
             },
         )
@@ -1517,7 +1526,7 @@ fun App() {
             },
             title = {
                 Text(
-                    "O programie",
+                    L10n.tr("O programie"),
                     fontSize = if (aboutLandscape) 16.sp else 20.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1533,7 +1542,7 @@ fun App() {
                         fontSize = if (aboutLandscape) 13.sp else 15.sp,
                     )
                     Text(
-                        "ID instalacji: $installId" + if (aboutIdCopied) "  (skopiowano ✓)" else "",
+                        L10n.tr("ID instalacji: ") + installId + if (aboutIdCopied) " " + L10n.tr("(skopiowano ✓)") else "",
                         fontSize = if (aboutLandscape) 11.sp else 13.sp,
                         modifier = Modifier.clickable {
                             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE)
@@ -1543,8 +1552,10 @@ fun App() {
                         },
                     )
                     Text(
-                        "Podaj ten identyfikator przy wysyłce logu — dzięki niemu dane na serwerze " +
-                            "można dopasować do Twojej aplikacji.",
+                        L10n.tr(
+                            "Podaj ten identyfikator przy wysyłce logu — dzięki niemu dane na serwerze " +
+                                "można dopasować do Twojej aplikacji.",
+                        ),
                         fontSize = if (aboutLandscape) 10.sp else 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1553,12 +1564,12 @@ fun App() {
                         fontSize = if (aboutLandscape) 12.sp else 14.sp,
                     )
                     Text(
-                        "Diagnostyka Honda VFR800F (RC79) przez Honda K-Line (kabel KKL + USB-OTG).",
+                        L10n.tr("Diagnostyka Honda VFR800F (RC79) przez Honda K-Line (kabel KKL + USB-OTG)."),
                         fontSize = if (aboutLandscape) 11.sp else 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Autor: Sylwester Kajor (Polska)",
+                        L10n.tr("Autor: Sylwester Kajor (Polska)"),
                         fontSize = if (aboutLandscape) 12.sp else 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1584,7 +1595,7 @@ fun App() {
                         shape = BUTTON_SHAPE,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                     ) {
-                        Text("🌐 Strona pobierania (Android)", fontSize = if (aboutLandscape) 12.sp else 14.sp)
+                        Text(L10n.tr("🌐 Strona pobierania (Android)"), fontSize = if (aboutLandscape) 12.sp else 14.sp)
                     }
                     TextButton(
                         onClick = {
@@ -1600,7 +1611,7 @@ fun App() {
                         Text("GitHub: sylwek1234/Honda-Diagnostic-Tool", fontSize = if (aboutLandscape) 11.sp else 13.sp)
                     }
                     Text(
-                        "Licencja: GNU GPL v3 lub nowsza (GPL-3.0-or-later).",
+                        L10n.tr("Licencja: GNU GPL v3 lub nowsza (GPL-3.0-or-later)."),
                         fontSize = if (aboutLandscape) 11.sp else 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1612,7 +1623,7 @@ fun App() {
                 }
             },
             confirmButton = {
-                Button(onClick = { showAbout = false }, shape = BUTTON_SHAPE) { Text("Zamknij") }
+                Button(onClick = { showAbout = false }, shape = BUTTON_SHAPE) { Text(L10n.tr("Zamknij")) }
             },
         )
     }
@@ -1710,12 +1721,12 @@ fun LiveTab(
         "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—"),
         "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
         "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
-        "Akumulator" to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
-        "Prędkość" to (last?.let { "${it.speed} km/h" } ?: "—"),
-        "Wtrysk" to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
-        "Zapłon" to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
-        "Paliwo" to (last?.let { "%.1f L/h".format(it.fuel) } ?: "—"),
-        "Próbki" to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
+        L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
+        L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—"),
+        L10n.tr("Wtrysk") to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
+        L10n.tr("Zapłon") to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
+        L10n.tr("Paliwo") to (last?.let { "%.1f L/h".format(it.fuel) } ?: "—"),
+        L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
     )
 
     if (landscape) {
@@ -1770,7 +1781,7 @@ fun LiveTab(
         ) {
             // -- status: up to 3 lines so long error messages stay fully visible --
             Text(
-                "Status: $status",
+                L10n.tr("Status: ") + status,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1929,9 +1940,9 @@ fun DualLiveChart(
                 if (replayActive || paused) {
                     Text(
                         when {
-                            !replayActive -> "PAUZA"
-                            replayPlaying -> "ODTWARZANIE"
-                            else -> "ODTW. PAUZA"
+                            !replayActive -> L10n.tr("PAUZA")
+                            replayPlaying -> L10n.tr("ODTWARZANIE")
+                            else -> L10n.tr("ODTW. PAUZA")
                         },
                         color = if (replayActive && replayPlaying) Color(0xFF64D2FF) else Color(0xFFFFD60A),
                         fontSize = if (fillHeight) 11.sp else 13.sp,
@@ -2215,25 +2226,25 @@ fun DtcTab(
     var showClearConfirm by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRead, enabled = connected && !busy, shape = BUTTON_SHAPE) { Text("Odczytaj DTC") }
+            Button(onClick = onRead, enabled = connected && !busy, shape = BUTTON_SHAPE) { Text(L10n.tr("Odczytaj DTC")) }
             OutlinedButton(onClick = onShare, enabled = canShare, shape = BUTTON_SHAPE) {
-                Text("Udostępnij DTC")
+                Text(L10n.tr("Udostępnij DTC"))
             }
             OutlinedButton(
                 onClick = { showClearConfirm = true },
                 enabled = connected && !busy,
                 shape = BUTTON_SHAPE,
             ) {
-                Text("Kasuj DTC...")
+                Text(L10n.tr("Kasuj DTC..."))
             }
         }
         if (dtcs.isEmpty()) {
             Text(
                 when {
-                    connected && canShare -> "Brak kodów błędów — ECU nie zgłasza usterek."
-                    connected -> "Kody błędów nie zostały jeszcze odczytane — kliknij „Odczytaj DTC”."
-                    canShare -> "Brak kodów błędów (ostatni odczyt)."
-                    else -> "Brak połączenia — połącz z ECU, aby odczytać kody błędów."
+                    connected && canShare -> L10n.tr("Brak kodów błędów — ECU nie zgłasza usterek.")
+                    connected -> L10n.tr("Kody błędów nie zostały jeszcze odczytane — kliknij „Odczytaj DTC”.")
+                    canShare -> L10n.tr("Brak kodów błędów (ostatni odczyt).")
+                    else -> L10n.tr("Brak połączenia — połącz z ECU, aby odczytać kody błędów.")
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -2257,12 +2268,14 @@ fun DtcTab(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Kasowanie DTC") },
+            title = { Text(L10n.tr("Kasowanie DTC")) },
             text = {
                 Text(
-                    "Czy na pewno skasować wszystkie zapisane błędy z pamięci ECU?\n\n" +
-                        "Tej operacji NIE można cofnąć. Kody znikną z pamięci sterownika " +
-                        "(warto wcześniej zapisać raport przyciskiem „Udostępnij DTC”).",
+                    L10n.tr(
+                        "Czy na pewno skasować wszystkie zapisane błędy z pamięci ECU?\n\n" +
+                            "Tej operacji NIE można cofnąć. Kody znikną z pamięci sterownika " +
+                            "(warto wcześniej zapisać raport przyciskiem „Udostępnij DTC”).",
+                    ),
                 )
             },
             confirmButton = {
@@ -2277,7 +2290,7 @@ fun DtcTab(
                         contentColor = Color.White,
                     ),
                 ) {
-                    Text("Kasuj błędy")
+                    Text(L10n.tr("Kasuj błędy"))
                 }
             },
             dismissButton = {

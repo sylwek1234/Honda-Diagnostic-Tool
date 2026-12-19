@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.core.Flasher
 import java.io.File
 
@@ -90,7 +91,7 @@ private fun BatteryBadge(voltage: Double?, landscape: Boolean) {
     }
     Column(horizontalAlignment = Alignment.End) {
         Text(
-            "Akumulator",
+            L10n.tr("Akumulator"),
             fontSize = if (landscape) 9.sp else 10.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -146,7 +147,7 @@ fun RomReadResultDialog(outcome: RomReadOutcome, onDismiss: () -> Unit) {
                     contentColor = Color.White,
                 ),
             ) {
-                Text("OK", fontWeight = FontWeight.Bold)
+                Text(L10n.tr("OK"), fontWeight = FontWeight.Bold)
             }
         },
     )
@@ -207,22 +208,22 @@ fun RomFlashTab(
                     stagedPath = cache.absolutePath
                     stagedName = name
                     if (bytes.size != 512 * 1024 && bytes.size != 256 * 1024 && bytes.size != 1024 * 1024) {
-                        stagedChecksumInfo = "Błąd: rozmiar pliku ${bytes.size} B (oczekiwano 512 kB / 524 288 B)"
+                        stagedChecksumInfo = L10n.stagedSizeErr(bytes.size)
                         stagedOk = false
                     } else {
                         val kb = bytes.size / 1024
                         val cs = Flasher.validateRomChecksum(bytes, Flasher.CHECKSUM_ADDRESSES[kb] ?: (bytes.size - 8))
                         if (cs.ok) {
-                            stagedChecksumInfo = "Plik prawidłowy ($kb kB, suma 0x%02X zgodna)".format(cs.stored)
+                            stagedChecksumInfo = L10n.stagedOk(kb, cs.stored)
                             stagedOk = true
                         } else {
-                            stagedChecksumInfo = "BŁĄD sumy kontrolnej: zapisana 0x%02X, obliczona 0x%02X".format(cs.stored, cs.computed)
+                            stagedChecksumInfo = L10n.stagedBad(cs.stored, cs.computed)
                             stagedOk = false
                         }
                     }
                 }
             }.onFailure {
-                stagedChecksumInfo = "Błąd odczytu pliku: ${it.message?.take(80)}"
+                stagedChecksumInfo = L10n.stagedReadErr(it.message)
                 stagedOk = false
             }
         }
@@ -247,7 +248,7 @@ fun RomFlashTab(
                 )
                 if (!landscape) {
                     Text(
-                        "Kopia ROM, zapis Flash i Recovery",
+                        L10n.tr("Kopia ROM, zapis Flash i Recovery"),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -373,12 +374,9 @@ fun RomFlashTab(
     // Dialog potwierdzenia #1
     if (showConfirmDialog) {
         CompactWarningDialog(
-            title = "Ostrzeżenie przed zapisem Flash",
-            body = "Zamierzasz zapisać plik \"$stagedName\" do pamięci ECU motocykla.\n\n" +
-                "1. Upewnij się, że motocykl ma sprawny akumulator (min. 12.5V).\n" +
-                "2. NIE rozłączaj kabla i NIE wyłączaj zapłonu w trakcie zapisu.\n\n" +
-                "Czy chcesz przejść do ostatecznego potwierdzenia?",
-            confirmLabel = "Rozumiem, dalej",
+            title = L10n.tr("Ostrzeżenie przed zapisem Flash"),
+            body = L10n.warnBody(stagedName),
+            confirmLabel = L10n.tr("Rozumiem, dalej"),
             onConfirm = {
                 showConfirmDialog = false
                 showFinalConfirmDialog = true
@@ -390,11 +388,9 @@ fun RomFlashTab(
     // Dialog ostatecznego potwierdzenia #2
     if (showFinalConfirmDialog) {
         CompactWarningDialog(
-            title = "Ostateczne potwierdzenie",
-            body = "ECU zostanie skasowane, a następnie zaprogramowane nową zawartością.\n" +
-                "Kliknij ZAPISZ FLASH, aby rozpocząć proces. Przed zapisem aplikacja " +
-                "przeprowadzi procedurę wejścia w tryb ROM (kluczyk OFF → ON).",
-            confirmLabel = "ZAPISZ FLASH",
+            title = L10n.tr("Ostateczne potwierdzenie"),
+            body = L10n.finalBody(),
+            confirmLabel = L10n.tr("ZAPISZ FLASH"),
             onConfirm = {
                 showFinalConfirmDialog = false
                 val data = stagedBytes ?: stagedPath.takeIf { it.isNotBlank() }?.let { p ->
@@ -404,7 +400,7 @@ fun RomFlashTab(
                     onStartWrite(data, stagedName, false)
                 } else {
                     stagedOk = false
-                    stagedChecksumInfo = "Wybrany plik jest niedostępny — wybierz plik ponownie."
+                    stagedChecksumInfo = L10n.tr("Wybrany plik jest niedostępny — wybierz plik ponownie.")
                 }
             },
             onDismiss = { showFinalConfirmDialog = false },
@@ -414,10 +410,9 @@ fun RomFlashTab(
     // Dialog Recovery
     if (showRecoverConfirmDialog) {
         CompactWarningDialog(
-            title = "Ratunkowe wgrywanie (Recovery 7B)",
-            body = "Ta funkcja łączy się w trybie awaryjnym (brama 7B) i wgrywa wybrany plik $stagedName.\n" +
-                "Używaj tylko wtedy, gdy ECU nie odpowiada normalnie po przerwaniu zapisu.\n\nRozpocząć?",
-            confirmLabel = "Uruchom Recovery",
+            title = L10n.tr("Ratunkowe wgrywanie (Recovery 7B)"),
+            body = L10n.recoverBody(stagedName),
+            confirmLabel = L10n.tr("Uruchom Recovery"),
             onConfirm = {
                 showRecoverConfirmDialog = false
                 val data = stagedBytes ?: stagedPath.takeIf { it.isNotBlank() }?.let { p ->
@@ -427,7 +422,7 @@ fun RomFlashTab(
                     onStartWrite(data, stagedName, true)
                 } else {
                     stagedOk = false
-                    stagedChecksumInfo = "Wybrany plik jest niedostępny — wybierz plik ponownie."
+                    stagedChecksumInfo = L10n.tr("Wybrany plik jest niedostępny — wybierz plik ponownie.")
                 }
             },
             onDismiss = { showRecoverConfirmDialog = false },
@@ -491,7 +486,7 @@ private fun CompactWarningDialog(
                 shape = BUTTON_SHAPE,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = if (landscape) 0.dp else 8.dp),
             ) {
-                Text("Anuluj", fontSize = if (landscape) 12.sp else 14.sp)
+                Text(L10n.tr("Anuluj"), fontSize = if (landscape) 12.sp else 14.sp)
             }
         },
     )
@@ -570,7 +565,7 @@ private fun ReadCard(
             )
             if (!landscape) {
                 Text(
-                    "Zrzut pamięci Flash do pliku .bin (zapis w Pobranych).",
+                    L10n.tr("Zrzut pamięci Flash do pliku .bin (zapis w Pobranych)."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -582,7 +577,7 @@ private fun ReadCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text("Rozmiar:", fontSize = if (landscape) 11.sp else 12.sp)
+                Text(L10n.tr("Rozmiar:"), fontSize = if (landscape) 11.sp else 12.sp)
                 listOf(512 to "512 kB", 256 to "256 kB", 1024 to "1 MB").forEach { (kb, label) ->
                     FilterChip(
                         selected = selectedSizeKb == kb,
@@ -614,7 +609,7 @@ private fun ReadCard(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                         modifier = Modifier.height(if (landscape) 32.dp else 36.dp),
                     ) {
-                        Text("Przerwij", fontSize = if (landscape) 12.sp else 13.sp, fontWeight = FontWeight.Bold)
+                        Text(L10n.tr("Przerwij"), fontSize = if (landscape) 12.sp else 13.sp, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Button(
@@ -625,7 +620,7 @@ private fun ReadCard(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         modifier = Modifier.weight(1f).height(if (landscape) 32.dp else 36.dp),
                     ) {
-                        Text("Zgraj ROM", fontSize = if (landscape) 12.sp else 13.sp, fontWeight = FontWeight.Bold)
+                        Text(L10n.tr("Zgraj ROM"), fontSize = if (landscape) 12.sp else 13.sp, fontWeight = FontWeight.Bold)
                     }
                     if (lastReadBackup != null) {
                         OutlinedButton(
@@ -634,7 +629,7 @@ private fun ReadCard(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier.height(if (landscape) 32.dp else 36.dp),
                         ) {
-                            Text("Udostępnij .bin", fontSize = if (landscape) 11.sp else 12.sp, maxLines = 1)
+                            Text(L10n.tr("Udostępnij .bin"), fontSize = if (landscape) 11.sp else 12.sp, maxLines = 1)
                         }
                     }
                 }
@@ -642,7 +637,8 @@ private fun ReadCard(
 
             if (readStatus.isNotBlank()) {
                 val isInstruction = readStatus.startsWith("🔑") || readStatus.startsWith("⚡")
-                val isError = readStatus.contains("BŁĄD", ignoreCase = true) || readStatus.contains("odrzucone", ignoreCase = true)
+                val isError = readStatus.contains("BŁĄD", ignoreCase = true) || readStatus.contains("ERROR", ignoreCase = true) ||
+                readStatus.contains("odrzucone", ignoreCase = true) || readStatus.contains("MISMATCH", ignoreCase = true)
                 Text(
                     readStatus,
                     fontSize = when {
@@ -695,7 +691,7 @@ private fun WriteCard(
             verticalArrangement = Arrangement.spacedBy(if (landscape) 6.dp else 8.dp),
         ) {
             Text(
-                "Wgrywanie pamięci Flash (zapis ROM)",
+                L10n.tr("Wgrywanie pamięci Flash (zapis ROM)"),
                 fontSize = if (landscape) 13.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFFF9500),
@@ -704,7 +700,7 @@ private fun WriteCard(
             )
             if (!landscape) {
                 Text(
-                    "Plik .bin z poprawną sumą kontrolną; akumulator > 12.5 V.",
+                    L10n.tr("Plik .bin z poprawną sumą kontrolną; akumulator > 12.5 V."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -723,7 +719,7 @@ private fun WriteCard(
                     modifier = Modifier.weight(1f).height(if (landscape) 32.dp else 36.dp),
                 ) {
                     Text(
-                        if (stagedName.isBlank()) "Wybierz plik .bin..." else "Zmień plik",
+                        if (stagedName.isBlank()) L10n.tr("Wybierz plik .bin...") else L10n.tr("Zmień plik"),
                         fontSize = if (landscape) 11.sp else 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -737,13 +733,13 @@ private fun WriteCard(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     modifier = Modifier.weight(1f).height(if (landscape) 32.dp else 36.dp),
                 ) {
-                    Text("Wgraj Flash", fontSize = if (landscape) 12.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(L10n.tr("Wgraj Flash"), fontSize = if (landscape) 12.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
 
             if (stagedName.isNotBlank()) {
                 Text(
-                    "Wybrany: $stagedName",
+                    L10n.tr("Wybrany: ") + stagedName,
                     fontSize = if (landscape) 11.sp else 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -772,7 +768,7 @@ private fun WriteCard(
                     fontSize = if (landscape) 11.sp else 12.sp,
                     lineHeight = if (landscape) 13.sp else 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (flashStatus.contains("BŁĄD", ignoreCase = true)) MaterialTheme.colorScheme.error
+                    color = if (flashStatus.contains("BŁĄD", ignoreCase = true) || flashStatus.contains("ERROR", ignoreCase = true)) MaterialTheme.colorScheme.error
                     else Color(0xFFFF9500),
                 )
             }
@@ -808,14 +804,14 @@ private fun RecoveryCard(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Tryb awaryjny (Recovery 7B)",
+                    L10n.tr("Tryb awaryjny (Recovery 7B)"),
                     fontSize = if (landscape) 12.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Odzyskiwanie ECU po nieudanym zapisie.",
+                    L10n.tr("Odzyskiwanie ECU po nieudanym zapisie."),
                     fontSize = if (landscape) 10.sp else 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -829,7 +825,7 @@ private fun RecoveryCard(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.height(if (landscape) 30.dp else 34.dp),
             ) {
-                Text("Recovery 7B...", fontSize = if (landscape) 11.sp else 12.sp, maxLines = 1)
+                Text("Recovery 7B...", fontSize = if (landscape) 11.sp else 12.sp, maxLines = 1) // językowo neutralne
             }
         }
     }

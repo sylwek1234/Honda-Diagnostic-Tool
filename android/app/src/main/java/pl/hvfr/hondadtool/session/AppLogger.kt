@@ -2,6 +2,7 @@ package pl.hvfr.hondadtool.session
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import pl.hvfr.hondadtool.L10n
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -120,14 +121,14 @@ object AppLogger {
             if (code in 200..299) {
                 val resp = conn.inputStream.bufferedReader().readText()
                 log("UPLOAD", "Log wysłany pomyślnie na serwer ($code): $resp")
-                "Wysłano na serwer pomyślnie ✓"
+                L10n.tr("Wysłano na serwer pomyślnie ✓")
             } else {
-                val err = "Błąd serwera HTTP $code"
+                val err = L10n.tr("Błąd serwera HTTP ") + code
                 log("UPLOAD_ERR", err)
                 err
             }
         } catch (e: Exception) {
-            val err = "Błąd wysyłania: ${e.message?.take(80)}"
+            val err = L10n.tr("Błąd wysyłania: ") + (e.message?.take(80) ?: "")
             log("UPLOAD_ERR", err)
             err
         }

@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.core
 
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.AppLogger
 import java.io.File
 import java.io.RandomAccessFile
@@ -86,7 +87,7 @@ object Flasher {
         onInstruction: (String) -> Unit,
         isCancelled: () -> Boolean,
     ): Boolean {
-        onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF)")
+        onInstruction(L10n.wizOffShort())
         var silent = 0
         var sawSilence = false
         var lastNudge = System.currentTimeMillis()
@@ -98,13 +99,13 @@ object Flasher {
                 if (sawSilence) {
                     // ECU just powered back up after going quiet = BOOT WINDOW:
                     // send the security password RIGHT NOW
-                    onInstruction("[ON] ⚡ KROK 2 z 3: ECU wykryty po wyłączeniu — wysyłam hasło security!")
+                    onInstruction(L10n.wizOnDetected())
                     val ok = securityAccess(ecu, isCancelled)
                     if (ok) {
-                        onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte")
+                        onInstruction(L10n.wizDone())
                         return true
                     }
-                    onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
+                    onInstruction(L10n.wizFailRejected())
                     return false
                 }
                 silent = 0
@@ -113,7 +114,7 @@ object Flasher {
                 if (silent >= 2) sawSilence = true // ECU went quiet (zapłon OFF)
                 if (silent >= 3) {
                     // fully powered down -> switch to the ON phase
-                    onInstruction("[ON] ⚡ KROK 2 z 3: TERAZ WŁĄCZ ZAPŁON (kluczyk ON) — nie klikaj niczego!")
+                    onInstruction(L10n.wizOnTurn())
                     Thread.sleep(1000)
                     val onDeadline = System.currentTimeMillis() + 30000
                     while (System.currentTimeMillis() < onDeadline) {
@@ -122,26 +123,26 @@ object Flasher {
                         if (wokeOn) {
                             val ok = securityAccess(ecu, isCancelled)
                             if (ok) {
-                                onInstruction("[DONE] 🔓 KROK 3 z 3: ODBLOKOWANO — hasło przyjęte")
+                                onInstruction(L10n.wizDone())
                                 return true
                             }
-                            onInstruction("[FAIL] ECU odpowiedziało, ale hasło odrzucone — spróbuj ponownie (kluczyk OFF/ON).")
+                            onInstruction(L10n.wizFailRejected())
                             return false
                         }
                         Thread.sleep(300)
                     }
-                    onInstruction("[FAIL] Przekroczono limit czasu na włączenie zapłonu (30 s).")
+                    onInstruction(L10n.wizFailOnTimeout())
                     return false
                 }
             }
             if (silent == 0 && System.currentTimeMillis() - lastNudge > 8000) {
                 lastNudge = System.currentTimeMillis()
-                onInstruction("[OFF] Wciąż czekam na wyłączenie zapłonu (kluczyk OFF)...")
+                onInstruction(L10n.wizOffNudge())
             }
             Thread.sleep(300)
         }
 
-        onInstruction("[FAIL] Nie wykryto wyłączenia zapłonu (ECU nadal odpowiada). Spróbuj ponownie.")
+        onInstruction(L10n.wizFailNoOff())
         return false
     }
 
@@ -197,7 +198,7 @@ object Flasher {
             // show the key-cycle step IMMEDIATELY — the Keihin ECU accepts the
             // password only in the boot window, so the user must start the
             // key cycle right away (the in-session attempts below just fail fast)
-            onInstruction?.invoke("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
+            onInstruction?.invoke(L10n.wizOffWait())
             secOk = securityAccess(ecu, isCancelled)
             if (isCancelled()) {
                 AppLogger.log("ROM", "Procedura security anulowana przez użytkownika (faza startowa)")
@@ -226,9 +227,7 @@ object Flasher {
             if (!secOk) {
                 // never read without security — it only wastes ~7 s and confuses
                 // the user; the caller retries the whole procedure instead
-                throw IllegalStateException(
-                    "[FAIL] Nie udało się odblokować Security Access — spróbuj ponownie (kluczyk OFF na 5 s, potem ON)",
-                )
+                throw IllegalStateException(L10n.secFailThrow())
             }
 
             // Windows reference sequence: right after the handshake ("I am" /
@@ -275,7 +274,7 @@ object Flasher {
                         curChunk = chunkNow - 1
                         continue
                     }
-                    throw IllegalStateException("ECU przesłał za mało bajtów: ${raw.size} < $chunkNow")
+                    throw IllegalStateException(L10n.ecuShortErr(raw.size, chunkNow))
                 }
 
                 val payload = raw.copyOfRange(raw.size - chunkNow, raw.size)
@@ -354,7 +353,7 @@ object Flasher {
         }
 
         step(byteArrayOf(0x01, 0x01, 0x00))
-        onStatus?.invoke("Kasowanie: czekam ${waitSeconds.toInt()} s...")
+        onStatus?.invoke(L10n.eraseWait(waitSeconds.toInt()))
         Thread.sleep((waitSeconds * 1000).toLong())
         step(byteArrayOf(0x01, 0x02))
         step(byteArrayOf(0x01, 0x03, 0x00, 0x00))
@@ -365,7 +364,7 @@ object Flasher {
         step(byteArrayOf(0x01, 0x01, 0x01))
         step(byteArrayOf(0x01, 0x04, 0xFF.toByte()))
         step(byteArrayOf(0x01, 0x01, 0x00))
-        onStatus?.invoke("Kasowanie: potwierdzenie...")
+        onStatus?.invoke(L10n.eraseConfirm())
         while (true) {
             val r = link.sendRequest(WRITE_TYPE, byteArrayOf(0x01, 0x05), retriesOverride = 3, timeoutOverrideMs = 2000)
             if (r.rdata.size > 1 && r.rdata[1] == 0x00.toByte()) {
@@ -394,7 +393,7 @@ object Flasher {
 
             val result = link.sendRequest(WRITE_TYPE, payload, retriesOverride = 3, timeoutOverrideMs = 2000)
             if (result.raw.getOrNull(1)?.toInt() != 5) {
-                throw IllegalStateException("Błąd zapisu bloku $i/$nBlocks: ECU odrzucił ramkę")
+                throw IllegalStateException(L10n.writeBlockedErr(i, nBlocks))
             }
             if (i % 2 == 0) {
                 link.sendRequest(WRITE_TYPE, byteArrayOf(0x01, 0x08), retriesOverride = 2, timeoutOverrideMs = 2000)
@@ -433,7 +432,7 @@ object Flasher {
         val romSize = romSizeKb * 1024
         val checksumAddress = CHECKSUM_ADDRESSES[romSizeKb] ?: (romSize - 8)
         if (binBytes.size != romSize) {
-            throw IllegalArgumentException("Rozmiar pliku ${binBytes.size} B różni się od wymaganego $romSize B")
+            throw IllegalArgumentException(L10n.badSizeErr(binBytes.size, romSize))
         }
 
         val cs = validateRomChecksum(binBytes, checksumAddress)
@@ -441,7 +440,7 @@ object Flasher {
         var checksumFixed = false
         if (!cs.ok) {
             if (!fixChecksum) {
-                throw IllegalStateException("Błąd sumy kontrolnej: zapisana 0x%02X, wyliczona 0x%02X".format(cs.stored, cs.computed))
+                throw IllegalStateException(L10n.csFileErr(cs.stored, cs.computed))
             }
             val copy = binBytes.copyOf()
             copy[checksumAddress] = cs.computed.toByte()
@@ -454,7 +453,7 @@ object Flasher {
         // window), so guide the user through the key cycle. Recovery (7B)
         // enters the emergency session instead and needs no security.
         if (!recoverInit && onInstruction != null) {
-            onInstruction("[OFF] 🔑 KROK 1 z 3: TERAZ WYŁĄCZ ZAPŁON (kluczyk OFF) i czekaj...")
+            onInstruction(L10n.wizOffWait())
         }
         ecu.ensureAwake()
         if (isCancelled()) {
@@ -488,9 +487,7 @@ object Flasher {
                 throw InterruptedException("Zapis anulowany przez użytkownika")
             }
             if (!secOk) {
-                throw IllegalStateException(
-                    "[FAIL] Nie udało się odblokować Security Access — spróbuj ponownie (kluczyk OFF na 5 s, potem ON)",
-                )
+                throw IllegalStateException(L10n.secFailThrow())
             }
             AppLogger.log("FLASH", "Security OK — inicjalizacja zapisu flash")
         }
@@ -503,7 +500,7 @@ object Flasher {
 
         val started = System.currentTimeMillis()
         var writeStartMs = 0L
-        onStatus?.invoke(if (recoverInit) "Tryb awaryjny (7B)..." else "Inicjalizacja zapisu...", 0, 100)
+        onStatus?.invoke(if (recoverInit) L10n.flashRecoverStart() else L10n.flashInitStart(), 0, 100)
         if (recoverInit) {
             doInitRecover(ecu)
         } else {
@@ -515,19 +512,19 @@ object Flasher {
         }
 
         writeStartMs = System.currentTimeMillis()
-        onStatus?.invoke("Zapisywanie bloków ROM...", 10, 100)
+        onStatus?.invoke(L10n.writeBlocksStart(), 10, 100)
         writeBlocks(ecu, image) { done, total ->
             val elapsed = maxOf((System.currentTimeMillis() - writeStartMs) / 1000.0, 0.001)
             val rate = done / elapsed
             val etaSec = if (rate > 0) ((total - done) / rate).toInt() else 0
             val pct = 10 + (done * 88 / total)
             val etaText = if (etaSec > 60) "%dm %02ds".format(etaSec / 60, etaSec % 60) else "${etaSec}s"
-            onStatus?.invoke("Zapis bloku $done z $total ($pct%) • ETA: $etaText", pct, 100)
+            onStatus?.invoke(L10n.flashStage(done, total, pct, etaSec), pct, 100)
         }
 
-        onStatus?.invoke("Finalizacja zapisu...", 98, 100)
+        onStatus?.invoke(L10n.flashFinish(), 98, 100)
         doPostWrite(ecu)
-        onStatus?.invoke("Zakończono pomyślnie!", 100, 100)
+        onStatus?.invoke(L10n.flashDone(), 100, 100)
 
         val seconds = (System.currentTimeMillis() - started) / 1000.0
         return WriteReport(image.size / 128, seconds, checksumFixed)

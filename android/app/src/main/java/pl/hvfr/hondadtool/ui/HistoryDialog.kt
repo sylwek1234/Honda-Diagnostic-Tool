@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.SessionMeta
 
 /**
@@ -69,7 +70,7 @@ fun HistoryDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                "Historia sesji",
+                                L10n.tr("Historia sesji"),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -91,7 +92,7 @@ fun HistoryDialog(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier.height(34.dp),
                         ) {
-                            Text("Zamknij", fontSize = 13.sp)
+                            Text(L10n.tr("Zamknij"), fontSize = 13.sp)
                         }
                     }
                 }
@@ -117,7 +118,7 @@ fun HistoryDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "Brak zapisanych sesji.\nSesje zapisują się automatycznie po połączeniu z motocyklem lub symulatorem.",
+                            L10n.tr("Brak zapisanych sesji.\nSesje zapisują się automatycznie po połączeniu z motocyklem lub symulatorem."),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -156,11 +157,10 @@ fun HistoryDialog(
     pendingDelete?.let { s ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Usunąć sesję?") },
+            title = { Text(L10n.tr("Usunąć sesję?")) },
             text = {
                 Text(
-                    "Sesja #${s.id} (${s.started}, próbki: ${s.sampleCount}) zostanie " +
-                        "nieodwracalnie usunięta z pamięci telefonu, razem z logiem tekstowym.",
+                    L10n.histDeleteConfirm(s.id, s.started, s.sampleCount),
                 )
             },
             confirmButton = {
@@ -175,11 +175,11 @@ fun HistoryDialog(
                         contentColor = Color.White,
                     ),
                 ) {
-                    Text("Usuń")
+                    Text(L10n.tr("Usuń"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }, shape = btnShape) { Text("Anuluj") }
+                TextButton(onClick = { pendingDelete = null }, shape = btnShape) { Text(L10n.tr("Anuluj")) }
             },
         )
     }
@@ -208,14 +208,14 @@ private fun SessionRow(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                s.label.ifBlank { "Sesja" },
+                s.label.ifBlank { L10n.tr("Sesja") },
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = if (s.label.contains("SYMULATOR", ignoreCase = true)) Color(0xFF0A84FF)
                 else Color(0xFF30D158),
             )
             Text(
-                "${s.started} → ${s.ended ?: "w toku"}",
+                "${s.started} → ${s.ended ?: L10n.tr("w toku")}",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -228,13 +228,13 @@ private fun SessionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Próbki: ${s.sampleCount}",
+                L10n.histSamples(s.sampleCount),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text("•", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
             Text(
-                "Błędy DTC: ${s.dtcCount}",
+                L10n.histDtc(s.dtcCount),
                 fontSize = 12.sp,
                 color = if (s.dtcCount > 0) Color(0xFFFF453A) else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (s.dtcCount > 0) FontWeight.Bold else FontWeight.Normal,
@@ -266,7 +266,7 @@ private fun SessionRow(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1.2f).height(34.dp),
             ) {
-                Text("▶ Odtwórz", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(L10n.tr("▶ Odtwórz"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
 
             OutlinedButton(
@@ -275,7 +275,7 @@ private fun SessionRow(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(34.dp),
             ) {
-                Text("Udostępnij", fontSize = 12.sp, maxLines = 1)
+                Text(L10n.tr("Udostępnij"), fontSize = 12.sp, maxLines = 1)
             }
 
             OutlinedButton(
@@ -284,7 +284,7 @@ private fun SessionRow(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(0.95f).height(34.dp),
             ) {
-                Text("Log sesji", fontSize = 12.sp, maxLines = 1)
+                Text(L10n.tr("Log sesji"), fontSize = 12.sp, maxLines = 1)
             }
 
             OutlinedButton(

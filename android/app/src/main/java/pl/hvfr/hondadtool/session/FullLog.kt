@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.session
 
+import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.core.DtcDb
 import java.io.File
 import java.util.Locale
@@ -83,13 +84,13 @@ object FullLog {
 object DtcReport {
     fun build(dtcs: List<Int>, appVersion: String, generated: String): String {
         val sb = StringBuilder()
-        sb.appendLine("Honda Diagnostic Tool v$appVersion - odczyt błędów DTC")
-        sb.appendLine("Wygenerowano: $generated")
+        sb.appendLine(L10n.shareDtcTitle(appVersion, generated))
+        sb.appendLine(L10n.shareGenerated(generated))
         sb.appendLine("-".repeat(64))
         if (dtcs.isEmpty()) {
-            sb.appendLine("Odczyt DTC: brak zapisanych błędów ✓")
+            sb.appendLine(L10n.shareDtcNone())
         } else {
-            sb.appendLine("Odczyt DTC — kody błędów (${dtcs.size}):")
+            sb.appendLine(L10n.shareDtcCodes(dtcs.size))
             for (code in dtcs) {
                 sb.appendLine("  0x%02X (%d) — %s".format(code, code, DtcDb.describe(code)))
             }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import pl.hvfr.hondadtool.L10n
 
 /**
  * Settings dialog for auto-saving sessions, text logs and adapter echo mode.
@@ -46,7 +47,7 @@ fun SettingsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Text(
-                "Ustawienia",
+                L10n.tr("Ustawienia"),
                 fontSize = if (landscape) 16.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -57,22 +58,22 @@ fun SettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else 14.dp),
             ) {
                 SettingRow(
-                    label = "Zapisuj sesje (.hvfr)",
-                    description = "Automatycznie zapisuje próbki i DTC do historii z możliwością odtworzenia i udostępnienia.",
+                    label = L10n.tr("Zapisuj sesje (.hvfr)"),
+                    description = L10n.tr("Automatycznie zapisuje próbki i DTC do historii z możliwością odtworzenia i udostępnienia."),
                     checked = saveSessions,
                     onChange = onSaveSessionsChange,
                     landscape = landscape,
                 )
                 SettingRow(
-                    label = "Zapisuj pełny log tekstowy",
-                    description = "Tworzy czytelny plik .txt z każdą próbką i zdarzeniem DTC gotowy do wysłania.",
+                    label = L10n.tr("Zapisuj pełny log tekstowy"),
+                    description = L10n.tr("Tworzy czytelny plik .txt z każdą próbką i zdarzeniem DTC gotowy do wysłania."),
                     checked = saveLogs,
                     onChange = onSaveLogsChange,
                     landscape = landscape,
                 )
                 SettingRow(
-                    label = "Echo adaptera KKL (odbicie TX)",
-                    description = "Domyślnie włączone (aplikacja najpierw odrzuca echo nadanej ramki, jak w kablach VAG KKL). Wyłącz, jeśli używasz adaptera z separacją linii.",
+                    label = L10n.tr("Echo adaptera KKL (odbicie TX)"),
+                    description = L10n.tr("Domyślnie włączone (aplikacja najpierw odrzuca echo nadanej ramki, jak w kablach VAG KKL). Wyłącz, jeśli używasz adaptera z separacją linii."),
                     checked = echoMode,
                     onChange = onEchoModeChange,
                     landscape = landscape,
@@ -81,7 +82,7 @@ fun SettingsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, shape = btnShape) {
-                Text("Zamknij", fontSize = if (landscape) 12.sp else 14.sp)
+                Text(L10n.tr("Zamknij"), fontSize = if (landscape) 12.sp else 14.sp)
             }
         },
     )

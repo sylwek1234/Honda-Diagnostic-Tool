@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import pl.hvfr.hondadtool.L10n
 
 /** Fullscreen diagnostic log viewer with upload to server, share and copy buttons. */
 @Composable
@@ -61,7 +62,7 @@ fun AppLogDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                "Log diagnostyczny",
+                                L10n.tr("Log diagnostyczny"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -75,7 +76,7 @@ fun AppLogDialog(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                 modifier = Modifier.height(34.dp),
                             ) {
-                                Text("Wyślij na serwer", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(L10n.tr("Wyślij na serwer"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Row(
@@ -88,13 +89,13 @@ fun AppLogDialog(
                             OutlinedButton(
                                 onClick = {
                                     clipboardManager.setText(AnnotatedString(logText))
-                                    Toast.makeText(ctx, "Skopiowano do schowka", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(ctx, L10n.tr("Skopiowano do schowka"), Toast.LENGTH_SHORT).show()
                                 },
                                 shape = btnShape,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                 modifier = Modifier.weight(1f).height(34.dp),
                             ) {
-                                Text("Kopiuj", fontSize = 12.sp)
+                                Text(L10n.tr("Kopiuj"), fontSize = 12.sp)
                             }
                             OutlinedButton(
                                 onClick = onShare,
@@ -102,7 +103,7 @@ fun AppLogDialog(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                 modifier = Modifier.weight(1f).height(34.dp),
                             ) {
-                                Text("Udostępnij", fontSize = 12.sp)
+                                Text(L10n.tr("Udostępnij"), fontSize = 12.sp)
                             }
                             Button(
                                 onClick = onDismiss,
@@ -114,7 +115,7 @@ fun AppLogDialog(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                 modifier = Modifier.weight(1f).height(34.dp),
                             ) {
-                                Text("Zamknij", fontSize = 12.sp)
+                                Text(L10n.tr("Zamknij"), fontSize = 12.sp)
                             }
                         }
                     }
@@ -165,7 +166,7 @@ fun AppLogDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onClear) {
-                        Text("Wyczyść log", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        Text(L10n.tr("Wyczyść log"), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
                 }
             }
