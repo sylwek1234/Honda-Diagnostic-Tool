@@ -72,5 +72,7 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
 - Menu i historia (0.9.81): sesje symulatora nie trafiają do Historii sesji; „Historia sesji…”
   przed „Aktualizacje…” w menu; usunięte pozycje „Log sesji” (pełny log jest w Historii)
   i „Odśwież listę USB” (automatyczne odświeżanie).
+- Nowe logo (0.9.82): ikona aplikacji = emblemat skrzydła Honda (legacy PNG + adaptive icon
+  z radialnym gradientem); logo także w menu ⋮ → „O programie…”.
 
 GPL-3.0-or-later.

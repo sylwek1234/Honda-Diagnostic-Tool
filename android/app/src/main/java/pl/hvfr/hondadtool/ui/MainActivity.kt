@@ -15,6 +15,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,7 @@ import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
+import pl.hvfr.hondadtool.R
 import pl.hvfr.hondadtool.session.AppLogger
 import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
@@ -1493,6 +1496,13 @@ fun App() {
             onDismissRequest = { showAbout = false },
             modifier = Modifier.fillMaxWidth(0.94f),
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            icon = {
+                Image(
+                    painter = painterResource(R.drawable.honda_logo),
+                    contentDescription = "Logo Honda",
+                    modifier = Modifier.size(if (aboutLandscape) 44.dp else 60.dp),
+                )
+            },
             title = {
                 Text(
                     "O programie",

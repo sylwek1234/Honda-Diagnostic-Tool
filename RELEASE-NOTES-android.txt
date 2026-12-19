@@ -1,13 +1,8 @@
-Wersja 0.9.81 (porzadki w menu + historia bez symulatora):
-- Sesje SYMULATORA nie sa juz zapisywane w Historii sesji — historia zbiera wylacznie
-  sesje z realnego polaczenia USB/ECU (istniejace wpisy symulatora trzeba usunac
-  przyciskiem kosza w Historii sesji).
-- Menu uporzadkowane:
-  * „Historia sesji…” przeniesione PRZED „Aktualizacje…”,
-  * usuniete „Log sesji” (duplikat — pelny log kazdej zapisanej sesji jest przy jej
-    wpisie w Historii sesji; pozycja w menu udostepniala log tylko biezacej sesji),
-  * usuniete „Odswiez liste USB” (lista odswieza sie automatycznie przy starcie
-    oraz po podlaczeniu/odlaczeniu kabla).
-- Kolejnosc menu: Polacz z ECU/Rozlacz, Symulator, Ustawienia…, Historia sesji…,
-  Aktualizacje…, O programie…, —, Log komunikacji, Wybierz port: …
+Wersja 0.9.82 (nowe logo aplikacji Honda):
+- Ikona aplikacji podmieniona na przeslane logo — emblemat skrzydla Honda z napisem
+  HONDA na czerwonym kafelu z radialnym gradientem i srebrna obwodka:
+  * ikony legacy (mipmap PNG 48-192 px) dla Androida 7.x,
+  * adaptive icon (API 26+): warstwa tla = czerwony gradient radialny (probkowany
+    z logo), warstwa pierwsza = emblemat w strefie bezpiecznej maski.
+- Logo widoczne takze w menu ⋮ → „O programie…” nad tytulem okna.
 - Testy: 37/37.
