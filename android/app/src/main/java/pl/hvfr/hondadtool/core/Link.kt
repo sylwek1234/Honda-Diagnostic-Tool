@@ -49,6 +49,7 @@ class KLineLink(
         data: ByteArray = ByteArray(0),
         retriesOverride: Int? = null,
         timeoutOverrideMs: Int? = null,
+        logFrames: Boolean = true,
     ): RequestResult {
         val retries = retriesOverride ?: retries
         val timeoutMs = timeoutOverrideMs ?: responseTimeoutMs
@@ -62,7 +63,7 @@ class KLineLink(
             transport.write(msg)
             txCount += msg.size
             onFrame?.invoke("tx", msg)
-            AppLogger.log("TX", Frames.hexdump(msg))
+            if (logFrames) AppLogger.log("TX", Frames.hexdump(msg))
 
             // one shared deadline for echo + header + rest of the frame
             val deadline = System.currentTimeMillis() + timeoutMs
@@ -87,7 +88,7 @@ class KLineLink(
                 AppLogger.log("RX_ERR", "Brak nagłówka odpowiedzi (deadline)")
                 return@repeat
             }
-            AppLogger.log("RX_HEAD", Frames.hexdump(head))
+            if (logFrames) AppLogger.log("RX_HEAD", Frames.hexdump(head))
             val rmtype = head.copyOfRange(0, typeLen)
             val length = head[typeLen].toInt() and 0xFF
             // NOTE: the response TYPE header is NOT validated - Honda's
@@ -110,7 +111,7 @@ class KLineLink(
             val frame = head + rest
             rxCount += frame.size
             onFrame?.invoke("rx", frame)
-            AppLogger.log("RX", Frames.hexdump(frame))
+            if (logFrames) AppLogger.log("RX", Frames.hexdump(frame))
             if (!Frames.validateFrame(frame)) {
                 lastError = ChecksumError("błędna suma kontrolna: ${Frames.hexdump(frame)}")
                 AppLogger.log("RX_ERR", "Błędna suma kontrolna ramki: ${Frames.hexdump(frame)}")

@@ -1,11 +1,10 @@
-Wersja 0.9.71 (NAPRAWA GŁÓWNA odczytu ROM + usunięcie restartu procedury):
-- ZNALEZIONY BŁĄD RAMKI ODCZYTU FLASH: aplikacja wysyłała 5 bajtów danych
-  (82 82 00 | 0A | 00 00 00 00 0C), a Windows wzorcowo wysyła 4 bajty
-  (82 82 00 | 09 | 00 00 00 0C) — zbędne zero powodowało, że ECU po cichu
-  ignorował KAŻDĄ ramkę odczytu (dlatego po przyjętym haśle była cisza)
-- ramka odczytu zbudowana teraz 1:1 jak w Windows (4 bajty: addr>>16, addr lo, addr hi, chunk)
-- USUNIĘTY restart procedury: po błędzie odczytu aplikacja NIE zaczyna już
-  od nowa cyklu kluczyka (nie ponawia security/wake) — pokazuje błąd i kończy
-- usunięte zbędne ponowne wchodzenie w sesję diagnostyczną po security
-  (Windows czyta flash bezpośrednio po handshake "I am"/"Fin.")
-- nowy test regresyjny ramki odczytu (FlasherTest) — 33 testy JVM
+Wersja 0.9.72 (log pełnej procedury ROM — koniec z gubieniem logu po odczycie):
+- „Wyślij log" wysyła teraz OSTATNIE 1 MB pliku app_debug.log z dysku (zamiast
+  bufora pamięci 500 linii, który live polling zapełniał w ~24 s i wypychał całą
+  procedurę ROM — dlatego log z udanego zgrania zawierał tylko ramki live)
+- podczas masowego odczytu flash (82 82) log nie zapisuje już każdej ramki TX/RX
+  (to było ~13 MB i ~260 tys. linii na jeden dump) — tylko błędy, kamienie
+  milowe co 64 KiB, start security, podsumowanie i wynik z sumą kontrolną
+- rozszerzony bufor podglądu „Log komunikacji" z 500 do 2000 linii
+- w logu są teraz jawne wpisy [ROM]: „Security OK — start odczytu flash",
+  „Odczyt ROM: X%", „Koniec odczytu: ... checksum OK/BŁĄD ...", „Wynik: ..."

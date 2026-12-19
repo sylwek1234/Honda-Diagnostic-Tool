@@ -202,6 +202,7 @@ object Flasher {
 
             // Windows reference sequence: right after the handshake ("I am" /
             // "Fin.") the ECU accepts flash reads — no extra session re-enter.
+            AppLogger.log("ROM", "Security OK — start odczytu flash (${romSizeKb} kB, chunk=$chunk)")
         }
 
         val started = System.currentTimeMillis()
@@ -209,6 +210,7 @@ object Flasher {
         var aborted = false
         var addr = startOffset
         var curChunk = chunk
+        var nextLogAddr = startOffset + 65536
 
         outFile.parentFile?.mkdirs()
         val raf = RandomAccessFile(outFile, "rw")
@@ -226,7 +228,9 @@ object Flasher {
                 val data = flashReadData(addr, chunkNow)
 
                 val result = ecu.link.sendRequest(
-                    FLASH_READ_TYPE, data, retriesOverride = retries, timeoutOverrideMs = 1000,
+                    FLASH_READ_TYPE, data,
+                    retriesOverride = retries, timeoutOverrideMs = 1000,
+                    logFrames = false,   // bulk read: keep the log readable
                 )
 
                 val raw = result.rdata
@@ -247,6 +251,11 @@ object Flasher {
                 val etaSec = if (rate > 0) ((romSize - addr) / rate).toInt() else 0
                 val pct = (addr * 100L / romSize).toInt().coerceIn(0, 100)
 
+                if (addr >= nextLogAddr || addr >= romSize) {
+                    nextLogAddr += 65536
+                    AppLogger.log("ROM", "Odczyt ROM: $pct% (${addr - startOffset} / ${romSize - startOffset} B)")
+                }
+
                 if (onProgress != null && onProgress(addr, romSize, pct, etaSec)) {
                     aborted = true
                 }
@@ -263,6 +272,15 @@ object Flasher {
                 csResult = validateRomChecksum(bytes, checksumAddress)
             }
         }
+
+        val csLog = if (csResult != null) {
+            "checksum ${if (csResult.ok) "OK" else "BŁĄD"} (zapisana 0x%02X, obliczona 0x%02X)".format(csResult.stored, csResult.computed)
+        } else "bez weryfikacji sumy"
+        AppLogger.log(
+            "ROM",
+            "Koniec odczytu: ${addr - startOffset} / ${romSize - startOffset} B w %.1f s, aborted=$aborted, $csLog"
+                .format(seconds),
+        )
 
         return ReadReport(
             path = outFile.absolutePath,

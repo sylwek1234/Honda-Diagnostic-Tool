@@ -15,7 +15,10 @@ import java.util.Locale
  */
 object AppLogger {
     private val buffer = mutableListOf<String>()
-    private const val MAX_MEMORY_LINES = 500
+    private const val MAX_MEMORY_LINES = 2000
+    /** Upload the tail of the on-disk log (covers the whole ROM procedure);
+     *  the in-memory buffer alone is far too small during live polling. */
+    private const val MAX_UPLOAD_BYTES = 1024 * 1024
     private var logFile: File? = null
     const val UPLOAD_URL = "http://88.156.223.110/android/upload_log.php"
 
@@ -51,6 +54,27 @@ object AppLogger {
     @Synchronized
     fun getLogFile(): File? = logFile
 
+    /** Full-disk tail (up to [MAX_UPLOAD_BYTES]) for diagnostics upload. */
+    @Synchronized
+    fun getUploadText(): String {
+        val f = logFile
+        if (f != null && f.isFile && f.length() > 0L) {
+            val res = runCatching {
+                java.io.RandomAccessFile(f, "r").use { raf ->
+                    val len = raf.length()
+                    val start = maxOf(0L, len - MAX_UPLOAD_BYTES)
+                    raf.seek(start)
+                    val bytes = ByteArray((len - start).toInt())
+                    raf.readFully(bytes)
+                    val s = String(bytes, Charsets.UTF_8)
+                    if (start > 0L) s.substringAfter('\n', s) else s
+                }
+            }.getOrNull()
+            if (!res.isNullOrBlank()) return res
+        }
+        return getRecentLog()
+    }
+
     @Synchronized
     fun clear() {
         buffer.clear()
@@ -62,7 +86,7 @@ object AppLogger {
      * Returns a status message string for the UI.
      */
     suspend fun uploadToServer(): String = withContext(Dispatchers.IO) {
-        val text = getRecentLog()
+        val text = getUploadText()
         try {
             val conn = (URL(UPLOAD_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

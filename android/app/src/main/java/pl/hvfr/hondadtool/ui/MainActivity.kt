@@ -666,8 +666,10 @@ fun App() {
                     readStatus = "Zgrano ROM do ${outFile.name} (${rep.seconds} s). $csText"
                     lastReadBackup = outFile
                 }
+                AppLogger.log("ROM", "Wynik: $readStatus")
             } catch (e: Exception) {
                 readStatus = "BŁĄD odczytu: ${e.message?.take(100)}"
+                AppLogger.log("ROM", "Błąd procedury odczytu: ${e.message?.take(120)}")
             } finally {
                 readActive = false
                 busy = false
