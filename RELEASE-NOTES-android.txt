@@ -1,11 +1,6 @@
-Wersja 0.9.92 (ekran live: nowa kolejność parametrów, spalanie L/100, wybór lewej wartości wykresu):
-- Parametry live: RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon, potem ECT, IAT,
-  Akumulator, Paliwo (L/h), Spalanie (L/100) i Próbki.
-- Dodany parametr Spalanie L/100 (liczony z chwilowego zużycia L/h i prędkości;
-  przy postoju pokazuje „—”).
-- Usunięty licznik próbek spod wykresu (dół po lewej) — liczba próbek zostaje
-  w parametrach („Próbki”).
-- Wykres: można teraz wybrać zarówno wartość po LEWEJ stronie (czerwona oś,
-  domyślnie RPM), jak i po prawej (niebieska oś) — osobne selektory w pasku
-  górnym (poziom) i nad wykresem (pion).
+Wersja 0.9.93 (naprawa bledu uruchamiania z 0.9.92):
+- 0.9.92 nie uruchamiala sie na telefonie — przy rysowaniu lewej osi wykresu
+  live formatowanie etykiety ("%.%df") rzucalo wyjatek IllegalFormat/UnknownFormat.
+- Poprawione formatowanie osi lewej: "%.Nf" z liczba miejsc po przecinku wybranej
+  wartosci (RPM 0 miejsc, Akumulator 1 miejsce itd.); os prawa bez zmian.
 - Testy: 37/37.

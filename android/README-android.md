@@ -93,6 +93,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Ekran live (0.9.92): kolejnosc parametrow RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon,
   ECT, IAT, Akumulator, Paliwo, Spalanie L/100, Próbki; usuniety licznik probek pod
   wykresem; wybieralna lewa (domyslnie RPM) i prawa wartosc wykresu.
+  Poprawka (0.9.93): naprawione formatowanie etykiet lewej osi wykresu (crash przy
+  starcie w 0.9.92).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

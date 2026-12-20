@@ -2013,7 +2013,7 @@ fun DualLiveChart(
                     for (i in 4 downTo 0) {
                         val v = leftMetric.yMin + (leftMetric.yMax - leftMetric.yMin) * (i / 4f)
                         Text(
-                            "%.%df".format(leftMetric.decimals, v),
+                            "%.${leftMetric.decimals}f".format(v),
                             color = RPM_COLOR,
                             fontSize = 10.sp,
                         )
