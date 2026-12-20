@@ -1,9 +1,10 @@
-Wersja 0.9.99 (auto-rozłączenie po utracie ECU w trybie live):
-- Live: po 5 kolejnych nieudanych odczytach aplikacja sama się rozłącza,
-  zapisuje sesję i pokazuje status „Utracono połączenie z ECU — sprawdź kabel"
-  (wcześniej czekała po cichu na ręczne rozłączenie).
-- Motywacja: analiza sesji 1797774097578 (0.9.95) — po wypięciu kabla USB przez
-  ostatnie 21 s nie płynęły dane i nie było żadnego komunikatu.
-- Pojedyncze błędy odczytu nadal są wchłaniane (licznik kasuje się po udanym
-  odczycie) — rozłącza dopiero seria 5 błędów z rzędu.
+Wersja 0.9.100 (status po auto-rozłączeniu dopasowany do workflow):
+- Poprawka komunikatu z 0.9.99: przy auto-rozłączeniu status teraz brzmi
+  „ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana" — bo wyłączenie
+  zapłonu na koniec jazdy to normalne zakończenie sesji (telefon pod siedzeniem),
+  a nie usterka kabla.
+- Działanie bez zmian: po 5 kolejnych nieudanych odczytach auto-rozłączenie
+  z zapisem sesji. Wyłączenie zapłonu = aplikacja sama się rozłącza i zapisuje —
+  wystarczy otworzyć siedzenie i wyjąć telefon.
+- Bezpieczne przy ROM/flash (procedury trzymają mutex, pętla live ich nie przerywa).
 - Testy: 46/46.

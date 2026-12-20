@@ -487,7 +487,7 @@ fun App() {
                                             "CONN_ERR",
                                             "Utracono połączenie z ECU (5 kolejnych błędów odczytu) — auto-rozłączenie",
                                         )
-                                        disconnect(L10n.tr("Utracono połączenie z ECU — sprawdź kabel"))
+                                        disconnect(L10n.tr("ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana"))
                                     }
                                 }
                                 break

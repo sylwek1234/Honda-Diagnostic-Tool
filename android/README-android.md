@@ -114,6 +114,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   obie serie zostają osobno (oś nie może zmieniać jednostek w trakcie).
   Utrata ECU (0.9.99): po 5 kolejnych nieudanych odczytach auto-rozłączenie
   (z zapisem sesji) i status „Utracono połączenie z ECU — sprawdź kabel”.
+  Status (0.9.100): „ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana”
+  — wyłączenie zapłonu to normalne zakończenie sesji (telefon pod siedzeniem).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
