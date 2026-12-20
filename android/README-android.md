@@ -121,6 +121,10 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   powyżej 3 min sesja zapisana i auto-reconnect co ~10 s dopóki kabel wpięty
   (nowa sesja startuje sama po włączeniu zapłonu); „Rozłącz”/wypięcie kabla
   zatrzymuje próby.
+  Autoconnect w Ustawieniach (0.9.102): opcja „Autoconnect (połączenie po
+  podłączeniu kabla)" (domyślnie wł.) — podłączenie kabla lub start aplikacji
+  samo rozpoczyna łączenie i ponawia próbę aż do zapłonu ON; nieudane połączenie
+  ręczne też przechodzi w ponawianie; wyłączenie opcji zatrzymuje próby.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

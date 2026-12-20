@@ -37,6 +37,8 @@ fun SettingsDialog(
     onSaveLogsChange: (Boolean) -> Unit,
     echoMode: Boolean,
     onEchoModeChange: (Boolean) -> Unit,
+    autoconnect: Boolean,
+    onAutoconnectChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -57,6 +59,13 @@ fun SettingsDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else 14.dp),
             ) {
+                SettingRow(
+                    label = L10n.tr("Autoconnect (połączenie po podłączeniu kabla)"),
+                    description = L10n.tr("Aplikacja sama łączy się z ECU po podłączeniu kabla i ponawia próbę, aż zapłon będzie włączony. Przerwa w zapłonie do 3 min nie kończy sesji; dłuższa zapisuje sesję i wznawia połączenie automatycznie."),
+                    checked = autoconnect,
+                    onChange = onAutoconnectChange,
+                    landscape = landscape,
+                )
                 SettingRow(
                     label = L10n.tr("Zapisuj sesje (.hvfr)"),
                     description = L10n.tr("Automatycznie zapisuje próbki i DTC do historii z możliwością odtworzenia i udostępnienia."),

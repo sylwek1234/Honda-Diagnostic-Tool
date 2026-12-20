@@ -1,13 +1,12 @@
-Wersja 0.9.101 (autoconnect po przerwie w zapłonie):
-- Krótka przerwa (do 3 min, np. postój): aplikacja co cykl próbuje obudzić ECU
-  (status „ECU nie odpowiada (zapłon OFF?)") — po włączeniu zapłonu TA SAMA
-  sesja płynie dalej, bez zrywania i bez nowego pliku.
-- Dłuższa przerwa (powyżej 3 min): sesja jest zapisywana jako zakończona,
-  a aplikacja sama ponawia połączenie co ~10 s, dopóki kabel USB jest wpięty —
-  włączenie zapłonu automatycznie startuje nową sesję. Telefon może cały czas
-  zostawać pod siedzeniem.
-- Ręczne „Rozłącz" lub wypięcie kabla USB zatrzymuje próby automatyczne
-  (próby wykrywają też zniknięcie urządzenia USB).
-- Bezpieczne przy ROM/flash (procedury trzymają mutex — pętla live ich nie
-  przerywa) i przy pojedynczych błędach odczytu (licznik kasuje się po sukcesie).
+Wersja 0.9.102 (Autoconnect w Ustawieniach):
+- Nowa opcja „Autoconnect (połączenie po podłączeniu kabla)" w Ustawieniach
+  (domyślnie włączona).
+- Podłączenie kabla (albo start aplikacji z już podpiętym kablem) samo rozpoczyna
+  łączenie i ponawia próbę co ~10 s, aż zapłon zostanie włączony — wystarczy
+  podpiąć telefon i ruszyć.
+- Pierwsze połączenie z nowym urządzeniem prosi o zgodę USB (standardowo).
+- Nieudane połączenie (np. zapłon OFF przy próbie ręcznej) też przechodzi
+  w automatyczne ponawianie.
+- Wyłączenie opcji przywraca poprzednie zachowanie (ręczne „Połącz z ECU");
+  wyłącza też w toku próby automatyczne.
 - Testy: 46/46.

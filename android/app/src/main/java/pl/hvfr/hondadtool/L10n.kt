@@ -351,6 +351,8 @@ object L10n {
         "OK" to "OK",
         "Status: " to "Status: ",
         "rozłączono" to "disconnected",
+        "Autoconnect (połączenie po podłączeniu kabla)" to "Autoconnect (connect when the cable is plugged)",
+        "Aplikacja sama łączy się z ECU po podłączeniu kabla i ponawia próbę, aż zapłon będzie włączony. Przerwa w zapłonie do 3 min nie kończy sesji; dłuższa zapisuje sesję i wznawia połączenie automatycznie." to "The app connects to the ECU on its own once the cable is plugged and retries until the ignition is on. An ignition-off stop of up to 3 min keeps the session; a longer one saves it and reconnects automatically.",
         "ECU nie odpowiada (zapłon OFF?)" to "ECU not responding (ignition off?)",
         "Automatyczne ponawianie połączenia z ECU..." to "Auto-retrying connection to ECU...",
         "ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana" to "ECU not responding (ignition off or cable) — session saved",

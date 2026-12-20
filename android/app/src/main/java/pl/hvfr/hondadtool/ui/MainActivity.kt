@@ -279,6 +279,7 @@ fun App() {
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
+    var autoconnect by remember { mutableStateOf(prefs.getBoolean("autoconnect", true)) }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -357,6 +358,7 @@ fun App() {
 
     /** Retries the USB connection every ~10 s while the cable stays attached (ignition cycles). */
     fun startAutoReconnect(tryConnect: () -> Unit) {
+        if (autoReconnectJob != null) return
         stopAutoReconnect()
         autoReconnectJob = scope.launch {
             AppLogger.log("CONN", "Auto-reconnect: próba co 10 s, dopóki kabel jest podpięty")
@@ -537,7 +539,7 @@ fun App() {
                                         disconnect(L10n.tr("ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana"))
                                     }
                                 }
-                                if (!useSim) {
+                                if (!useSim && autoconnect) {
                                     val dev = lastUsbDevice
                                     if (dev != null) {
                                         scope.launch {
@@ -566,6 +568,11 @@ fun App() {
                     connected = false
                     connectedSim = false
                     liveSession = null
+                }
+                // autoconnect: keep retrying while the cable is attached (ignition may be off)
+                if (autoconnect && !useSim && device != null) {
+                    lastUsbDevice = device
+                    startAutoReconnect { connect(false, device, quiet = true) }
                 }
             } finally {
                 if (sessionToken == token) busy = false
@@ -617,6 +624,29 @@ fun App() {
     fun updateEchoMode(value: Boolean) {
         echoMode = value
         prefs.edit().putBoolean("echo_mode", value).apply()
+    }
+
+    fun updateAutoconnect(value: Boolean) {
+        autoconnect = value
+        prefs.edit().putBoolean("autoconnect", value).apply()
+        if (!value) stopAutoReconnect()
+    }
+
+    /**
+     * Autoconnect: start retrying the USB connection — waits for the ECU to wake
+     * up (ignition on) as long as the cable stays attached. Falls back to the
+     * permission request when the device has not been granted access yet.
+     */
+    fun maybeAutoConnect(dev: UsbDevice?) {
+        if (!autoconnect || connected || busy) return
+        val target = dev ?: devices.firstOrNull() ?: return
+        lastUsbDevice = target
+        val manager = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+        if (manager.hasPermission(target)) {
+            startAutoReconnect { connect(false, target, quiet = true) }
+        } else {
+            connectDeviceWithPermission(target)
+        }
     }
 
     fun refreshHistory() {
@@ -1192,7 +1222,17 @@ fun App() {
                 when (intent?.action) {
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
                         refreshDevices()
-                        if (!connected && !busy) status = L10n.tr("Wykryto kabel USB — wybierz ⋮ → Połącz z ECU")
+                        val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                        }
+                        if (autoconnect) {
+                            maybeAutoConnect(dev)
+                        } else if (!connected && !busy) {
+                            status = L10n.tr("Wykryto kabel USB — wybierz ⋮ → Połącz z ECU")
+                        }
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                         refreshDevices()
@@ -1235,6 +1275,9 @@ fun App() {
         AppLogger.log("APP-ID", "ID instalacji: $installId")
         if (!connected) status = L10n.tr("rozłączono")
         refreshDevices()
+        // autoconnect: the cable may already be attached when the app starts —
+        // retry the connection until the ignition is turned on
+        maybeAutoConnect(null)
         // Startup auto-update check: opens the update dialog when a newer version
         // exists (with "Pomiń tę wersję" to skip it for this versionCode).
         checkUpdates(silent = true, startup = true)
@@ -1778,6 +1821,8 @@ fun App() {
             onSaveLogsChange = { updateSaveLogs(it) },
             echoMode = echoMode,
             onEchoModeChange = { updateEchoMode(it) },
+            autoconnect = autoconnect,
+            onAutoconnectChange = { updateAutoconnect(it) },
             onDismiss = { showSettings = false },
         )
     }
