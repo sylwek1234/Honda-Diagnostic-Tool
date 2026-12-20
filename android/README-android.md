@@ -84,6 +84,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   serwer zapisuje pobrania/sprawdzenia do bazy honda_downloads (IP, data, wersja, geo).
   Zakladki (0.9.88): zaznaczona zakladka na dolnej listwie = niebieskie tlo z bialym tekstem
   (poprzednio slabo widoczne secondaryContainer).
+  Tryb live (0.9.90): ekran nie wygasa i nie blokuje sie podczas polaczenia z ECU
+  (FLAG_KEEP_SCREEN_ON takze w trybie live) — lacze USB-OTG/ECU nie jest przerywane
+  przy bezczynnosci.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

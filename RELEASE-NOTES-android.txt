@@ -1,6 +1,7 @@
-Wersja 0.9.89 (replay: licznik probek tylko na dole):
-- Odtwarzanie sesji: licznik probek pokazywal sie w DWOCH miejscach — w gornym pasku
-  statusu („odtwarzanie #...: 123/574") i w parametrach (pole „Probki"). Usuniety
-  gorny licznik — status pokazuje teraz „odtwarzanie sesji #..." (+ pauza), a dokladna
-  pozycja pozostaje widoczna na dole (pole Probki i etykieta wykresu).
+Wersja 0.9.90 (ekran nie gaśnie w trybie live):
+- Podczas połączenia z ECU (tryb live) ekran telefonu nie wygasa i nie blokuje się —
+  tak samo jak podczas odczytu/zapisu ROM. Telefon nie odcina wtedy zasilania
+  USB-OTG, więc połączenie z ECU nie jest przerywane przy bezczynności.
+- Flaga FLAG_KEEP_SCREEN_ON trzymana jest teraz, gdy aktywne jest połączenie z ECU
+  (live, USB) lub trwa operacja ROM/Flash; zwalniana po rozłączeniu.
 - Testy: 37/37.

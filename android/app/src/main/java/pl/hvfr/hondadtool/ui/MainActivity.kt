@@ -1096,13 +1096,15 @@ fun App() {
         onDispose { ctx.unregisterReceiver(usbReceiver) }
     }
 
-    // Keep the screen ON while a ROM/flash operation is running. Phones cut
-    // USB-OTG power when the screen locks — that killed both garage attempts
-    // ("USB get_status request failed" / "Connection closed" mid-procedure).
-    DisposableEffect(readActive, flashActive) {
+    // Keep the screen ON while a ROM/flash operation is running AND during a live
+    // ECU session. Phones cut USB-OTG power when the screen locks — that killed
+    // both garage attempts ("USB get_status request failed" / "Connection closed"
+    // mid-procedure) and drops the live connection to the ECU.
+    val keepScreenOn = readActive || flashActive || (connected && !connectedSim)
+    DisposableEffect(keepScreenOn) {
         val window = (ctx as? Activity)?.window
         var added = false
-        if (window != null && (readActive || flashActive)) {
+        if (window != null && keepScreenOn) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             added = true
         }
