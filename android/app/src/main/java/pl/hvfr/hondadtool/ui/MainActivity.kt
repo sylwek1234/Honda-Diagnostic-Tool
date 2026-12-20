@@ -13,7 +13,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -214,8 +216,6 @@ fun App() {
     var dtcs by remember { mutableStateOf<List<Int>>(emptyList()) }
     var samples by remember { mutableStateOf(listOf<LiveSample>()) }
     var sampleTotal by remember { mutableStateOf(0) }      // absolute samples since connect
-    var liveLeft by remember { mutableStateOf(LiveMetric.RPM) }    // left (red) chart value
-    var liveMetric by remember { mutableStateOf(LiveMetric.ECT) } // right (blue) chart value
 
     // chart view state: pause freezes the chart; samples keep being recorded
     var chartPaused by remember { mutableStateOf(false) }
@@ -230,6 +230,24 @@ fun App() {
     val sessionStore = remember { SessionStore(File(ctx.filesDir, "sessions"), BuildConfig.VERSION_NAME) }
     val logArchive = remember { LogArchive(File(ctx.filesDir, "logs")) }
     val prefs = remember { ctx.getSharedPreferences("hvfr_settings", Context.MODE_PRIVATE) }
+
+    // chart axes: the selection survives leaving the app (stored in prefs, saved on change)
+    var liveLeft by remember {
+        mutableStateOf(LiveMetric.entries.firstOrNull { it.name == prefs.getString("chart_left_metric", null) } ?: LiveMetric.RPM)
+    }    // left (red) chart value
+    var liveMetric by remember {
+        mutableStateOf(LiveMetric.entries.firstOrNull { it.name == prefs.getString("chart_right_metric", null) } ?: LiveMetric.ECT)
+    } // right (blue) chart value
+
+    fun updateLiveLeft(m: LiveMetric) {
+        liveLeft = m
+        prefs.edit().putString("chart_left_metric", m.name).apply()
+    }
+
+    fun updateLiveRight(m: LiveMetric) {
+        liveMetric = m
+        prefs.edit().putString("chart_right_metric", m.name).apply()
+    }
 
     // unique installation id: shown in "O programie" (tap to copy) and sent
     // in the header of every uploaded diagnostic log (APP-ID)
@@ -513,6 +531,36 @@ fun App() {
                 runCatching { sessionStore.list() }.getOrElse { emptyList() }
             }
         }
+    }
+
+    /** Imports a shared .hvfr session file picked with the system file picker. */
+    fun importSessionFromUri(uri: Uri) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("brak danych")
+                    sessionStore.importSession(bytes)
+                }
+            }
+            result.onSuccess { s ->
+                historyMsg = L10n.histImported(s.meta.id, s.samples.size)
+                AppLogger.log("HIST", "Zaimportowano sesję #${s.meta.id} (${s.samples.size} próbek)")
+            }.onFailure {
+                historyMsg = L10n.tr("Nie udało się zaimportować sesji: ") + (it.message?.take(80) ?: "")
+            }
+            refreshHistory()
+            showHistory = true
+        }
+    }
+
+    val importSessionPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importSessionFromUri(uri)
+    }
+
+    fun importSessionPick() {
+        runCatching { importSessionPicker.launch(arrayOf("*/*")) }
+            .onFailure { status = L10n.tr("Nie udało się otworzyć wyboru pliku: ") + (it.message?.take(80) ?: "") }
     }
 
     fun replayStatus(r: ReplayState) {
@@ -1149,9 +1197,9 @@ fun App() {
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f),
                         )
-                        MetricSelector(liveLeft, { liveLeft = it }, compact = true, onColoredBar = true, prefix = L10n.tr("Lewa:") + " ")
+                        MetricSelector(liveLeft, { updateLiveLeft(it) }, compact = true, onColoredBar = true, prefix = L10n.tr("Lewa:") + " ")
                         Spacer(Modifier.width(2.dp))
-                        MetricSelector(liveMetric, { liveMetric = it }, compact = true, onColoredBar = true, prefix = L10n.tr("Prawa:") + " ")
+                        MetricSelector(liveMetric, { updateLiveRight(it) }, compact = true, onColoredBar = true, prefix = L10n.tr("Prawa:") + " ")
                         Spacer(Modifier.width(2.dp))
                     } else {
                         Spacer(Modifier.weight(1f))
@@ -1212,7 +1260,16 @@ fun App() {
                                     showHistory = true
                                 },
                             )
-                            // 5. Updates
+                            // 5. Import a shared session file (.hvfr)
+                            DropdownMenuItem(
+                                text = { Text(L10n.tr("Importuj sesję…")) },
+                                onClick = {
+                                    menuOpen = false
+                                    historyMsg = ""
+                                    importSessionPick()
+                                },
+                            )
+                            // 6. Updates
                             DropdownMenuItem(
                                 text = { Text(L10n.tr("Aktualizacje…")) },
                                 onClick = {
@@ -1220,7 +1277,7 @@ fun App() {
                                     showUpdates = true
                                 },
                             )
-                            // 6. O programie (wersja + autor + kontakt)
+                            // 7. O programie (wersja + autor + kontakt)
                             DropdownMenuItem(
                                 text = { Text(L10n.tr("O programie…")) },
                                 onClick = {
@@ -1228,7 +1285,7 @@ fun App() {
                                     showAbout = true
                                 },
                             )
-                            // 7. Język / Language (live switch, persisted)
+                            // 8. Język / Language (live switch, persisted)
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -1347,9 +1404,9 @@ fun App() {
                     onTogglePause = togglePauseUi,
                     onSeek = seekUi,
                     liveLeft = liveLeft,
-                    onLiveLeftChange = { liveLeft = it },
+                    onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
-                    onMetricChange = { liveMetric = it },
+                    onMetricChange = { updateLiveRight(it) },
                     status = status,
                     landscape = landscape,
                     replayActive = rp != null,

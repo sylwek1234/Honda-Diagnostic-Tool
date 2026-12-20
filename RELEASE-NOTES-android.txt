@@ -1,7 +1,10 @@
-Wersja 0.9.95 (kolejność listy wartości osi wykresu):
-- Lista rozwijana wyboru wartości osi lewej i prawej (selektory „Lewa:”/„Prawa:”
-  w pionie i w pasku górnym w poziomie) ma teraz kolejność zgodną z listą
-  parametrów live: RPM, Prędkość, TPS, MAP, Wtrysk, ECT, IAT, Akumulator,
-  Paliwo, Spalanie.
-- Bez zmian w działaniu: domyślnie lewa oś = RPM (czerwona), prawa = ECT (niebieska).
-- Testy: 42/42.
+Wersja 0.9.96 (zapamiętane osie wykresu + import sesji z pliku):
+- Wybór wartości osi lewej i prawej wykresu jest teraz zapamiętywany — zapisuje
+  się przy każdej zmianie i przywraca po uruchomieniu aplikacji (także po wyjściu
+  z programu).
+- Menu ⋮: nowa pozycja „Importuj sesję…” — wybór pliku .hvfr udostępnionego z
+  aplikacji na Windows lub z innego telefonu; sesja trafia do Historii sesji.
+  Oryginalny numer sesji jest zachowany, gdy jest wolny; ponowny import tego
+  samego pliku NIE nadpisuje istniejącej sesji (dostaje nowy numer). Plik spoza
+  formatu .hvfr jest odrzucany z komunikatem.
+- Testy: 43/43 (nowy test importu w SessionTest).

@@ -267,6 +267,24 @@ class SessionStore(val dir: File, val appVersion: String) {
         runCatching { File(dir.parentFile, "logs/session_$id.log").delete() }
         return existed
     }
+
+    /**
+     * Decode a shared .hvfr file and store it in the history as a NEW entry.
+     * The original session id is kept when still free; otherwise a fresh id is
+     * assigned so importing never overwrites an existing session.
+     */
+    @Synchronized
+    fun importSession(bytes: ByteArray): SavedSession {
+        val src = SessionCodec.decode(bytes)
+        var id = src.meta.id
+        if (fileFor(id).isFile) {
+            id = System.currentTimeMillis()
+            while (fileFor(id).isFile) id += 1
+        }
+        val imported = if (id == src.meta.id) src else src.copy(meta = src.meta.copy(id = id))
+        save(imported)
+        return imported
+    }
 }
 
 fun nowStamp(): String = formatTimestamp(System.currentTimeMillis() / 1000.0)

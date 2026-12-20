@@ -180,6 +180,29 @@ class SessionTest {
     }
 
     @Test
+    fun `session store import keeps a free id and assigns a fresh one on conflict`() {
+        val dir = Files.createTempDirectory("hvfr-import").toFile()
+        try {
+            val store = SessionStore(dir, "0.9.96")
+            val bytes = SessionCodec.encode(session, "0.9.93", "fixed")
+            // original id kept when free
+            val kept = store.importSession(bytes)
+            assertEquals(123L, kept.meta.id)
+            assertEquals(samples, store.load(123L)!!.samples)
+            assertEquals(events, store.load(123L)!!.dtcEvents)
+            // re-import does not overwrite the existing session: fresh id, both entries kept
+            val copy = store.importSession(bytes)
+            assertTrue(copy.meta.id != 123L)
+            assertEquals(samples, store.load(copy.meta.id)!!.samples)
+            assertEquals(2, store.list().size)
+            // a file that is not a .hvfr session is rejected
+            assertTrue(runCatching { store.importSession("not-a-session".toByteArray()) }.isFailure)
+        } finally {
+            dir.parentFile?.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `replay interval uses clamped median sample spacing`() {
         fun sample(ts: Double) = SampleRecord(ts, 1000, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0)
         assertEquals(200L, replayIntervalMs(emptyList()))

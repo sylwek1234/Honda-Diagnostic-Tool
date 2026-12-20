@@ -152,6 +152,8 @@ object L10n {
         if (isEn) "Could not delete session #$id." else "Nie udało się usunąć sesji #$id."
     fun histLoadFail(id: Long) =
         if (isEn) "Could not load session #$id." else "Nie udało się wczytać sesji #$id."
+    fun histImported(id: Long, n: Int) =
+        if (isEn) "Imported session #$id ($n samples)." else "Zaimportowano sesję #$id ($n próbek)."
     fun histDeleteConfirm(id: Long, started: String, samples: Int) =
         if (isEn) "Session #$id ($started, samples: $samples) will be irreversibly deleted " +
             "from the phone storage, together with its text log."
@@ -339,6 +341,7 @@ object L10n {
         "Symulator" to "Simulator",
         "Ustawienia…" to "Settings…",
         "Historia sesji…" to "Session history…",
+        "Importuj sesję…" to "Import session…",
         "Aktualizacje…" to "Updates…",
         "O programie…" to "About…",
         "Log komunikacji" to "Communication log",
@@ -520,6 +523,8 @@ object L10n {
         "Brak pliku sesji #" to "Session file missing #",
         "Błąd udostępniania: " to "Sharing error: ",
         "Nie udało się udostępnić DTC: " to "Could not share DTC: ",
+        "Nie udało się zaimportować sesji: " to "Could not import session: ",
+        "Nie udało się otworzyć wyboru pliku: " to "Could not open the file picker: ",
         "Wybierz port: " to "Select port: ",
         "BŁĄD odczytu: " to "READ ERROR: ",
         "nieznany błąd" to "unknown error",
