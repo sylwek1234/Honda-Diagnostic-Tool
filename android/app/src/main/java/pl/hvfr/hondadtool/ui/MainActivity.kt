@@ -103,7 +103,7 @@ data class LiveSample(
     val iat: Double = 0.0, val fuel: Double = 0.0,
 )
 
-/** Second (blue) series on the chart: selectable by the user next to the fixed red RPM. */
+/** Chart series: both the left (red) and right (blue) value are selectable by the user. */
 enum class LiveMetric(
     val label: String,
     val short: String,
@@ -113,6 +113,7 @@ enum class LiveMetric(
     val decimals: Int,
     val pick: (LiveSample) -> Float,
 ) {
+    RPM("RPM — obroty silnika", "RPM", "obr/min", 0f, RPM_MAX, 0, { it.rpm.toFloat() }),
     ECT("ECT — temperatura cieczy", "ECT", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
     IAT("IAT — temperatura dolotu", "IAT", "°C", -40f, 80f, 0, { it.iat.toFloat() }),
     TPS("TPS — przepustnica", "TPS", "%", 0f, 100f, 0, { it.tps.toFloat() }),
@@ -121,6 +122,9 @@ enum class LiveMetric(
     SPEED("Prędkość", "Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
     INJ("Wtrysk", "Wtrysk", "ms", 0f, 10f, 1, { it.inj.toFloat() }),
     FUEL("Zużycie paliwa", "Paliwo", "L/h", 0f, 20f, 1, { it.fuel.toFloat() }),
+    L100("Spalanie — L/100 km", "Spalanie", "L/100", 0f, 30f, 1, {
+        if (it.speed > 1) (it.fuel * 100.0 / it.speed).toFloat() else Float.NaN
+    }),
 }
 
 /** Active ECU session (transport + protocol object) shared by the live loop and DTC read. */
@@ -208,7 +212,8 @@ fun App() {
     var dtcs by remember { mutableStateOf<List<Int>>(emptyList()) }
     var samples by remember { mutableStateOf(listOf<LiveSample>()) }
     var sampleTotal by remember { mutableStateOf(0) }      // absolute samples since connect
-    var liveMetric by remember { mutableStateOf(LiveMetric.ECT) }
+    var liveLeft by remember { mutableStateOf(LiveMetric.RPM) }    // left (red) chart value
+    var liveMetric by remember { mutableStateOf(LiveMetric.ECT) } // right (blue) chart value
 
     // chart view state: pause freezes the chart; samples keep being recorded
     var chartPaused by remember { mutableStateOf(false) }
@@ -1149,7 +1154,7 @@ fun App() {
                         softWrap = false,
                     )
                     if (landscape) {
-                        // Landscape: status line + second-value selector live in the title bar
+                        // Landscape: status line + left/right metric selectors live in the title bar
                         Spacer(Modifier.width(12.dp))
                         Text(
                             L10n.tr("Status: ") + status,
@@ -1159,7 +1164,9 @@ fun App() {
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f),
                         )
-                        MetricSelector(liveMetric, { liveMetric = it }, compact = true, onColoredBar = true)
+                        MetricSelector(liveLeft, { liveLeft = it }, compact = true, onColoredBar = true, prefix = L10n.tr("Lewa:") + " ")
+                        Spacer(Modifier.width(2.dp))
+                        MetricSelector(liveMetric, { liveMetric = it }, compact = true, onColoredBar = true, prefix = L10n.tr("Prawa:") + " ")
                         Spacer(Modifier.width(2.dp))
                     } else {
                         Spacer(Modifier.weight(1f))
@@ -1354,6 +1361,8 @@ fun App() {
                     chartPaused = chartPausedUi,
                     onTogglePause = togglePauseUi,
                     onSeek = seekUi,
+                    liveLeft = liveLeft,
+                    onLiveLeftChange = { liveLeft = it },
                     liveMetric = liveMetric,
                     onMetricChange = { liveMetric = it },
                     status = status,
@@ -1714,6 +1723,8 @@ fun LiveTab(
     chartPaused: Boolean,
     onTogglePause: () -> Unit,
     onSeek: (Int) -> Unit,
+    liveLeft: LiveMetric,
+    onLiveLeftChange: (LiveMetric) -> Unit,
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
     status: String,
@@ -1728,15 +1739,18 @@ fun LiveTab(
     val last = view.shown.lastOrNull() ?: samples.lastOrNull()
     val cells = listOf(
         "RPM" to "${last?.rpm ?: "—"}",
-        "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
-        "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—"),
+        L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—"),
         "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
         "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
-        L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
-        L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—"),
         L10n.tr("Wtrysk") to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
         L10n.tr("Zapłon") to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
+        "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
+        "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—"),
+        L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
         L10n.tr("Paliwo") to (last?.let { "%.1f L/h".format(it.fuel) } ?: "—"),
+        L10n.tr("Spalanie") to (last?.let { s ->
+            if (s.speed > 1) "%.1f L/100".format(s.fuel * 100.0 / s.speed) else "—"
+        } ?: "—"),
         L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
     )
 
@@ -1773,7 +1787,8 @@ fun LiveTab(
                 totalSamples = sampleTotal,
                 endAbs = chartEndAbs,
                 paused = chartPaused,
-                metric = liveMetric,
+                leftMetric = liveLeft,
+                rightMetric = liveMetric,
                 onTogglePause = onTogglePause,
                 onSeek = onSeek,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -1829,14 +1844,25 @@ fun LiveTab(
                 }
             }
 
-            MetricSelector(liveMetric, onMetricChange, compact = false)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(L10n.tr("Lewa:"), style = MaterialTheme.typography.labelLarge)
+                MetricSelector(liveLeft, onLiveLeftChange, compact = true)
+                Spacer(Modifier.weight(1f))
+                Text(L10n.tr("Prawa:"), style = MaterialTheme.typography.labelLarge)
+                MetricSelector(liveMetric, onMetricChange, compact = true)
+            }
 
             DualLiveChart(
                 samples = samples,
                 totalSamples = sampleTotal,
                 endAbs = chartEndAbs,
                 paused = chartPaused,
-                metric = liveMetric,
+                leftMetric = liveLeft,
+                rightMetric = liveMetric,
                 onTogglePause = onTogglePause,
                 onSeek = onSeek,
                 modifier = Modifier.fillMaxWidth(),
@@ -1855,6 +1881,7 @@ fun MetricSelector(
     onMetricChange: (LiveMetric) -> Unit,
     compact: Boolean,
     onColoredBar: Boolean = false,
+    prefix: String = "",
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -1878,7 +1905,7 @@ fun MetricSelector(
                 ),
                 modifier = if (compact) Modifier.height(28.dp) else Modifier,
             ) {
-                Text("${liveMetric.short} ▾", fontSize = if (compact) 10.sp else 13.sp)
+                Text("$prefix${L10n.tr(liveMetric.short)} ▾", fontSize = if (compact) 10.sp else 13.sp, maxLines = 1)
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 LiveMetric.entries.forEach { m ->
@@ -1910,7 +1937,8 @@ fun DualLiveChart(
     totalSamples: Int,
     endAbs: Int,
     paused: Boolean,
-    metric: LiveMetric,
+    leftMetric: LiveMetric,
+    rightMetric: LiveMetric,
     onTogglePause: () -> Unit,
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -1924,8 +1952,8 @@ fun DualLiveChart(
     val lo = view.lo
     val hi = view.hi
     val shown = view.shown
-    val rpmVals = shown.map { it.rpm.toFloat() }
-    val metVals = shown.map { metric.pick(it) }
+    val leftVals = shown.map { leftMetric.pick(it) }
+    val rightVals = shown.map { rightMetric.pick(it) }
     val pad = if (fillHeight) 8.dp else 10.dp
     val gap = if (fillHeight) 4.dp else 6.dp
 
@@ -1942,10 +1970,11 @@ fun DualLiveChart(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "■ RPM",
+                    "■ ${L10n.tr(leftMetric.short)} [${leftMetric.unit}]",
                     color = RPM_COLOR,
                     fontSize = if (fillHeight) 11.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
                 )
                 Spacer(Modifier.weight(1f))
                 if (replayActive || paused) {
@@ -1962,10 +1991,11 @@ fun DualLiveChart(
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
-                    "■ ${metric.short} [${metric.unit}]",
+                    "■ ${L10n.tr(rightMetric.short)} [${rightMetric.unit}]",
                     color = METRIC_COLOR,
                     fontSize = if (fillHeight) 11.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
                 )
             }
 
@@ -1974,15 +2004,16 @@ fun DualLiveChart(
                     if (fillHeight) Modifier.weight(1f) else Modifier.height(190.dp)
                 )
             ) {
-                // left axis: RPM (red)
+                // left axis: selected left metric (red)
                 Column(
                     Modifier.fillMaxHeight().width(42.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End,
                 ) {
                     for (i in 4 downTo 0) {
+                        val v = leftMetric.yMin + (leftMetric.yMax - leftMetric.yMin) * (i / 4f)
                         Text(
-                            "%.0f".format(RPM_MAX * i / 4f),
+                            "%.%df".format(leftMetric.decimals, v),
                             color = RPM_COLOR,
                             fontSize = 10.sp,
                         )
@@ -2002,30 +2033,45 @@ fun DualLiveChart(
                     }
                     drawRect(axisColor, topLeft = Offset.Zero, size = Size(w, h), style = Stroke(width = 2f))
 
-                    if (rpmVals.size >= 2) {
-                        val n = rpmVals.size
-                        val span = (metric.yMax - metric.yMin).coerceAtLeast(1f)
+                    if (leftVals.size >= 2) {
+                        val n = leftVals.size
+                        val leftSpan = (leftMetric.yMax - leftMetric.yMin).coerceAtLeast(1f)
+                        val rightSpan = (rightMetric.yMax - rightMetric.yMin).coerceAtLeast(1f)
                         fun px(i: Int) = w * i / (n - 1).toFloat()
-                        fun pyRpm(v: Float) = h - (v / RPM_MAX).coerceIn(0f, 1f) * h
-                        fun pyMet(v: Float) = h - ((v - metric.yMin) / span).coerceIn(0f, 1f) * h
+                        fun pyLeft(v: Float) = h - ((v - leftMetric.yMin) / leftSpan).coerceIn(0f, 1f) * h
+                        fun pyRight(v: Float) = h - ((v - rightMetric.yMin) / rightSpan).coerceIn(0f, 1f) * h
                         for (i in 1 until n) {
-                            drawLine(
-                                RPM_COLOR,
-                                Offset(px(i - 1), pyRpm(rpmVals[i - 1])),
-                                Offset(px(i), pyRpm(rpmVals[i])),
-                                strokeWidth = 3f,
-                            )
+                            val a = leftVals[i - 1]
+                            val b = leftVals[i]
+                            if (a.isFinite() && b.isFinite()) {
+                                drawLine(
+                                    RPM_COLOR,
+                                    Offset(px(i - 1), pyLeft(a)),
+                                    Offset(px(i), pyLeft(b)),
+                                    strokeWidth = 3f,
+                                )
+                            }
                         }
                         for (i in 1 until n) {
-                            drawLine(
-                                METRIC_COLOR,
-                                Offset(px(i - 1), pyMet(metVals[i - 1])),
-                                Offset(px(i), pyMet(metVals[i])),
-                                strokeWidth = 3f,
-                            )
+                            val a = rightVals[i - 1]
+                            val b = rightVals[i]
+                            if (a.isFinite() && b.isFinite()) {
+                                drawLine(
+                                    METRIC_COLOR,
+                                    Offset(px(i - 1), pyRight(a)),
+                                    Offset(px(i), pyRight(b)),
+                                    strokeWidth = 3f,
+                                )
+                            }
                         }
-                        drawCircle(RPM_COLOR, radius = 4f, center = Offset(px(n - 1), pyRpm(rpmVals[n - 1])))
-                        drawCircle(METRIC_COLOR, radius = 4f, center = Offset(px(n - 1), pyMet(metVals[n - 1])))
+                        val lastLeft = leftVals[n - 1]
+                        if (lastLeft.isFinite()) {
+                            drawCircle(RPM_COLOR, radius = 4f, center = Offset(px(n - 1), pyLeft(lastLeft)))
+                        }
+                        val lastRight = rightVals[n - 1]
+                        if (lastRight.isFinite()) {
+                            drawCircle(METRIC_COLOR, radius = 4f, center = Offset(px(n - 1), pyRight(lastRight)))
+                        }
                     }
                 }
                 Spacer(Modifier.width(4.dp))
@@ -2036,9 +2082,9 @@ fun DualLiveChart(
                     horizontalAlignment = Alignment.Start,
                 ) {
                     for (i in 4 downTo 0) {
-                        val v = metric.yMin + (metric.yMax - metric.yMin) * (i / 4f)
+                        val v = rightMetric.yMin + (rightMetric.yMax - rightMetric.yMin) * (i / 4f)
                         Text(
-                            "%.${metric.decimals}f".format(v),
+                            "%.${rightMetric.decimals}f".format(v),
                             color = METRIC_COLOR,
                             fontSize = 10.sp,
                         )
@@ -2046,11 +2092,7 @@ fun DualLiveChart(
                 }
             }
 
-            Row(Modifier.fillMaxWidth().padding(start = 46.dp, end = 48.dp)) {
-                val label = if (shown.isEmpty()) L10n.samplesNone()
-                else L10n.samplesWindow(shown.size, view.winStart + 1, curEnd, hi)
-                Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp, maxLines = 1)
-                Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(end = 48.dp), horizontalArrangement = Arrangement.End) {
                 Text(
                     when {
                         replayActive && replayPlaying -> L10n.tr("odtwarzanie")

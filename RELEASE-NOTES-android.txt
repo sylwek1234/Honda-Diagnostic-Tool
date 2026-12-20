@@ -1,8 +1,11 @@
-Wersja 0.9.91 (symulator odtwarza zarejestrowana jazde):
-- Symulator nie generuje juz sztucznych faz jazdy — odtwarza zarejestrowana sesje
-  z realnej jazdy (20.12.2026, 15 min, 6371 probek, tabela live 0x10).
-- Wszystkie parametry (RPM, ECT, TPS, MAP, napiecie, predkosc, wtrysk, zaplon,
-  IAT, zuzycie paliwa) sa odtwarzane w oryginalnej kolejnosci i tempie (os czasu
-  sesji); po koncu nagrania odtwarzanie zaczyna sie od nowa.
-- Dane sa wbudowane w APK (assets/sim_ride.bin) — symulator dziala bez kabla i ECU.
+Wersja 0.9.92 (ekran live: nowa kolejność parametrów, spalanie L/100, wybór lewej wartości wykresu):
+- Parametry live: RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon, potem ECT, IAT,
+  Akumulator, Paliwo (L/h), Spalanie (L/100) i Próbki.
+- Dodany parametr Spalanie L/100 (liczony z chwilowego zużycia L/h i prędkości;
+  przy postoju pokazuje „—”).
+- Usunięty licznik próbek spod wykresu (dół po lewej) — liczba próbek zostaje
+  w parametrach („Próbki”).
+- Wykres: można teraz wybrać zarówno wartość po LEWEJ stronie (czerwona oś,
+  domyślnie RPM), jak i po prawej (niebieska oś) — osobne selektory w pasku
+  górnym (poziom) i nad wykresem (pion).
 - Testy: 37/37.

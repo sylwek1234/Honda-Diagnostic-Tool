@@ -503,6 +503,11 @@ object L10n {
         "Zapłon" to "Ignition",
         "Paliwo" to "Fuel",
         "Próbki" to "Samples",
+        "Lewa:" to "Left:",
+        "Prawa:" to "Right:",
+        "RPM — obroty silnika" to "RPM — engine speed",
+        "Spalanie" to "Consumption",
+        "Spalanie — L/100 km" to "Fuel consumption — L/100 km",
         // flash write / misc fragments
         "Rozpoczynam Recovery (7B)..." to "Starting recovery (7B)...",
         "Rozpoczynam zapis..." to "Starting write...",

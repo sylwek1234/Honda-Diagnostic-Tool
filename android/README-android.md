@@ -90,6 +90,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   przy bezczynnosci.
   Symulator (0.9.91): odtwarza zarejestrowana jazde z assets/sim_ride.bin
   (6371 probek, tabela 0x10, oryginalne dt, petla) zamiast sztucznych faz.
+  Ekran live (0.9.92): kolejnosc parametrow RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon,
+  ECT, IAT, Akumulator, Paliwo, Spalanie L/100, Próbki; usuniety licznik probek pod
+  wykresem; wybieralna lewa (domyslnie RPM) i prawa wartosc wykresu.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
