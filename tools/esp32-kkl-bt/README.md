@@ -37,6 +37,33 @@ klasyczny driver K-line: GPIO17 → 1 kΩ → baza NPN (BC547/2N2222), kolektor 
 K-line, emiter → GND; K-line pull‑up 510 Ω do +12 V (albo korzysta z pull‑upu w
 ECU); RX: K-line → dzielnik 10k/20k → GPIO16, masa wspólna.
 
+## Front-end optoizolowany (2× PC817) — zamiast płytki KKL
+
+Sprawdzony rozwiązanie z projektu **DashBle** (https://github.com/atoid/DashBle —
+Honda K-line → BLE). Dwie optymalne izolatory (PC817 / LTV-817 / EL817) przenoszą
+sygnał „przez światło": piny ESP32 nigdy nie stykają się z 12 V, a TX i RX
+łączą się w jeden przewód K-line. Ich firmware robi break **identycznie jak nasz**
+(odpięcie UART od pinu + GPIO LOW 70 ms / HIGH 130 ms), więc nasz .ino pasuje bez zmian.
+
+| Sygnał | Połączenie | Logika |
+|---|---|---|
+| OI2 (TX): anoda LED | 3,3 V przez **100 Ω** | — |
+| OI2 (TX): katoda LED | **GPIO17** (TX) | TX LOW → K-line LOW; idle HIGH → K-line puszczona |
+| OI2 (TX): kolektor | **K-line** | — |
+| OI2 (TX): emiter | GND (strona ECU/DLC) | — |
+| OI1 (RX): anoda LED | **+12 V przez 1 kΩ** | — |
+| OI1 (RX): katoda LED | **K-line** | K-line LOW → LED świeci |
+| OI1 (RX): kolektor | **GPIO16** (RX) | RX z pull‑upem **500 Ω do 3,3 V** |
+| OI1 (RX): emiter | GND (strona ESP32) | RX=HIGH gdy K-line=HIGH (bez inwersji) |
+
+Uwagi:
+- GND „strony ECU" i „strony ESP32" to fizycznie osobne przewody — tak działa izolacja.
+  Jeśli zasilisz ESP32 z przetwornicy z tego samego +12 V, masy i tak się zjoinują
+  (układ dalej działa i dalej chroni piny ESP32 przed 12 V; pełna izolacja = osobne
+  zasilanie ESP32, np. powerbank).
+- K-line pull‑up robi ECU (wewnętrzny, ~460–510 Ω do 12 V) — 1 kΩ+LED z OI1 go nie
+  zakłóca (przewodzi tylko gdy K-line jest LOW).
+
 ## Wgrywanie firmware
 
 1. Arduino IDE → Boards Manager → zainstaluj **„esp32" by Espressif Systems**.
