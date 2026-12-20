@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
-- Testy JVM: 43/43 (5 `ReplayTest` + 5 `FlasherTest` + 9 `FramesTest` + 5 `LinkTest` + 9 `SessionTest` + 10 `UpdaterTest`)
+- Testy JVM: 46/46 (5 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 9 `SessionTest` + 10 `UpdaterTest`)
 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`
@@ -109,6 +109,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Historia i zakładki (0.9.97): przełączenie zakładki nie przerywa odtwarzania
   sesji; import przeniesiony do okna Historii sesji (przycisk „Importuj” na
   górnym pasku obok „Zamknij”); połączenie z ECU/symulatorem kończy replay.
+  Spalanie (0.9.98): „Paliwo (L/h)” i „Spalanie (L/100)” scalone w jedną pozycję
+  „Spalanie” — przy prędkości 0 w L/h, przy prędkości > 0 w L/100 km; na wykresie
+  obie serie zostają osobno (oś nie może zmieniać jednostek w trakcie).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

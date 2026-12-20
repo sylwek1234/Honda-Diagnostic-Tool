@@ -1,9 +1,8 @@
-Wersja 0.9.97 (odtwarzanie w tle + import w Historii sesji):
-- Przełączenie się na inną zakładkę (DTC / ROM) NIE przerywa już odtwarzania
-  sesji — replay działa dalej w tle; powrót na LIVE pokazuje bieżący moment
-  odtwarzania (przyciskiem Stop można je zakończyć w każdej chwili).
-- Import sesji przeniesiony do okna Historii sesji: przycisk „Importuj” na
-  górnym pasku obok „Zamknij” (pozycja usunięta z menu ⋮).
-- Nawiązanie połączenia (ECU lub symulator) kończy aktywny replay, żeby widok
-  live nie mieszał się z odtwarzaną sesją.
-- Testy: 43/43.
+Wersja 0.9.98 (scalona pozycja Spalanie):
+- Parametry live: „Paliwo (L/h)" i „Spalanie (L/100)" scalone w jedną pozycję
+  „Spalanie": przy prędkości 0 pokazuje zużycie w L/h, przy prędkości większej
+  od 0 — w L/100 km.
+- Wykres: obie serie zostają osobno (jedna oś nie może zmieniać jednostek
+  w trakcie wykresu): „Paliwo" [L/h] i „Spalanie" [L/100] w selektorach osi.
+- Testy: 46/46 (nowy FuelDisplayTest: L/h na postoju, L/100 w ruchu, próg
+  prędkości > 0).

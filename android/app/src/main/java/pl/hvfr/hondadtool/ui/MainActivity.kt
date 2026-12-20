@@ -116,7 +116,9 @@ enum class LiveMetric(
     val pick: (LiveSample) -> Float,
 ) {
     // Order matches the live parameters list (RPM, Prędkość, TPS, MAP, Wtrysk, [Zapłon], ECT,
-    // IAT, Akumulator, Paliwo, Spalanie) — the axis selectors list them in this order.
+    // IAT, Akumulator, Paliwo/Spalanie) — the axis selectors list them in this order.
+    // Paliwo (L/h) and Spalanie (L/100) stay as separate CHART series: a single axis
+    // cannot switch units mid-chart, while the parameters list merges them (fuelDisplay).
     RPM("RPM — obroty silnika", "RPM", "obr/min", 0f, RPM_MAX, 0, { it.rpm.toFloat() }),
     SPEED("Prędkość", "Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
     TPS("TPS — przepustnica", "TPS", "%", 0f, 100f, 0, { it.tps.toFloat() }),
@@ -189,6 +191,14 @@ fun chartWindow(
     val shown = if (to > from) samples.subList(from, to) else emptyList()
     return ChartWindow(base, lo, hi, curEnd, winStart, shown)
 }
+
+/**
+ * Merged fuel readout for the parameters list: standing (speed 0) shows the
+ * instantaneous flow in L/h, moving shows consumption in L/100 km.
+ */
+fun fuelDisplay(fuel: Double, speed: Int): String =
+    if (speed > 0) "%.1f L/100".format(fuel * 100.0 / speed)
+    else "%.1f L/h".format(fuel)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1817,10 +1827,7 @@ fun LiveTab(
         "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
         "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—"),
         L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
-        L10n.tr("Paliwo") to (last?.let { "%.1f L/h".format(it.fuel) } ?: "—"),
-        L10n.tr("Spalanie") to (last?.let { s ->
-            if (s.speed > 1) "%.1f L/100".format(s.fuel * 100.0 / s.speed) else "—"
-        } ?: "—"),
+        L10n.tr("Spalanie") to (last?.let { fuelDisplay(it.fuel, it.speed) } ?: "—"),
         L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
     )
 
