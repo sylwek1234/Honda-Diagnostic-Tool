@@ -116,6 +116,11 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   (z zapisem sesji) i status „Utracono połączenie z ECU — sprawdź kabel”.
   Status (0.9.100): „ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana”
   — wyłączenie zapłonu to normalne zakończenie sesji (telefon pod siedzeniem).
+  Autoconnect (0.9.101): przerwa do 3 min = ta sama sesja płynie dalej po
+  powrocie zapłonu (self-heal, status „ECU nie odpowiada (zapłon OFF?)”);
+  powyżej 3 min sesja zapisana i auto-reconnect co ~10 s dopóki kabel wpięty
+  (nowa sesja startuje sama po włączeniu zapłonu); „Rozłącz”/wypięcie kabla
+  zatrzymuje próby.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

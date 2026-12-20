@@ -1,10 +1,13 @@
-Wersja 0.9.100 (status po auto-rozłączeniu dopasowany do workflow):
-- Poprawka komunikatu z 0.9.99: przy auto-rozłączeniu status teraz brzmi
-  „ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana" — bo wyłączenie
-  zapłonu na koniec jazdy to normalne zakończenie sesji (telefon pod siedzeniem),
-  a nie usterka kabla.
-- Działanie bez zmian: po 5 kolejnych nieudanych odczytach auto-rozłączenie
-  z zapisem sesji. Wyłączenie zapłonu = aplikacja sama się rozłącza i zapisuje —
-  wystarczy otworzyć siedzenie i wyjąć telefon.
-- Bezpieczne przy ROM/flash (procedury trzymają mutex, pętla live ich nie przerywa).
+Wersja 0.9.101 (autoconnect po przerwie w zapłonie):
+- Krótka przerwa (do 3 min, np. postój): aplikacja co cykl próbuje obudzić ECU
+  (status „ECU nie odpowiada (zapłon OFF?)") — po włączeniu zapłonu TA SAMA
+  sesja płynie dalej, bez zrywania i bez nowego pliku.
+- Dłuższa przerwa (powyżej 3 min): sesja jest zapisywana jako zakończona,
+  a aplikacja sama ponawia połączenie co ~10 s, dopóki kabel USB jest wpięty —
+  włączenie zapłonu automatycznie startuje nową sesję. Telefon może cały czas
+  zostawać pod siedzeniem.
+- Ręczne „Rozłącz" lub wypięcie kabla USB zatrzymuje próby automatyczne
+  (próby wykrywają też zniknięcie urządzenia USB).
+- Bezpieczne przy ROM/flash (procedury trzymają mutex — pętla live ich nie
+  przerywa) i przy pojedynczych błędach odczytu (licznik kasuje się po sukcesie).
 - Testy: 46/46.

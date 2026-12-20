@@ -351,6 +351,8 @@ object L10n {
         "OK" to "OK",
         "Status: " to "Status: ",
         "rozłączono" to "disconnected",
+        "ECU nie odpowiada (zapłon OFF?)" to "ECU not responding (ignition off?)",
+        "Automatyczne ponawianie połączenia z ECU..." to "Auto-retrying connection to ECU...",
         "ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana" to "ECU not responding (ignition off or cable) — session saved",
         "zatrzymano odtwarzanie" to "replay stopped",
         "Anulowanie odczytu..." to "Cancelling read...",
