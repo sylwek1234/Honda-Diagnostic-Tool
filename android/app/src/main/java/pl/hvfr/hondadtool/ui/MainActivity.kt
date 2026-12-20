@@ -254,8 +254,12 @@ fun App() {
     var showHistory by remember { mutableStateOf(false) }
     var historySessions by remember { mutableStateOf<List<SessionMeta>>(emptyList()) }
     var historyMsg by remember { mutableStateOf("") }
-    var replay by remember { mutableStateOf<ReplayState?>(null) }
-    var replayJob by remember { mutableStateOf<Job?>(null) }
+    // replay state lives in a snapshot holder so the playback effect can observe it
+    // without reading it in the whole App scope; [replayRun] is bumped on every
+    // start/pause/seek/stop to restart (and thus cancel) the playback effect at once.
+    val replayState = remember { mutableStateOf<ReplayState?>(null) }
+    var replay: ReplayState? by replayState
+    var replayRun by remember { mutableStateOf(0) }
 
     // ROM / Flash operation state
     var readActive by remember { mutableStateOf(false) }
@@ -509,46 +513,25 @@ fun App() {
         }
     }
 
-    fun stopReplayJob() {
-        replayJob?.cancel()
-        replayJob = null
-    }
-
     fun replayStatus(r: ReplayState) {
         // licznik próbek jest na dole (pole „Próbki" + wykres) — w statusie bez licznika
         status = L10n.replayStatus(r.session.meta.id, !r.playing)
     }
 
-    fun replayPlay(fromIndex: Int) {
-        val r = replay ?: return
-        val n = r.samples.size
-        val start = fromIndex.coerceIn(1, n)
-        val next = r.copy(index = start, playing = true)
-        replay = next
-        replayStatus(next)
-        replayJob?.cancel()
-        replayJob = scope.launch {
-            var idx = start
-            while (idx < n) {
-                delay(next.dtMs)
-                if (replay?.playing != true) break
-                idx += 1
-                val updated = next.copy(index = idx, playing = idx < n)
-                replay = updated
-                replayStatus(updated)
-            }
-        }
-    }
-
+    /**
+     * Starts/stops the replay clock for the active session (see [ReplayPlayback]).
+     * Bumping [replayRun] changes the effect key, so the previous playback coroutine
+     * is cancelled synchronously on the next composition.
+     */
     fun startReplay(session: SavedSession) {
         val mapped = session.samples.map { it.toLiveSample() }
         if (mapped.size < 2) {
             historyMsg = L10n.tr("Za mało próbek do odtworzenia (") + "${mapped.size})."
             return
         }
-        stopReplayJob()
-        val r = ReplayState(session, mapped, 1, playing = false, dtMs = replayIntervalMs(session.samples))
+        val r = ReplayEngine.open(session, mapped, replayIntervalMs(session.samples))
         replay = r
+        replayRun += 1
         tab = 0
         showHistory = false
         chartPaused = false
@@ -560,35 +543,28 @@ fun App() {
         }
         replayStatus(r)
         // playback starts automatically right after landing on the main screen
-        replayPlay(1)
     }
 
     fun replayToggle() {
         val r = replay ?: return
-        if (r.playing) {
-            stopReplayJob()
-            val next = r.copy(playing = false)
-            replay = next
-            replayStatus(next)
-            return
-        }
-        val start = if (r.index >= r.samples.size) 1 else r.index
-        replayPlay(start)
+        val next = ReplayEngine.toggle(r)
+        replay = next
+        replayRun += 1
+        replayStatus(next)
     }
 
     fun replaySeek(pos: Int) {
         val r = replay ?: return
-        stopReplayJob()
-        val idx = pos.coerceIn(1, r.samples.size)
-        val next = r.copy(index = idx, playing = false)
+        val next = ReplayEngine.seek(r, pos)
         replay = next
+        replayRun += 1
         replayStatus(next)
     }
 
     fun stopReplay() {
-        stopReplayJob()
         if (replay != null) {
             replay = null
+            replayRun += 1
             status = L10n.tr("zatrzymano odtwarzanie")
         }
     }
@@ -1127,6 +1103,13 @@ fun App() {
         checkUpdates(silent = true, startup = true)
     }
 
+    // replay playback clock: keyed on (session id, playing, run token) so pause/seek/stop
+    // cancel the loop immediately; the latest state is re-read on every tick.
+    ReplayPlayback(replayState, replayRun) { updated ->
+        replay = updated
+        replayStatus(updated)
+    }
+
     // Top bar colour reflects the connection state:
     // green = real ECU over USB, orange = simulator, red = disconnected.
     val topBarColor = when {
@@ -1335,8 +1318,8 @@ fun App() {
         val chartTotal = rp?.samples?.size ?: sampleTotal
         val chartEnd = rp?.index ?: chartEndAbs
         val chartPausedUi = rp != null || chartPaused
-        val togglePauseUi: () -> Unit = { if (rp != null) replayToggle() else toggleChartPause() }
-        val seekUi: (Int) -> Unit = { if (rp != null) replaySeek(it) else seekChart(it) }
+        val togglePauseUi: () -> Unit = { if (replay != null) replayToggle() else toggleChartPause() }
+        val seekUi: (Int) -> Unit = { pos -> if (replay != null) replaySeek(pos) else seekChart(pos) }
         val onReplayStopUi: (() -> Unit)? = if (rp != null) ({ stopReplay() }) else null
 
         // ONE composition slot per tab (single call site; orientation passed as a
@@ -1715,6 +1698,39 @@ fun App() {
     }
 }
 
+/**
+ * Owns the replay playback coroutine.
+ *
+ * The effect is keyed on (replay session id, playing flag, run token): pausing,
+ * seeking, stopping or opening another session changes the key, so the running
+ * loop is cancelled right away. Every tick re-reads the latest [replayState] and
+ * advances only while that exact session is still playing ([ReplayEngine.advance]
+ * returns null after Pause), so samples can never keep moving once paused.
+ */
+@Composable
+private fun ReplayPlayback(
+    replayState: State<ReplayState?>,
+    run: Int,
+    onAdvance: (ReplayState) -> Unit,
+) {
+    val cur = replayState.value
+    val sessionId = cur?.session?.meta?.id
+    val playing = cur?.playing == true
+    LaunchedEffect(sessionId, playing, run) {
+        if (!playing) return@LaunchedEffect
+        val start = replayState.value ?: return@LaunchedEffect
+        val id = start.session.meta.id
+        val n = start.samples.size
+        var idx = start.index
+        while (idx < n && isActive) {
+            delay(start.dtMs)
+            val next = ReplayEngine.advance(replayState.value, id, idx + 1) ?: break
+            idx = next.index
+            onAdvance(next)
+        }
+    }
+}
+
 @Composable
 fun LiveTab(
     samples: List<LiveSample>,
@@ -2001,12 +2017,12 @@ fun DualLiveChart(
 
             Row(
                 Modifier.fillMaxWidth().then(
-                    if (fillHeight) Modifier.weight(1f) else Modifier.height(190.dp)
+                    if (fillHeight) Modifier.weight(1f) else Modifier.height(236.dp)
                 )
             ) {
                 // left axis: selected left metric (red)
                 Column(
-                    Modifier.fillMaxHeight().width(42.dp),
+                    Modifier.fillMaxHeight().width(48.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End,
                 ) {
@@ -2015,7 +2031,7 @@ fun DualLiveChart(
                         Text(
                             "%.${leftMetric.decimals}f".format(v),
                             color = RPM_COLOR,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -2077,7 +2093,7 @@ fun DualLiveChart(
                 Spacer(Modifier.width(4.dp))
                 // right axis: selected metric (blue)
                 Column(
-                    Modifier.fillMaxHeight().width(44.dp),
+                    Modifier.fillMaxHeight().width(50.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.Start,
                 ) {
@@ -2086,24 +2102,10 @@ fun DualLiveChart(
                         Text(
                             "%.${rightMetric.decimals}f".format(v),
                             color = METRIC_COLOR,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
-            }
-
-            Row(Modifier.fillMaxWidth().padding(end = 48.dp), horizontalArrangement = Arrangement.End) {
-                Text(
-                    when {
-                        replayActive && replayPlaying -> L10n.tr("odtwarzanie")
-                        replayActive -> L10n.tr("zatrzymane")
-                        paused -> L10n.tr("zatrzymane")
-                        else -> L10n.tr("teraz")
-                    },
-                    color = Color(0xFFAAAAAA),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                )
             }
 
             Row(
