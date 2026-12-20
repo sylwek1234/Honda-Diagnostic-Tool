@@ -346,7 +346,7 @@ fun App() {
         }
     }
 
-    fun disconnect() {
+    fun disconnect(endStatus: String? = null) {
         sessionToken = System.nanoTime()   // invalidates the old coroutine's `finally`
         sessionJob?.cancel()
         sessionJob = null
@@ -361,7 +361,7 @@ fun App() {
         connected = false
         connectedSim = false
         busy = false
-        status = L10n.tr("rozłączono")
+        status = endStatus ?: L10n.tr("rozłączono")
         samples = emptyList()
         sampleTotal = 0
         chartEndAbs = 0
@@ -431,9 +431,11 @@ fun App() {
                         busy = false
                         status = L10n.connectedStatus(useSim, table)
                     }
+                    var readErrors = 0
                     while (isActive) {
                         try {
                             val d = ioLock.withLock { ecu.readLive() }
+                            readErrors = 0
                             val s = LiveSample(
                                 rpm = (d["rpm"] ?: 0.0).toInt(),
                                 ect = d["ect_c"] ?: 0.0,
@@ -471,9 +473,24 @@ fun App() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
+                            readErrors += 1
                             try {
                                 ecu.wakeAndInit()
                             } catch (_: Exception) {
+                            }
+                            if (readErrors >= 5) {
+                                // the link is dead (cable pulled / ECU asleep): disconnect and
+                                // save the session instead of failing silently forever
+                                withContext(Dispatchers.Main) {
+                                    if (sessionToken == token && connected) {
+                                        AppLogger.log(
+                                            "CONN_ERR",
+                                            "Utracono połączenie z ECU (5 kolejnych błędów odczytu) — auto-rozłączenie",
+                                        )
+                                        disconnect(L10n.tr("Utracono połączenie z ECU — sprawdź kabel"))
+                                    }
+                                }
+                                break
                             }
                         }
                         delay(100)

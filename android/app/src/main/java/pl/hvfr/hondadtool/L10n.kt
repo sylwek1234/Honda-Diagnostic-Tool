@@ -351,6 +351,7 @@ object L10n {
         "OK" to "OK",
         "Status: " to "Status: ",
         "rozłączono" to "disconnected",
+        "Utracono połączenie z ECU — sprawdź kabel" to "ECU connection lost — check the cable",
         "zatrzymano odtwarzanie" to "replay stopped",
         "Anulowanie odczytu..." to "Cancelling read...",
         "Anulowanie zapisu..." to "Cancelling write...",

@@ -1,8 +1,9 @@
-Wersja 0.9.98 (scalona pozycja Spalanie):
-- Parametry live: „Paliwo (L/h)" i „Spalanie (L/100)" scalone w jedną pozycję
-  „Spalanie": przy prędkości 0 pokazuje zużycie w L/h, przy prędkości większej
-  od 0 — w L/100 km.
-- Wykres: obie serie zostają osobno (jedna oś nie może zmieniać jednostek
-  w trakcie wykresu): „Paliwo" [L/h] i „Spalanie" [L/100] w selektorach osi.
-- Testy: 46/46 (nowy FuelDisplayTest: L/h na postoju, L/100 w ruchu, próg
-  prędkości > 0).
+Wersja 0.9.99 (auto-rozłączenie po utracie ECU w trybie live):
+- Live: po 5 kolejnych nieudanych odczytach aplikacja sama się rozłącza,
+  zapisuje sesję i pokazuje status „Utracono połączenie z ECU — sprawdź kabel"
+  (wcześniej czekała po cichu na ręczne rozłączenie).
+- Motywacja: analiza sesji 1797774097578 (0.9.95) — po wypięciu kabla USB przez
+  ostatnie 21 s nie płynęły dane i nie było żadnego komunikatu.
+- Pojedyncze błędy odczytu nadal są wchłaniane (licznik kasuje się po udanym
+  odczycie) — rozłącza dopiero seria 5 błędów z rzędu.
+- Testy: 46/46.

@@ -112,6 +112,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Spalanie (0.9.98): „Paliwo (L/h)” i „Spalanie (L/100)” scalone w jedną pozycję
   „Spalanie” — przy prędkości 0 w L/h, przy prędkości > 0 w L/100 km; na wykresie
   obie serie zostają osobno (oś nie może zmieniać jednostek w trakcie).
+  Utrata ECU (0.9.99): po 5 kolejnych nieudanych odczytach auto-rozłączenie
+  (z zapisem sesji) i status „Utracono połączenie z ECU — sprawdź kabel”.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
