@@ -1,7 +1,8 @@
-Wersja 0.9.90 (ekran nie gaśnie w trybie live):
-- Podczas połączenia z ECU (tryb live) ekran telefonu nie wygasa i nie blokuje się —
-  tak samo jak podczas odczytu/zapisu ROM. Telefon nie odcina wtedy zasilania
-  USB-OTG, więc połączenie z ECU nie jest przerywane przy bezczynności.
-- Flaga FLAG_KEEP_SCREEN_ON trzymana jest teraz, gdy aktywne jest połączenie z ECU
-  (live, USB) lub trwa operacja ROM/Flash; zwalniana po rozłączeniu.
+Wersja 0.9.91 (symulator odtwarza zarejestrowana jazde):
+- Symulator nie generuje juz sztucznych faz jazdy — odtwarza zarejestrowana sesje
+  z realnej jazdy (20.12.2026, 15 min, 6371 probek, tabela live 0x10).
+- Wszystkie parametry (RPM, ECT, TPS, MAP, napiecie, predkosc, wtrysk, zaplon,
+  IAT, zuzycie paliwa) sa odtwarzane w oryginalnej kolejnosci i tempie (os czasu
+  sesji); po koncu nagrania odtwarzanie zaczyna sie od nowa.
+- Dane sa wbudowane w APK (assets/sim_ride.bin) — symulator dziala bez kabla i ECU.
 - Testy: 37/37.

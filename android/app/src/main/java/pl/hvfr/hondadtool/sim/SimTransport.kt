@@ -1,18 +1,27 @@
 package pl.hvfr.hondadtool.sim
 
+import android.content.Context
 import pl.hvfr.hondadtool.core.Frames
 import pl.hvfr.hondadtool.transport.Transport
+import java.io.DataInputStream
 
 /**
  * Minimal virtual Honda ECU for on-phone demo and unit tests
  * (upgraded port of sim/ecu.py ideas: wake -> init -> tables; DTC empty;
- * live table 0x10 with a driving-phase scenario).
+ * live table 0x10).
+ *
+ * On Android (context != null) the live data replays a real recorded ride from
+ * assets/sim_ride.bin (6371 samples, 17-byte table 0x10 payloads at their original
+ * timeline, looped). Without a context (unit tests) the old synthetic driving-phase
+ * scenario is used.
  */
-class SimTransport : Transport {
+class SimTransport(private val context: Context? = null) : Transport {
     private var openState = false
     private var echoBuf = ByteArray(0)
     private var replyBuf = ByteArray(0)
     private val startMs = System.nanoTime() / 1_000_000L
+    private val replay: RideReplay? by lazy { context?.let { RideReplay.load(it) } }
+    private var replayStartMs = startMs
 
     // Driving phases: idle 11 s -> cruise 10 s -> decel 7 s -> accel 8 s (loop)
     private data class Phase(val durMs: Long, val rpm: Int, val tpsPct: Double, val mapMbar: Int)
@@ -24,7 +33,10 @@ class SimTransport : Transport {
     )
 
     override val isOpen: Boolean get() = openState
-    override fun open() { openState = true }
+    override fun open() {
+        openState = true
+        replayStartMs = nowMs()
+    }
     override fun close() { openState = false }
 
     override fun write(data: ByteArray) {
@@ -107,6 +119,7 @@ class SimTransport : Transport {
 
     /** 0x10 layout: RPM u16, 12 x u8, injector u16, ignition u8 (17 B). */
     private fun livePayload(): ByteArray {
+        replay?.let { return it.payloadAt(nowMs() - replayStartMs) }
         val ph = phase()
         val rpm = ph.rpm + ((t() / 900) % 2).toInt() * 20
         val out = mutableListOf<Int>()
@@ -133,5 +146,61 @@ class SimTransport : Transport {
         return arr
     }
 
-    private fun t(): Long = System.nanoTime() / 1_000_000L - startMs
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000L
+    private fun t(): Long = nowMs() - startMs
+}
+
+/**
+ * Recorded real ride (assets/sim_ride.bin): magic "HVFRSIM1", BE int32 count,
+ * then count x (BE u16 dtMs, 17-byte table 0x10 live payload). Replayed in real
+ * time (binary search over cumulative timestamps) and looped at the end.
+ */
+private class RideReplay private constructor(
+    private val offsets: LongArray,
+    private val payloads: Array<ByteArray>,
+) {
+    private val totalMs: Long = offsets.lastOrNull() ?: 0L
+
+    fun payloadAt(elapsedMs: Long): ByteArray {
+        if (payloads.isEmpty()) return ByteArray(17)
+        val t = if (totalMs > 0L) ((elapsedMs % totalMs) + totalMs) % totalMs else 0L
+        var lo = 0
+        var hi = offsets.size - 1
+        var idx = 0
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (offsets[mid] <= t) {
+                idx = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        return payloads[idx]
+    }
+
+    companion object {
+        private const val MAGIC = "HVFRSIM1"
+        private const val PAYLOAD_SIZE = 17
+
+        fun load(context: Context): RideReplay? = runCatching {
+            context.assets.open("sim_ride.bin").use { raw ->
+                val input = DataInputStream(raw)
+                val magic = ByteArray(MAGIC.length)
+                input.readFully(magic)
+                require(String(magic, Charsets.US_ASCII) == MAGIC) { "bad sim asset magic" }
+                val count = input.readInt()
+                require(count in 1..200_000) { "bad sim asset count $count" }
+                val offsets = LongArray(count)
+                val payloads = Array(count) { ByteArray(PAYLOAD_SIZE) }
+                var t = 0L
+                for (i in 0 until count) {
+                    t += input.readUnsignedShort()
+                    offsets[i] = t
+                    input.readFully(payloads[i])
+                }
+                RideReplay(offsets, payloads)
+            }
+        }.getOrNull()
+    }
 }

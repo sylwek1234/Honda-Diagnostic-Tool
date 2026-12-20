@@ -11,7 +11,8 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Tryb poziomy:** wszystko na jednym ekranie — status połączenia i wybór drugiej wartości w górnym pasku tytułowym; parametry live w kolumnie po lewej rozłożone równomiernie na całą wysokość (większa czcionka 12/14 sp), wykres po prawej; kompaktowe paski (górny 42 dp, dolna listwa zakładek 30 dp)
 - Połączenie (**menu ⋮** w górnym pasku):
   1. **Połącz z ECU** (automatycznie wykrywa podłączony kabel FTDI i łączy) / Rozłącz
-  2. **Symulator** (wbudowany symulator — działa bez kabla i bez ECU)
+  2. **Symulator** (wbudowany symulator — działa bez kabla i bez ECU; od 0.9.91 odtwarza
+     zarejestrowaną sesję z realnej jazdy: 6371 próbek / 15 min, oryginalne tempo, zapętlone)
   3. **Ustawienia…** (przełączniki trwałego zapisu sesji .hvfr i pełnego logu tekstowego)
   4. **Aktualizacje…** (wersja, SHA-256, pobieranie/instalacja)
   oraz narzędzia: Historia sesji, Pełny log sesji, Zapisz sesję teraz, lista portów USB
@@ -87,6 +88,8 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Tryb live (0.9.90): ekran nie wygasa i nie blokuje sie podczas polaczenia z ECU
   (FLAG_KEEP_SCREEN_ON takze w trybie live) — lacze USB-OTG/ECU nie jest przerywane
   przy bezczynnosci.
+  Symulator (0.9.91): odtwarza zarejestrowana jazde z assets/sim_ride.bin
+  (6371 probek, tabela 0x10, oryginalne dt, petla) zamiast sztucznych faz.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

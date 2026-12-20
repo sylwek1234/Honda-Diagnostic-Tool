@@ -350,7 +350,7 @@ fun App() {
             try {
                 AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName})")
                 val transport: Transport = if (useSim) {
-                    SimTransport()
+                    SimTransport(ctx)
                 } else {
                     val manager =
                         ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
