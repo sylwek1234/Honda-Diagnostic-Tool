@@ -19,7 +19,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - Wykres: przycisk **⏸ Pauza / ▶ Wznów** (kolor ciemny grafit) + **poziomy suwak przewijania** przez całą historię (obszar dotyku 40 dp, uchwyt 26 dp; tap lub przeciągnięcie, ruch suwakiem sam włącza pauzę; próbki dalej się rejestrują, wykres i parametry stoją na oglądanym momencie); bufor 3600 próbek (~9 min), okno 150 próbek (~22 s); etykieta drugiej wartości wyrównana do prawej krawędzi; wybór wartości obu osi **zapamiętywany** między uruchomieniami (od 0.9.96)
 - DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję), opisy kodów na liście oraz **Udostępnij DTC** (raport tekstowy z kodami, hex i opisami)
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
-- **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj sesję** (od 0.9.96, menu ⋮): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej)
+- **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
 - Testy JVM: 43/43 (5 `ReplayTest` + 5 `FlasherTest` + 9 `FramesTest` + 5 `LinkTest` + 9 `SessionTest` + 10 `UpdaterTest`)
 
@@ -106,6 +106,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   z programu; menu ⋮ → „Importuj sesję…” — plik .hvfr udostępniony z Windows
   lub innego telefonu trafia do Historii sesji (import nie nadpisuje istniejącej
   sesji, plik spoza formatu jest odrzucany).
+  Historia i zakładki (0.9.97): przełączenie zakładki nie przerywa odtwarzania
+  sesji; import przeniesiony do okna Historii sesji (przycisk „Importuj” na
+  górnym pasku obok „Zamknij”); połączenie z ECU/symulatorem kończy replay.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

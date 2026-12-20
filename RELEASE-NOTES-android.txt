@@ -1,10 +1,9 @@
-Wersja 0.9.96 (zapamiętane osie wykresu + import sesji z pliku):
-- Wybór wartości osi lewej i prawej wykresu jest teraz zapamiętywany — zapisuje
-  się przy każdej zmianie i przywraca po uruchomieniu aplikacji (także po wyjściu
-  z programu).
-- Menu ⋮: nowa pozycja „Importuj sesję…” — wybór pliku .hvfr udostępnionego z
-  aplikacji na Windows lub z innego telefonu; sesja trafia do Historii sesji.
-  Oryginalny numer sesji jest zachowany, gdy jest wolny; ponowny import tego
-  samego pliku NIE nadpisuje istniejącej sesji (dostaje nowy numer). Plik spoza
-  formatu .hvfr jest odrzucany z komunikatem.
-- Testy: 43/43 (nowy test importu w SessionTest).
+Wersja 0.9.97 (odtwarzanie w tle + import w Historii sesji):
+- Przełączenie się na inną zakładkę (DTC / ROM) NIE przerywa już odtwarzania
+  sesji — replay działa dalej w tle; powrót na LIVE pokazuje bieżący moment
+  odtwarzania (przyciskiem Stop można je zakończyć w każdej chwili).
+- Import sesji przeniesiony do okna Historii sesji: przycisk „Importuj” na
+  górnym pasku obok „Zamknij” (pozycja usunięta z menu ⋮).
+- Nawiązanie połączenia (ECU lub symulator) kończy aktywny replay, żeby widok
+  live nie mieszał się z odtwarzaną sesją.
+- Testy: 43/43.

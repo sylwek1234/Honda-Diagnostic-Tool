@@ -364,9 +364,20 @@ fun App() {
         flashProgress = 0
     }
 
+    fun stopReplay() {
+        if (replay != null) {
+            replay = null
+            replayRun += 1
+            status = L10n.tr("zatrzymano odtwarzanie")
+        }
+    }
+
     fun connect(useSim: Boolean, device: UsbDevice?) {
         if (busy) return
         disconnect()
+        // connecting (ECU or simulator) ends any running replay — the live view
+        // must not mix with the replayed session
+        stopReplay()
         // fresh DTC state for the new session (previous codes belong to the old one)
         dtcs = emptyList()
         dtcRead = false
@@ -609,14 +620,6 @@ fun App() {
         replay = next
         replayRun += 1
         replayStatus(next)
-    }
-
-    fun stopReplay() {
-        if (replay != null) {
-            replay = null
-            replayRun += 1
-            status = L10n.tr("zatrzymano odtwarzanie")
-        }
     }
 
     /** Delete a saved session (.hvfr + text log); stops replay if it was playing. */
@@ -1260,16 +1263,7 @@ fun App() {
                                     showHistory = true
                                 },
                             )
-                            // 5. Import a shared session file (.hvfr)
-                            DropdownMenuItem(
-                                text = { Text(L10n.tr("Importuj sesję…")) },
-                                onClick = {
-                                    menuOpen = false
-                                    historyMsg = ""
-                                    importSessionPick()
-                                },
-                            )
-                            // 6. Updates
+                            // 5. Updates
                             DropdownMenuItem(
                                 text = { Text(L10n.tr("Aktualizacje…")) },
                                 onClick = {
@@ -1277,7 +1271,7 @@ fun App() {
                                     showUpdates = true
                                 },
                             )
-                            // 7. O programie (wersja + autor + kontakt)
+                            // 6. O programie (wersja + autor + kontakt)
                             DropdownMenuItem(
                                 text = { Text(L10n.tr("O programie…")) },
                                 onClick = {
@@ -1285,7 +1279,7 @@ fun App() {
                                     showAbout = true
                                 },
                             )
-                            // 8. Język / Language (live switch, persisted)
+                            // 7. Język / Language (live switch, persisted)
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -1345,7 +1339,7 @@ fun App() {
                                     else Color.Transparent
                                 )
                                 .clickable {
-                                    if (replay != null) stopReplay()
+                                    // replay keeps running across tab switches
                                     tab = i
                                 },
                             contentAlignment = Alignment.Center,
@@ -1452,6 +1446,7 @@ fun App() {
             sessions = historySessions,
             message = historyMsg,
             onDismiss = { showHistory = false },
+            onImport = { importSessionPick() },
             onReplay = { id ->
                 if (connected) {
                     historyMsg = L10n.tr("Rozłącz się przed odtworzeniem sesji.")

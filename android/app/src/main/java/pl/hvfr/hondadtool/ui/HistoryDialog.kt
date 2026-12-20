@@ -34,6 +34,7 @@ fun HistoryDialog(
     sessions: List<SessionMeta>,
     message: String,
     onDismiss: () -> Unit,
+    onImport: () -> Unit,
     onReplay: (Long) -> Unit,
     onShareSession: (Long) -> Unit,
     onShareFullLog: (Long) -> Unit,
@@ -82,17 +83,30 @@ fun HistoryDialog(
                                 )
                             }
                         }
-                        Button(
-                            onClick = onDismiss,
-                            shape = btnShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = btnDark,
-                                contentColor = Color.White,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier.height(34.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(L10n.tr("Zamknij"), fontSize = 13.sp)
+                            OutlinedButton(
+                                onClick = onImport,
+                                shape = btnShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(34.dp),
+                            ) {
+                                Text(L10n.tr("Importuj"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = onDismiss,
+                                shape = btnShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = btnDark,
+                                    contentColor = Color.White,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                modifier = Modifier.height(34.dp),
+                            ) {
+                                Text(L10n.tr("Zamknij"), fontSize = 13.sp)
+                            }
                         }
                     }
                 }
