@@ -1,11 +1,7 @@
-Wersja 0.9.94 (naprawa odtwarzania sesji i wykresu live):
-- Odtwarzanie sesji: „Pauza” natychmiast zatrzymuje próbki — playback prowadzi
-  LaunchedEffect (klucz: sesja, playing, licznik uruchomień), a każdy tick czyta
-  bieżący stan (ReplayEngine.advance zwraca null po pauzie lub zmianie sesji).
-- Suwak pod wykresem działa od razu po wczytaniu sesji: przeciągnięcie/klik
-  przewija odtwarzanie w wybrane miejsce (także na koniec sesji) i od razu je
-  zatrzymuje; przyciski Pauza/Wznów i suwak czytają stan w chwili kliknięcia.
-- Ekran live: usunięty dolny prawy komunikat „teraz/zatrzymane/odtwarzanie”;
-  w zamian wykres wyższy w pionie (236 dp zamiast 190 dp, w poziomie całe
-  zwolnione miejsce) i większe etykiety osi (12 sp, szersze kolumny osi).
-- Testy: 42/42 (nowy ReplayTest: open/toggle/seek/advance — 5 testów).
+Wersja 0.9.95 (kolejność listy wartości osi wykresu):
+- Lista rozwijana wyboru wartości osi lewej i prawej (selektory „Lewa:”/„Prawa:”
+  w pionie i w pasku górnym w poziomie) ma teraz kolejność zgodną z listą
+  parametrów live: RPM, Prędkość, TPS, MAP, Wtrysk, ECT, IAT, Akumulator,
+  Paliwo, Spalanie.
+- Bez zmian w działaniu: domyślnie lewa oś = RPM (czerwona), prawa = ECT (niebieska).
+- Testy: 42/42.

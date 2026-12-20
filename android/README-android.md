@@ -99,6 +99,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   suwak pod wykresem dziala od razu po wczytaniu sesji (przewijanie do dowolnego
   miejsca, takze na koniec, zatrzymuje odtwarzanie); usuniety dolny prawy komunikat
   pod wykresem, wykres wyzszy w pionie (236 dp) i wieksza czcionka osi (12 sp).
+  Lista wartosci (0.9.95): kolejnosc wyboru wartosci osi lewej i prawej zgodna
+  z lista parametrow live: RPM, Prędkość, TPS, MAP, Wtrysk, ECT, IAT, Akumulator,
+  Paliwo, Spalanie.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

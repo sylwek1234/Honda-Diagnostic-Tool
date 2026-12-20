@@ -113,14 +113,16 @@ enum class LiveMetric(
     val decimals: Int,
     val pick: (LiveSample) -> Float,
 ) {
+    // Order matches the live parameters list (RPM, Prędkość, TPS, MAP, Wtrysk, [Zapłon], ECT,
+    // IAT, Akumulator, Paliwo, Spalanie) — the axis selectors list them in this order.
     RPM("RPM — obroty silnika", "RPM", "obr/min", 0f, RPM_MAX, 0, { it.rpm.toFloat() }),
-    ECT("ECT — temperatura cieczy", "ECT", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
-    IAT("IAT — temperatura dolotu", "IAT", "°C", -40f, 80f, 0, { it.iat.toFloat() }),
+    SPEED("Prędkość", "Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
     TPS("TPS — przepustnica", "TPS", "%", 0f, 100f, 0, { it.tps.toFloat() }),
     MAP("MAP — ciśnienie", "MAP", "mBar", 0f, 1000f, 0, { it.map.toFloat() }),
-    BAT("Akumulator", "Akumulator", "V", 8f, 16f, 1, { it.bat.toFloat() }),
-    SPEED("Prędkość", "Prędkość", "km/h", 0f, 200f, 0, { it.speed.toFloat() }),
     INJ("Wtrysk", "Wtrysk", "ms", 0f, 10f, 1, { it.inj.toFloat() }),
+    ECT("ECT — temperatura cieczy", "ECT", "°C", 0f, 120f, 0, { it.ect.toFloat() }),
+    IAT("IAT — temperatura dolotu", "IAT", "°C", -40f, 80f, 0, { it.iat.toFloat() }),
+    BAT("Akumulator", "Akumulator", "V", 8f, 16f, 1, { it.bat.toFloat() }),
     FUEL("Zużycie paliwa", "Paliwo", "L/h", 0f, 20f, 1, { it.fuel.toFloat() }),
     L100("Spalanie — L/100 km", "Spalanie", "L/100", 0f, 30f, 1, {
         if (it.speed > 1) (it.fuel * 100.0 / it.speed).toFloat() else Float.NaN
