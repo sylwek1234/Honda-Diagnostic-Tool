@@ -169,6 +169,10 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   są jaśniejsze i grubsze (siatka 50% bieli, ramka pełna biel); w Ustawieniach
   dodano przełącznik „Tryb ciemny” (ciemny motyw całej aplikacji, zapamiętywany
   w preferencjach, działa od razu bez restartu).
+  Podsumowanie — więcej miejsca (0.9.112): okno przepisane z AlertDialog na
+  własne Dialog+Surface; przycisk „Zamknij” jest w nagłówku po prawej,
+  treść zajmuje do ~94% wysokości ekranu w poziomie (~90% w pionie) i zawija
+  się do krótszej treści; szczególnie w poziomie znacznie mniej przewijania.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

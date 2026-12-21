@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,13 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,9 +35,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.ChartAxis
@@ -55,6 +59,12 @@ data class SummaryUi(
     val samples: List<SampleRecord> = emptyList(),
 )
 
+/**
+ * Session summary in a custom full-height-capable dialog: the close button sits
+ * top-right in the header, so the whole bottom area belongs to the content.
+ * The window uses up to ~94% of screen height in landscape (90% in portrait)
+ * and shrinks to fit when the content is short.
+ */
 @Composable
 fun SummaryDialog(
     ui: SummaryUi,
@@ -63,6 +73,7 @@ fun SummaryDialog(
     val s = ui.summary
     val m = ui.meta
     val samples = ui.samples
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val rpmUnit = L10n.tr("obr/min")
     val fuelUnit = if (s.medianFuelL100 != null) "L/100 km" else "L/h"
     // one expanded curve chart at a time; clicking a value name toggles it
@@ -82,144 +93,163 @@ fun SummaryDialog(
     val tpsColor = Color(0xFFFF9F0A)
     val accelColor = Color(0xFFBF5AF2)
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth(0.94f),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = {
-            Text(
-                L10n.tr("Podsumowanie sesji") + " #${m.id}",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    "${m.label.ifBlank { L10n.tr("Sesja") }} · ${m.started} → ${m.ended ?: L10n.tr("w toku")}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (s.sampleCount == 0) {
+    ) {
+        val maxH = (LocalConfiguration.current.screenHeightDp * if (landscape) 0.94f else 0.90f).dp
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .heightIn(max = maxH),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                // header: title left, close button top-right
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 14.dp, top = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        L10n.tr("Brak próbek w tej sesji."),
-                        fontSize = 14.sp,
+                        L10n.tr("Podsumowanie sesji") + " #${m.id}",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    )
+                    Button(onClick = onDismiss, shape = BUTTON_SHAPE) {
+                        Text(L10n.tr("Zamknij"))
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        "${m.label.ifBlank { L10n.tr("Sesja") }} · ${m.started} → ${m.ended ?: L10n.tr("w toku")}",
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    Text(
-                        L10n.tr("Kliknij nazwę wartości, aby zobaczyć wykres (krzywa w czasie i rozkład)."),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(2.dp))
-
-                    SummaryRow(
-                        L10n.tr("Prędkość średnia"),
-                        "%.1f km/h".format(s.avgSpeedKmh),
-                        onClick = { toggle("speed") },
-                        expanded = openChart == "speed",
-                    )
-                    SummaryRow(
-                        L10n.tr("Prędkość maksymalna"),
-                        "${s.maxSpeedKmh} km/h",
-                        onClick = { toggle("speed") },
-                        expanded = openChart == "speed",
-                    )
-                    if (openChart == "speed") {
-                        val values = remember(samples) { RideCurves.speed(samples) }
-                        MetricChart(
-                            label = L10n.tr("Prędkość"),
-                            spread = s.charts.speedKmh,
-                            unit = "km/h",
-                            decimals = 1,
-                            color = speedColor,
-                            values = values,
-                            durationSec = durationSec,
+                    if (s.sampleCount == 0) {
+                        Text(
+                            L10n.tr("Brak próbek w tej sesji."),
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
+                    } else {
+                        Text(
+                            L10n.tr("Kliknij nazwę wartości, aby zobaczyć wykres (krzywa w czasie i rozkład)."),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(2.dp))
 
-                    SummaryRow(
-                        L10n.tr("RPM średnie"),
-                        "%.0f %s".format(s.avgRpm, rpmUnit),
-                        onClick = { toggle("rpm") },
-                        expanded = openChart == "rpm",
-                    )
-                    SummaryRow(
-                        L10n.tr("RPM maksymalne"),
-                        "${s.maxRpm} $rpmUnit",
-                        onClick = { toggle("rpm") },
-                        expanded = openChart == "rpm",
-                    )
-                    if (openChart == "rpm") {
-                        val values = remember(samples) { RideCurves.rpm(samples) }
-                        MetricChart("RPM", s.charts.rpm, rpmUnit, 0, rpmColor, values, durationSec)
-                    }
+                        SummaryRow(
+                            L10n.tr("Prędkość średnia"),
+                            "%.1f km/h".format(s.avgSpeedKmh),
+                            onClick = { toggle("speed") },
+                            expanded = openChart == "speed",
+                        )
+                        SummaryRow(
+                            L10n.tr("Prędkość maksymalna"),
+                            "${s.maxSpeedKmh} km/h",
+                            onClick = { toggle("speed") },
+                            expanded = openChart == "speed",
+                        )
+                        if (openChart == "speed") {
+                            val values = remember(samples) { RideCurves.speed(samples) }
+                            MetricChart(
+                                label = L10n.tr("Prędkość"),
+                                spread = s.charts.speedKmh,
+                                unit = "km/h",
+                                decimals = 1,
+                                color = speedColor,
+                                values = values,
+                                durationSec = durationSec,
+                            )
+                        }
 
-                    val avgFuel = s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
-                        ?: "%.1f L/h".format(s.avgFuelLh)
-                    val maxFuel = s.maxFuelL100?.let { "%.1f L/100 km".format(it) }
-                        ?: "%.1f L/h".format(s.maxFuelLh)
-                    SummaryRow(
-                        L10n.tr("Średnie spalanie"),
-                        avgFuel,
-                        onClick = { toggle("fuel") },
-                        expanded = openChart == "fuel",
-                    )
-                    SummaryRow(
-                        L10n.tr("Spalanie maksymalne"),
-                        maxFuel,
-                        onClick = { toggle("fuel") },
-                        expanded = openChart == "fuel",
-                    )
-                    if (openChart == "fuel") {
-                        val useL100 = s.medianFuelL100 != null
-                        val values = remember(samples, useL100) { RideCurves.fuel(samples, useL100) }
-                        MetricChart(L10n.tr("Spalanie"), s.charts.fuel, fuelUnit, 1, fuelColor, values, durationSec)
-                    }
+                        SummaryRow(
+                            L10n.tr("RPM średnie"),
+                            "%.0f %s".format(s.avgRpm, rpmUnit),
+                            onClick = { toggle("rpm") },
+                            expanded = openChart == "rpm",
+                        )
+                        SummaryRow(
+                            L10n.tr("RPM maksymalne"),
+                            "${s.maxRpm} $rpmUnit",
+                            onClick = { toggle("rpm") },
+                            expanded = openChart == "rpm",
+                        )
+                        if (openChart == "rpm") {
+                            val values = remember(samples) { RideCurves.rpm(samples) }
+                            MetricChart("RPM", s.charts.rpm, rpmUnit, 0, rpmColor, values, durationSec)
+                        }
 
-                    SummaryRow(
-                        L10n.tr("TPS średnie"),
-                        "%.1f %%".format(s.avgTps),
-                        onClick = { toggle("tps") },
-                        expanded = openChart == "tps",
-                    )
-                    SummaryRow(
-                        L10n.tr("TPS maksymalne"),
-                        "%.1f %%".format(s.maxTps),
-                        onClick = { toggle("tps") },
-                        expanded = openChart == "tps",
-                    )
-                    if (openChart == "tps") {
-                        val values = remember(samples) { RideCurves.tps(samples) }
-                        MetricChart("TPS", s.charts.tps, "%", 1, tpsColor, values, durationSec)
-                    }
+                        val avgFuel = s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
+                            ?: "%.1f L/h".format(s.avgFuelLh)
+                        val maxFuel = s.maxFuelL100?.let { "%.1f L/100 km".format(it) }
+                            ?: "%.1f L/h".format(s.maxFuelLh)
+                        SummaryRow(
+                            L10n.tr("Średnie spalanie"),
+                            avgFuel,
+                            onClick = { toggle("fuel") },
+                            expanded = openChart == "fuel",
+                        )
+                        SummaryRow(
+                            L10n.tr("Spalanie maksymalne"),
+                            maxFuel,
+                            onClick = { toggle("fuel") },
+                            expanded = openChart == "fuel",
+                        )
+                        if (openChart == "fuel") {
+                            val useL100 = s.medianFuelL100 != null
+                            val values = remember(samples, useL100) { RideCurves.fuel(samples, useL100) }
+                            MetricChart(L10n.tr("Spalanie"), s.charts.fuel, fuelUnit, 1, fuelColor, values, durationSec)
+                        }
 
-                    SummaryRow(L10n.tr("Przejechany dystans"), "%.2f km".format(s.distanceKm))
-                    SummaryRow(L10n.tr("Czas przejazdu"), formatRideDuration(s.durationSec))
+                        SummaryRow(
+                            L10n.tr("TPS średnie"),
+                            "%.1f %%".format(s.avgTps),
+                            onClick = { toggle("tps") },
+                            expanded = openChart == "tps",
+                        )
+                        SummaryRow(
+                            L10n.tr("TPS maksymalne"),
+                            "%.1f %%".format(s.maxTps),
+                            onClick = { toggle("tps") },
+                            expanded = openChart == "tps",
+                        )
+                        if (openChart == "tps") {
+                            val values = remember(samples) { RideCurves.tps(samples) }
+                            MetricChart("TPS", s.charts.tps, "%", 1, tpsColor, values, durationSec)
+                        }
 
-                    SummaryRow(
-                        L10n.tr("Przyspieszenie maksymalne"),
-                        "%.2f m/s²".format(s.maxAccelMs2),
-                        onClick = { toggle("accel") },
-                        expanded = openChart == "accel",
-                    )
-                    if (openChart == "accel") {
-                        val values = remember(samples) { RideCurves.accel(samples) }
-                        MetricChart(L10n.tr("Przyspieszenie"), s.charts.accelMs2, "m/s²", 2, accelColor, values, durationSec)
+                        SummaryRow(L10n.tr("Przejechany dystans"), "%.2f km".format(s.distanceKm))
+                        SummaryRow(L10n.tr("Czas przejazdu"), formatRideDuration(s.durationSec))
+
+                        SummaryRow(
+                            L10n.tr("Przyspieszenie maksymalne"),
+                            "%.2f m/s²".format(s.maxAccelMs2),
+                            onClick = { toggle("accel") },
+                            expanded = openChart == "accel",
+                        )
+                        if (openChart == "accel") {
+                            val values = remember(samples) { RideCurves.accel(samples) }
+                            MetricChart(L10n.tr("Przyspieszenie"), s.charts.accelMs2, "m/s²", 2, accelColor, values, durationSec)
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss, shape = BUTTON_SHAPE) {
-                Text(L10n.tr("Zamknij"))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

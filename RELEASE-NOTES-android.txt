@@ -1,7 +1,9 @@
-Wersja 0.9.111 (wyraźniejsza siatka wykresu live + tryb ciemny):
-- Wykres live: linie podziału (siatka 4×4) są wyraźniejsze — jaśniejsze
-  i grubsze (wcześniej ledwo widoczne), ramka wykresu biała i grubsza.
-- Ustawienia (menu ⋮ → Ustawienia…): nowe przełącznik „Tryb ciemny” —
-  ciemny motyw całej aplikacji (okna, przyciski, tła). Działa od razu po
-  włączeniu i jest zapamiętywany (aplikacja startuje w wybranym motywie).
-- Testy: 77/77 (bez zmian; zmiany dotyczą wyłącznie wyglądu).
+Wersja 0.9.112 (Podsumowanie: więcej miejsca w pionie, Zamknij na górze):
+- W oknie „Podsumowanie sesji” przycisk „Zamknij” przeniesiono na górę,
+  do prawego rogu nagłówka — cała dolna część okna należy do treści.
+- Okno podsumowania może teraz zająć prawie cały ekran w pionie (do ~94%
+  wysokości w trybie poziomym, ~90% w pionowym); przy krótkiej treści okno
+  i tak dopasowuje się do zawartości.
+- Szczególnie w trybie poziomym (telefon poziomo) statystyki i rozwinięte
+  wykresy mają teraz znacznie więcej miejsca — mniej przewijania.
+- Testy: 77/77 (bez zmian; zmiana dotyczy wyłącznie układu okna).
