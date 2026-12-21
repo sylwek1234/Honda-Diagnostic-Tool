@@ -1,12 +1,13 @@
-Wersja 0.9.108 (poprawka: Podsumowanie już się nie wysypuje):
-- Naprawiono wysypywanie aplikacji przy otwieraniu „Podsumowania” sesji
-  (wprowadzone w 0.9.107): wykres mediany TPS używał jednostki „%” jako
-  części łańcucha formatującego („%.1f %”), co powodowało wyjątek
-  UnknownFormatConversionException. Teraz wartość i jednostka są formatowane
-  osobno (jednostka jest doklejana jako zwykły tekst), więc znak „%” jest
-  bezpieczny na wszystkich wykresach.
-- Poprawiono rysowanie wykresu mediany, gdy wszystkie próbki mają tę samą
-  wartość (min = max): znacznik jest centrowany na torze zamiast na jego
-  lewej krawędzi.
-- Testy: 65/65 (RideSummaryTest: 7 testów, m.in. formatowanie jednostki „%”
-  i wszystkich jednostek wykresów podsumowania).
+Wersja 0.9.109 (Podsumowanie: wykresy po kliknięciu, większe, z osią wartości):
+- W oknie „Podsumowanie sesji” wykresy nie są już wyświetlane od razu pod
+  statystykami. Zamiast tego kliknięcie nazwy wartości (np. „Prędkość”,
+  „RPM”, „Spalanie”, „TPS”, „Przyspieszenie maksymalne”) rozwija pod nią
+  większy wykres rozkładu; ponowne kliknięcie zwija wykres.
+- Nowy wykres ma większą wysokość i poziomą oś wartości z siatką i
+  podziałką (zaokrąglone kroki, np. 0–200 km/h co 50, 0–100% co 20).
+- Na wykresie: wąsy min–max z końcówkami, pudełko Q1–Q3, linia mediany,
+  kropka średniej, a pod osią pełny opis: min, Q1, mediana, Q3, max, średnia.
+- Domyślnie otwarty jest jeden wykres naraz; kliknięcie tej samej wartości
+  zamyka wykres.
+- Testy: 70/70 (nowy ChartAxisTest: dobór osi i kroków dla prędkości, TPS,
+  przyspieszenia ujemnego, kroków ułamkowych, danych stałych i błędnych).

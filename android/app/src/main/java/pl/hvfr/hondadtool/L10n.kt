@@ -624,9 +624,10 @@ object L10n {
         "RPM maksymalne" to "Maximum RPM",
         "obr/min" to "rpm",
         "Przyspieszenie" to "Acceleration",
-        "Wykresy mediany (rozkład próbek):" to "Median charts (sample distribution):",
-        "Min–max · Q1–Q3 · mediana (linia) · średnia (kropka)" to
-            "Min–max · Q1–Q3 · median (line) · mean (dot)",
+        "Kliknij nazwę wartości, aby zobaczyć wykres rozkładu." to
+            "Tap a value name to show its distribution chart.",
+        "mediana" to "median",
+        "średnia" to "mean",
         "Log" to "Log",
     )
 }
