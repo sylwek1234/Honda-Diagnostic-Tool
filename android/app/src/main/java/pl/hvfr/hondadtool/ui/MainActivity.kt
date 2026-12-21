@@ -105,6 +105,55 @@ val BUTTON_CONTENT = Color(0xFFFFFFFF)
 /** Slightly rounded corners for all buttons (instead of pill-shaped defaults). */
 val BUTTON_SHAPE = RoundedCornerShape(8.dp)
 
+/**
+ * Grey Material schemes: the default purple of primary/secondary/tertiary
+ * (e.g. light-purple close buttons in dark mode) is replaced by grey shades,
+ * and the slightly purple-tinted surfaces become neutral greys.
+ */
+private val LightGreyScheme = lightColorScheme(
+    primary = Color(0xFF54575C),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE2E4E8),
+    onPrimaryContainer = Color(0xFF1C1C1E),
+    secondary = Color(0xFF54575C),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE2E4E8),
+    onSecondaryContainer = Color(0xFF1C1C1E),
+    tertiary = Color(0xFF54575C),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE2E4E8),
+    onTertiaryContainer = Color(0xFF1C1C1E),
+    background = Color(0xFFFAFAFA),
+    onBackground = Color(0xFF1C1C1E),
+    surface = Color(0xFFFAFAFA),
+    onSurface = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFFE8E8EA),
+    onSurfaceVariant = Color(0xFF44474B),
+    outline = Color(0xFF76797E),
+)
+
+private val DarkGreyScheme = darkColorScheme(
+    primary = Color(0xFFB7BBC2),
+    onPrimary = Color(0xFF1C1C1E),
+    primaryContainer = Color(0xFF3A3C40),
+    onPrimaryContainer = Color(0xFFE4E6EA),
+    secondary = Color(0xFFB7BBC2),
+    onSecondary = Color(0xFF1C1C1E),
+    secondaryContainer = Color(0xFF3A3C40),
+    onSecondaryContainer = Color(0xFFE4E6EA),
+    tertiary = Color(0xFFB7BBC2),
+    onTertiary = Color(0xFF1C1C1E),
+    tertiaryContainer = Color(0xFF3A3C40),
+    onTertiaryContainer = Color(0xFFE4E6EA),
+    background = Color(0xFF17181A),
+    onBackground = Color(0xFFE4E6EA),
+    surface = Color(0xFF17181A),
+    onSurface = Color(0xFFE4E6EA),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFFC2C4C8),
+    outline = Color(0xFF8E9094),
+)
+
 data class LiveSample(
     val rpm: Int, val ect: Double, val tps: Double,
     val map: Int, val bat: Double, val speed: Int, val inj: Double, val ign: Double,
@@ -1474,7 +1523,7 @@ fun App() {
     }
 
     MaterialTheme(
-        colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme(),
+        colorScheme = if (darkTheme) DarkGreyScheme else LightGreyScheme,
     ) {
     Scaffold(
         topBar = {

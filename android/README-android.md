@@ -173,6 +173,12 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   własne Dialog+Surface; przycisk „Zamknij” jest w nagłówku po prawej,
   treść zajmuje do ~94% wysokości ekranu w poziomie (~90% w pionie) i zawija
   się do krótszej treści; szczególnie w poziomie znacznie mniej przewijania.
+  Szare kolory zamiast fioletu (0.9.113): domyślne fiolety Material (primary/
+  secondary/tertiary) zamienione na odcienie szarości w obu motywach — jasny
+  fiolet przycisków w trybie ciemnym → jasna szarość (ciemny tekst), ciemny
+  fiolet w trybie jasnym → grafitowa szarość (biały tekst); powierzchnie bez
+  fioletowego odcienia. Kolory funkcjonalne (niebieski/zielony/pomarańczowy/
+  czerwony, kolory krzywych) bez zmian.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

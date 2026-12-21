@@ -1,9 +1,11 @@
-Wersja 0.9.112 (Podsumowanie: więcej miejsca w pionie, Zamknij na górze):
-- W oknie „Podsumowanie sesji” przycisk „Zamknij” przeniesiono na górę,
-  do prawego rogu nagłówka — cała dolna część okna należy do treści.
-- Okno podsumowania może teraz zająć prawie cały ekran w pionie (do ~94%
-  wysokości w trybie poziomym, ~90% w pionowym); przy krótkiej treści okno
-  i tak dopasowuje się do zawartości.
-- Szczególnie w trybie poziomym (telefon poziomo) statystyki i rozwinięte
-  wykresy mają teraz znacznie więcej miejsca — mniej przewijania.
-- Testy: 77/77 (bez zmian; zmiana dotyczy wyłącznie układu okna).
+Wersja 0.9.113 (kolory: szary zamiast fioletu):
+- Usunięto fiolet z motywu aplikacji: przyciski (np. „Zamknij” — wcześniej
+  jasnofioletowe w trybie ciemnym), przełączniki, etykiety klikalnych wierszy
+  i podświetlenia są teraz w odcieniach szarości.
+- Zmiana obejmuje oba motywy: w ciemnym jasny fiolet zastąpiony jasną szarością
+  (ciemny tekst na przycisku), w jasnym ciemny fiolet — ciemnym grafitowym
+  szarym (biały tekst na przycisku).
+- Tła i powierzchnie bez fioletowego odcienia (neutralna szarość).
+- Kolory funkcjonalne bez zmian: niebieski (akcent/wybór), zielony/pomarańczowy/
+  czerwony (stan połączenia, baterii, błędy), kolory krzywych na wykresach.
+- Testy: 77/77 (bez zmian; zmiana dotyczy wyłącznie kolorów).
