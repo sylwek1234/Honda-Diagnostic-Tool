@@ -833,7 +833,7 @@ fun App() {
         scope.launch {
             val ui = withContext(Dispatchers.IO) {
                 val s = runCatching { sessionStore.load(id) }.getOrNull()
-                s?.let { SummaryUi(it.meta, RideSummaryCalc.compute(it.samples)) }
+                s?.let { SummaryUi(it.meta, RideSummaryCalc.compute(it.samples), it.samples) }
             }
             if (ui == null) {
                 historyMsg = L10n.histLoadFail(id)

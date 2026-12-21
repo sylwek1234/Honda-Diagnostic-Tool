@@ -25,10 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -38,14 +39,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.ChartAxis
+import pl.hvfr.hondadtool.session.ChartCurve
 import pl.hvfr.hondadtool.session.MetricSpread
+import pl.hvfr.hondadtool.session.RideCurves
 import pl.hvfr.hondadtool.session.RideSummary
+import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.SessionMeta
 import pl.hvfr.hondadtool.session.formatMetricValue
 import pl.hvfr.hondadtool.session.formatRideDuration
 
-/** Data shown in [SummaryDialog]: session metadata + computed statistics. */
-data class SummaryUi(val meta: SessionMeta, val summary: RideSummary)
+/** Data shown in [SummaryDialog]: session metadata, computed statistics and raw samples for curves. */
+data class SummaryUi(
+    val meta: SessionMeta,
+    val summary: RideSummary,
+    val samples: List<SampleRecord> = emptyList(),
+)
 
 @Composable
 fun SummaryDialog(
@@ -54,12 +62,19 @@ fun SummaryDialog(
 ) {
     val s = ui.summary
     val m = ui.meta
+    val samples = ui.samples
     val rpmUnit = L10n.tr("obr/min")
     val fuelUnit = if (s.medianFuelL100 != null) "L/100 km" else "L/h"
-    // one expanded distribution chart at a time; clicking a value name toggles it
+    // one expanded curve chart at a time; clicking a value name toggles it
     var openChart by remember { mutableStateOf<String?>(null) }
     fun toggle(key: String) {
         openChart = if (openChart == key) null else key
+    }
+    val durationSec = remember(samples, s.durationSec) {
+        val first = samples.firstOrNull()?.ts
+        val last = samples.lastOrNull()?.ts
+        if (samples.size >= 2 && first != null && last != null && last > first) last - first
+        else s.durationSec
     }
     val speedColor = Color(0xFF0A84FF)
     val rpmColor = Color(0xFFFF453A)
@@ -96,7 +111,7 @@ fun SummaryDialog(
                     )
                 } else {
                     Text(
-                        L10n.tr("Kliknij nazwę wartości, aby zobaczyć wykres rozkładu."),
+                        L10n.tr("Kliknij nazwę wartości, aby zobaczyć wykres (krzywa w czasie i rozkład)."),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -115,7 +130,16 @@ fun SummaryDialog(
                         expanded = openChart == "speed",
                     )
                     if (openChart == "speed") {
-                        MetricChart(L10n.tr("Prędkość"), s.charts.speedKmh, "km/h", 1, speedColor)
+                        val values = remember(samples) { RideCurves.speed(samples) }
+                        MetricChart(
+                            label = L10n.tr("Prędkość"),
+                            spread = s.charts.speedKmh,
+                            unit = "km/h",
+                            decimals = 1,
+                            color = speedColor,
+                            values = values,
+                            durationSec = durationSec,
+                        )
                     }
 
                     SummaryRow(
@@ -131,7 +155,8 @@ fun SummaryDialog(
                         expanded = openChart == "rpm",
                     )
                     if (openChart == "rpm") {
-                        MetricChart("RPM", s.charts.rpm, rpmUnit, 0, rpmColor)
+                        val values = remember(samples) { RideCurves.rpm(samples) }
+                        MetricChart("RPM", s.charts.rpm, rpmUnit, 0, rpmColor, values, durationSec)
                     }
 
                     val avgFuel = s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
@@ -151,7 +176,9 @@ fun SummaryDialog(
                         expanded = openChart == "fuel",
                     )
                     if (openChart == "fuel") {
-                        MetricChart(L10n.tr("Spalanie"), s.charts.fuel, fuelUnit, 1, fuelColor)
+                        val useL100 = s.medianFuelL100 != null
+                        val values = remember(samples, useL100) { RideCurves.fuel(samples, useL100) }
+                        MetricChart(L10n.tr("Spalanie"), s.charts.fuel, fuelUnit, 1, fuelColor, values, durationSec)
                     }
 
                     SummaryRow(
@@ -167,7 +194,8 @@ fun SummaryDialog(
                         expanded = openChart == "tps",
                     )
                     if (openChart == "tps") {
-                        MetricChart("TPS", s.charts.tps, "%", 1, tpsColor)
+                        val values = remember(samples) { RideCurves.tps(samples) }
+                        MetricChart("TPS", s.charts.tps, "%", 1, tpsColor, values, durationSec)
                     }
 
                     SummaryRow(L10n.tr("Przejechany dystans"), "%.2f km".format(s.distanceKm))
@@ -180,7 +208,8 @@ fun SummaryDialog(
                         expanded = openChart == "accel",
                     )
                     if (openChart == "accel") {
-                        MetricChart(L10n.tr("Przyspieszenie"), s.charts.accelMs2, "m/s²", 2, accelColor)
+                        val values = remember(samples) { RideCurves.accel(samples) }
+                        MetricChart(L10n.tr("Przyspieszenie"), s.charts.accelMs2, "m/s²", 2, accelColor, values, durationSec)
                     }
                 }
             }
@@ -235,9 +264,12 @@ private fun SummaryRow(
 }
 
 /**
- * Expanded distribution chart with a value axis: grid + tick labels (nice
- * rounded steps), min..max whisker with caps, Q1..Q3 box, median line, mean dot.
- * The right side of the header shows the median with its unit.
+ * Expanded time-curve chart with value and time axes:
+ * - vertical value axis on the left (horizontal grid + rounded tick labels),
+ * - before/after time labels on the bottom time axis (m:ss ticks),
+ * - the metric samples drawn as a coloured curve with a subtle area fill,
+ *   gaps (null samples, e.g. fuel while stopped) break the curve,
+ * - median with unit in the header, distribution numbers under the chart.
  */
 @Composable
 private fun MetricChart(
@@ -246,12 +278,15 @@ private fun MetricChart(
     unit: String,
     decimals: Int,
     color: Color,
+    values: List<Double?>,
+    durationSec: Double,
 ) {
     val axis = remember(spread) { ChartAxis.nice(spread.min, spread.max) }
+    val curve = remember(values) { ChartCurve.decimate(values) }
+    val timeTicks = remember(durationSec) { ChartAxis.timeTicks(durationSec) }
     val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
     val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val meanRing = MaterialTheme.colorScheme.onSurface
     val panel = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
 
     Column(
@@ -275,79 +310,105 @@ private fun MetricChart(
                 color = color,
             )
         }
-        Canvas(Modifier.fillMaxWidth().height(116.dp)) {
-            val padH = 20.dp.toPx()
-            val left = padH
-            val right = size.width - padH
-            val top = 10.dp.toPx()
-            val axisY = size.height - 22.dp.toPx()
+        Canvas(Modifier.fillMaxWidth().height(136.dp)) {
+            val left = 36.dp.toPx()
+            val right = size.width - 10.dp.toPx()
+            val top = 8.dp.toPx()
+            val axisY = size.height - 20.dp.toPx()
             val plotW = (right - left).coerceAtLeast(1f)
             val plotH = (axisY - top).coerceAtLeast(1f)
             val span = axis.max - axis.min
-            fun x(v: Double): Float =
-                if (span <= 0.0) left + plotW / 2f
-                else left + plotW * (((v - axis.min) / span).coerceIn(0.0, 1.0)).toFloat()
+            fun yOf(v: Double): Float =
+                if (span <= 0.0) top + plotH / 2f
+                else axisY - plotH * (((v - axis.min) / span).coerceIn(0.0, 1.0)).toFloat()
+            fun xOfIndex(idx: Int): Float {
+                val n = values.size
+                return if (n <= 1) left else left + plotW * (idx.toFloat() / (n - 1).toFloat())
+            }
 
-            val tickPaint = android.graphics.Paint().apply {
+            val yPaint = android.graphics.Paint().apply {
                 this.color = labelColor.toArgb()
-                textSize = 10.sp.toPx()
+                textSize = 9.sp.toPx()
+                textAlign = android.graphics.Paint.Align.RIGHT
+                isAntiAlias = true
+            }
+            val xPaint = android.graphics.Paint().apply {
+                this.color = labelColor.toArgb()
+                textSize = 9.sp.toPx()
                 textAlign = android.graphics.Paint.Align.CENTER
                 isAntiAlias = true
             }
+
+            // horizontal value grid + tick labels on the left
+            val fm = yPaint.fontMetrics
             for (t in axis.ticks) {
-                val tx = x(t)
-                drawLine(grid, Offset(tx, top), Offset(tx, axisY), strokeWidth = 1f)
-                drawLine(axisColor, Offset(tx, axisY), Offset(tx, axisY + 4.dp.toPx()), strokeWidth = 1.5f)
+                val ty = yOf(t)
+                drawLine(grid, Offset(left, ty), Offset(right, ty), strokeWidth = 1f)
+                drawLine(axisColor, Offset(left - 3.dp.toPx(), ty), Offset(left, ty), strokeWidth = 1.5f)
+                val baseline = ty - (fm.ascent + fm.descent) / 2f
                 drawContext.canvas.nativeCanvas.drawText(
                     ChartAxis.formatTick(t, axis.decimals),
-                    tx,
-                    axisY + 16.dp.toPx(),
-                    tickPaint,
+                    left - 5.dp.toPx(),
+                    baseline,
+                    yPaint,
                 )
             }
-            // value axis
+            // time grid + labels on the bottom axis
+            val dur = if (durationSec.isFinite() && durationSec > 0.0) durationSec else 0.0
+            if (dur > 0.0) {
+                for (t in timeTicks) {
+                    val tx = left + plotW * (t / dur).coerceIn(0.0, 1.0).toFloat()
+                    if (t > 0.0) drawLine(grid, Offset(tx, top), Offset(tx, axisY), strokeWidth = 1f)
+                    drawLine(axisColor, Offset(tx, axisY), Offset(tx, axisY + 3.dp.toPx()), strokeWidth = 1.5f)
+                    val lx = tx.coerceIn(16.dp.toPx(), size.width - 16.dp.toPx())
+                    drawContext.canvas.nativeCanvas.drawText(
+                        formatRideDuration(t),
+                        lx,
+                        axisY + 15.dp.toPx(),
+                        xPaint,
+                    )
+                }
+            }
+
+            // axes
+            drawLine(axisColor, Offset(left, top), Offset(left, axisY), strokeWidth = 1.5f)
             drawLine(axisColor, Offset(left, axisY), Offset(right, axisY), strokeWidth = 1.5f)
 
-            val cy = top + plotH * 0.48f
-            val cap = 8.dp.toPx()
-            val boxHalf = 17.dp.toPx()
+            // curve segments (gaps from null samples start a new segment)
+            val segments = ArrayList<MutableList<Offset>>()
+            var cur = ArrayList<Offset>()
+            for (p in curve) {
+                if (p.breakBefore && cur.isNotEmpty()) {
+                    segments.add(cur)
+                    cur = ArrayList()
+                }
+                cur.add(Offset(xOfIndex(p.index), yOf(p.value)))
+            }
+            if (cur.isNotEmpty()) segments.add(cur)
 
-            // min..max whisker with end caps
-            drawLine(axisColor, Offset(x(spread.min), cy), Offset(x(spread.max), cy), strokeWidth = 2.dp.toPx())
-            drawLine(axisColor, Offset(x(spread.min), cy - cap), Offset(x(spread.min), cy + cap), strokeWidth = 2.dp.toPx())
-            drawLine(axisColor, Offset(x(spread.max), cy - cap), Offset(x(spread.max), cy + cap), strokeWidth = 2.dp.toPx())
-
-            // Q1..Q3 box
-            val x1 = x(spread.q1)
-            val x3 = x(spread.q3)
-            val boxW = (x3 - x1).coerceAtLeast(3.dp.toPx())
-            drawRoundRect(
-                color = color.copy(alpha = 0.28f),
-                topLeft = Offset(x1, cy - boxHalf),
-                size = Size(boxW, boxHalf * 2f),
-                cornerRadius = CornerRadius(5.dp.toPx()),
-            )
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(x1, cy - boxHalf),
-                size = Size(boxW, boxHalf * 2f),
-                cornerRadius = CornerRadius(5.dp.toPx()),
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-
-            // median line
-            val mx = x(spread.median)
-            drawLine(
-                color = color,
-                start = Offset(mx, cy - boxHalf),
-                end = Offset(mx, cy + boxHalf),
-                strokeWidth = 3.dp.toPx(),
-            )
-
-            // mean dot
-            val ax = x(spread.avg)
-            drawCircle(meanRing, radius = 4.5.dp.toPx(), center = Offset(ax, cy))
-            drawCircle(color, radius = 4.5.dp.toPx(), center = Offset(ax, cy), style = Stroke(width = 1.5.dp.toPx()))
+            val strokeW = 2.dp.toPx()
+            for (seg in segments) {
+                if (seg.size == 1) {
+                    drawCircle(color, radius = 2.dp.toPx(), center = seg[0])
+                    continue
+                }
+                val line = Path().apply {
+                    moveTo(seg[0].x, seg[0].y)
+                    for (i in 1 until seg.size) lineTo(seg[i].x, seg[i].y)
+                }
+                val area = Path().apply {
+                    moveTo(seg[0].x, axisY)
+                    for (pt in seg) lineTo(pt.x, pt.y)
+                    lineTo(seg.last().x, axisY)
+                    close()
+                }
+                drawPath(area, color.copy(alpha = 0.14f))
+                drawPath(
+                    line,
+                    color,
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
         }
         Text(
             "min ${formatMetricValue(spread.min, decimals)} · Q1 ${formatMetricValue(spread.q1, decimals)} · " +

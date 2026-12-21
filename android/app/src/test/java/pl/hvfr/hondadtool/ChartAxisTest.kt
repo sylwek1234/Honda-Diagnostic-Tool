@@ -56,6 +56,24 @@ class ChartAxisTest {
     }
 
     @Test
+    fun `time ticks pick readable steps for a ride duration`() {
+        assertEquals(listOf(0.0, 300.0, 600.0, 900.0), ChartAxis.timeTicks(900.0))
+        assertEquals(listOf(0.0, 5.0, 10.0), ChartAxis.timeTicks(10.0))
+        assertEquals(listOf(0.0, 30.0, 60.0), ChartAxis.timeTicks(65.0))
+        assertEquals(listOf(0.0), ChartAxis.timeTicks(0.0))
+        assertEquals(listOf(0.0), ChartAxis.timeTicks(Double.NaN))
+    }
+
+    @Test
+    fun `time ticks stay within a small number of labels on long rides`() {
+        val hour = ChartAxis.timeTicks(3600.0)
+        assertEquals(listOf(0.0, 900.0, 1800.0, 2700.0, 3600.0), hour)
+        val twoHours = ChartAxis.timeTicks(7200.0)
+        assertEquals(listOf(0.0, 1800.0, 3600.0, 5400.0, 7200.0), twoHours)
+        assertTrue(ChartAxis.timeTicks(50000.0).size <= 64)
+    }
+
+    @Test
     fun `flat and invalid ranges expand to a readable axis`() {
         val flat = ChartAxis.nice(42.0, 42.0)
         assertTrue(flat.min < 42.0)

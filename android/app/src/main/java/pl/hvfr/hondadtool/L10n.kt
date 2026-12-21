@@ -624,8 +624,8 @@ object L10n {
         "RPM maksymalne" to "Maximum RPM",
         "obr/min" to "rpm",
         "Przyspieszenie" to "Acceleration",
-        "Kliknij nazwę wartości, aby zobaczyć wykres rozkładu." to
-            "Tap a value name to show its distribution chart.",
+        "Kliknij nazwę wartości, aby zobaczyć wykres (krzywa w czasie i rozkład)." to
+            "Tap a value name to show its chart (time curve and distribution).",
         "mediana" to "median",
         "średnia" to "mean",
         "Log" to "Log",

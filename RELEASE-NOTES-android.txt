@@ -1,13 +1,16 @@
-Wersja 0.9.109 (Podsumowanie: wykresy po kliknięciu, większe, z osią wartości):
-- W oknie „Podsumowanie sesji” wykresy nie są już wyświetlane od razu pod
-  statystykami. Zamiast tego kliknięcie nazwy wartości (np. „Prędkość”,
-  „RPM”, „Spalanie”, „TPS”, „Przyspieszenie maksymalne”) rozwija pod nią
-  większy wykres rozkładu; ponowne kliknięcie zwija wykres.
-- Nowy wykres ma większą wysokość i poziomą oś wartości z siatką i
-  podziałką (zaokrąglone kroki, np. 0–200 km/h co 50, 0–100% co 20).
-- Na wykresie: wąsy min–max z końcówkami, pudełko Q1–Q3, linia mediany,
-  kropka średniej, a pod osią pełny opis: min, Q1, mediana, Q3, max, średnia.
-- Domyślnie otwarty jest jeden wykres naraz; kliknięcie tej samej wartości
-  zamyka wykres.
-- Testy: 70/70 (nowy ChartAxisTest: dobór osi i kroków dla prędkości, TPS,
-  przyspieszenia ujemnego, kroków ułamkowych, danych stałych i błędnych).
+Wersja 0.9.110 (Podsumowanie: wartości jako krzywa w czasie):
+- W oknie „Podsumowanie sesji” po kliknięciu nazwy wartości (prędkość,
+  RPM, spalanie, TPS, przyspieszenie) rozwija się teraz wykres przebiegu
+  wartości w czasie — próbki sesji narysowane jako kolorowa krzywa
+  z delikatnym wypełnieniem pod spodem.
+- Osie: pionowa oś wartości po lewej (pozioma siatka + podziałka, np.
+  0–200 km/h co 50, 0–100% co 20) oraz pozioma oś czasu na dole
+  (podziałka w formacie m:ss, np. 0:00, 5:00, 10:00, 15:00).
+- Przerwy w jeździe (np. postój dla spalania L/100 km) rozdzielają krzywą
+  na osobne odcinki; przy braku jazdy spalanie jest rysowane w L/h.
+- Długa sesja jest próbkowana do ok. 320 punktów z zachowaniem ekstremów
+  (min/max w każdym koszyku), więc szczyty (np. max RPM) pozostają widoczne.
+- Nagłówek pokazuje medianę z jednostką, a pod wykresem nadal są liczby:
+  min · Q1 · mediana · Q3 · max · średnia.
+- Testy: 77/77 (nowy ChartCurveTest: 5 testów próbkowania krzywej, przerw
+  i serii metryk; ChartAxisTest: +2 testy osi czasu).

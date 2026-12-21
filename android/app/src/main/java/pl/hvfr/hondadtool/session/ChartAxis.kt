@@ -56,4 +56,28 @@ object ChartAxis {
 
     /** Tick label rounded to the axis precision (e.g. `0`, `2.5`, `200`). */
     fun formatTick(value: Double, decimals: Int): String = "%.${decimals}f".format(value)
+
+    private val TIME_STEPS = doubleArrayOf(
+        1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0, 14400.0,
+    )
+
+    /** Evenly spaced time-axis ticks (seconds from the ride start) for [durationSec]. */
+    fun timeTicks(durationSec: Double, targetTicks: Int = 4): List<Double> {
+        if (!durationSec.isFinite() || durationSec <= 0.0) return listOf(0.0)
+        val target = max(1, targetTicks)
+        var step = TIME_STEPS.last()
+        for (c in TIME_STEPS) {
+            if (durationSec / c <= target + 1e-9) {
+                step = c
+                break
+            }
+        }
+        val out = ArrayList<Double>()
+        var t = 0.0
+        while (t <= durationSec + 1e-9 && out.size < 64) {
+            out.add(t)
+            t += step
+        }
+        return out
+    }
 }
