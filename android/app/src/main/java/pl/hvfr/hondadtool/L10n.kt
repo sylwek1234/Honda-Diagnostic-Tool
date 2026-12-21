@@ -439,7 +439,17 @@ object L10n {
         "Kopiuj" to "Copy",
         "Skopiowano do schowka" to "Copied to clipboard",
         "Wyczyść log" to "Clear log",
+        "Wyczyść log sesji" to "Clear session log",
         "Wysłano na serwer pomyślnie ✓" to "Sent to the server successfully ✓",
+        // session-scoped communication log
+        "cała aplikacja — brak sesji" to "whole app — no session",
+        "sesja z historii #" to "session from history #",
+        "bieżąca sesja #" to "current session #",
+        "wybrana sesja #" to "selected session #",
+        "ostatnia sesja #" to "last session #",
+        "(brak wpisu logu komunikacji dla tej sesji)" to
+            "(no communication log entries for this session)",
+        "Log komunikacji — sesja #" to "Communication log — session #",
         // ROM / Flash tab
         "Kopia ROM, zapis Flash i Recovery" to "ROM backup, flash write and recovery",
         "Akumulator" to "Battery",

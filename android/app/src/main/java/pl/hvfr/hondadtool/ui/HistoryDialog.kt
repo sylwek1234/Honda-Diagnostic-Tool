@@ -37,6 +37,7 @@ fun HistoryDialog(
     onImport: () -> Unit,
     onReplay: (Long) -> Unit,
     onShareSession: (Long) -> Unit,
+    onOpenCommLog: (Long) -> Unit,
     onShareFullLog: (Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
@@ -157,6 +158,7 @@ fun HistoryDialog(
                                 btnShape = btnShape,
                                 onReplay = { onReplay(s.id) },
                                 onShareSession = { onShareSession(s.id) },
+                                onOpenCommLog = { onOpenCommLog(s.id) },
                                 onShareFullLog = { onShareFullLog(s.id) },
                                 onDelete = { pendingDelete = s },
                             )
@@ -206,6 +208,7 @@ private fun SessionRow(
     btnShape: RoundedCornerShape,
     onReplay: () -> Unit,
     onShareSession: () -> Unit,
+    onOpenCommLog: () -> Unit,
     onShareFullLog: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -283,22 +286,32 @@ private fun SessionRow(
                 Text(L10n.tr("▶ Odtwórz"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
 
+            // Communication log captured for this exact session
+            OutlinedButton(
+                onClick = onOpenCommLog,
+                shape = btnShape,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                modifier = Modifier.weight(0.7f).height(34.dp),
+            ) {
+                Text(L10n.tr("Log"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+
             OutlinedButton(
                 onClick = onShareSession,
                 shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(34.dp),
             ) {
-                Text(L10n.tr("Udostępnij"), fontSize = 12.sp, maxLines = 1)
+                Text(L10n.tr("Udostępnij"), fontSize = 11.sp, maxLines = 1)
             }
 
             OutlinedButton(
                 onClick = onShareFullLog,
                 shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.weight(0.95f).height(34.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                modifier = Modifier.weight(0.9f).height(34.dp),
             ) {
-                Text(L10n.tr("Log sesji"), fontSize = 12.sp, maxLines = 1)
+                Text(L10n.tr("Log sesji"), fontSize = 11.sp, maxLines = 1)
             }
 
             OutlinedButton(
@@ -306,7 +319,7 @@ private fun SessionRow(
                 shape = btnShape,
                 contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF453A)),
-                modifier = Modifier.width(44.dp).height(34.dp),
+                modifier = Modifier.width(42.dp).height(34.dp),
             ) {
                 Text("🗑", fontSize = 14.sp)
             }

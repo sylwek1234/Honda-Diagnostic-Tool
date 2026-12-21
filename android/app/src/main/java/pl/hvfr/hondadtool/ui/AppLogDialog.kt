@@ -31,6 +31,8 @@ fun AppLogDialog(
     onUploadServer: () -> Unit,
     onClear: () -> Unit,
     uploadStatus: String = "",
+    subtitle: String = "",
+    clearLabel: String = L10n.tr("Wyczyść log"),
 ) {
     val ctx = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -78,6 +80,14 @@ fun AppLogDialog(
                             ) {
                                 Text(L10n.tr("Wyślij na serwer"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
+                        }
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                subtitle,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                            )
                         }
                         Row(
                             modifier = Modifier
@@ -166,7 +176,7 @@ fun AppLogDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onClear) {
-                        Text(L10n.tr("Wyczyść log"), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        Text(clearLabel, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
                 }
             }

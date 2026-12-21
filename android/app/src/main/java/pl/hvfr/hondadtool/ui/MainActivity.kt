@@ -71,6 +71,7 @@ import pl.hvfr.hondadtool.session.RomDownloads
 import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.SavedSession
 import pl.hvfr.hondadtool.session.SessionMeta
+import pl.hvfr.hondadtool.session.SessionLog
 import pl.hvfr.hondadtool.session.SessionRecorder
 import pl.hvfr.hondadtool.session.SessionStore
 import pl.hvfr.hondadtool.session.Sharing
@@ -287,6 +288,11 @@ fun App() {
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
     var appLogUploadStatus by remember { mutableStateOf("") }
+    // communication log target: null = whole app, otherwise the shown session id
+    var appLogSessionId by remember { mutableStateOf<Long?>(null) }
+    var appLogContext by remember { mutableStateOf("") }
+    // most recent live session id ("last session" log even before the save finishes)
+    var lastLiveSessionId by remember { mutableStateOf<Long?>(null) }
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
     var dtcRead by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -363,6 +369,8 @@ fun App() {
         runCatching { s?.transport?.close() }
         val rec = recorder
         recorder = null
+        AppLogger.discardPendingSession()
+        AppLogger.endSession()
         if (saveSessions && rec != null && (rec.samples.isNotEmpty() || rec.dtcEvents.isNotEmpty())) {
             scheduleSave(rec, nowStamp(), announce = false)
         }
@@ -410,6 +418,9 @@ fun App() {
             lastUsbDevice = device
             if (autoconnect) autoConnectArmed = true
         }
+        // per-session communication log: buffer from the connection attempt and
+        // bind it to the session id once the ECU initialises
+        if (!useSim) AppLogger.startPendingSession()
         // fresh DTC state for the new session (previous codes belong to the old one)
         dtcs = emptyList()
         dtcRead = false
@@ -419,6 +430,7 @@ fun App() {
         busy = true
         status = if (quiet) L10n.tr("Automatyczne ponawianie połączenia z ECU...") else L10n.connecting(useSim)
         sessionJob = scope.launch {
+            var boundSessionId: Long? = null
             try {
                 AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName})")
                 val transport: Transport = if (useSim) {
@@ -442,12 +454,19 @@ fun App() {
                     }.getOrDefault("")
                     // simulator sessions are NOT recorded into the history
                     val rec = if (recordSessions && !useSim) {
-                        sessionStore.newRecorder("USB", ecm)
-                    } else null
+                        sessionStore.newRecorder("USB", ecm).also {
+                            boundSessionId = it.id
+                            AppLogger.bindSession(it.id)
+                        }
+                    } else {
+                        AppLogger.discardPendingSession()
+                        null
+                    }
                     val session = LiveSession(transport, ecu)
                     withContext(Dispatchers.Main) {
                         liveSession = session
                         recorder = rec
+                        if (rec != null) lastLiveSessionId = rec.id
                         connected = true
                         connectedSim = useSim
                         busy = false
@@ -547,6 +566,7 @@ fun App() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (boundSessionId == null) AppLogger.discardPendingSession() else AppLogger.endSession()
                 AppLogger.log("CONN_ERR", "Błąd połączenia: ${e.message}")
                 withContext(Dispatchers.Main) {
                     val r = recorder
@@ -649,6 +669,70 @@ fun App() {
             historySessions = withContext(Dispatchers.IO) {
                 runCatching { sessionStore.list() }.getOrElse { emptyList() }
             }
+        }
+    }
+
+    /**
+     * Opens the communication log for:
+     *  - an explicitly selected session from history ([sessionId] != null),
+     *  - otherwise the session currently being replayed from history,
+     *  - otherwise the current live session,
+     *  - otherwise the last (most recent) session.
+     * When no session exists at all, the whole app log is shown.
+     */
+    fun openCommLog(sessionId: Long? = null) {
+        val replayId = replay?.session?.meta?.id
+        val liveId = if (connected && !connectedSim) recorder?.id else null
+        val explicit = sessionId ?: replayId ?: liveId
+        val simActive = connectedSim
+        val liveFallback = lastLiveSessionId
+        scope.launch {
+            val data = withContext(Dispatchers.IO) {
+                val metas = runCatching { sessionStore.list() }.getOrElse { emptyList() }
+                var id = explicit
+                var meta = id?.let { sid -> metas.firstOrNull { it.id == sid } }
+                if (id == null && !simActive) {
+                    val live = liveFallback
+                    val latest = metas.firstOrNull()
+                    if (live != null && (latest == null || live > latest.id)) {
+                        id = live
+                        meta = metas.firstOrNull { it.id == live }
+                    } else {
+                        id = latest?.id
+                        meta = latest
+                    }
+                }
+                val direct = id?.let { AppLogger.getSessionLog(it) }
+                // a 0-byte comm file is an explicitly cleared session (stay empty)
+                val hasCommFile = id?.let { AppLogger.sessionLogFile(it)?.isFile == true } == true
+                val text = when {
+                    !direct.isNullOrBlank() -> direct
+                    hasCommFile -> ""
+                    id != null && meta != null -> SessionLog.filterByRange(
+                        AppLogger.getDiskLog(),
+                        meta.started,
+                        meta.ended,
+                    ).ifBlank { null }
+                    else -> null
+                }
+                Triple(id, meta, text)
+            }
+            val (id, meta, text) = data
+            appLogSessionId = id
+            appLogContext = when {
+                id == null -> L10n.tr("cała aplikacja — brak sesji")
+                replayId == id -> L10n.tr("sesja z historii #") + id
+                liveId == id -> L10n.tr("bieżąca sesja #") + id
+                sessionId != null -> L10n.tr("wybrana sesja #") + id
+                else -> L10n.tr("ostatnia sesja #") + id
+            } + if (meta != null) " · ${meta.started} → ${meta.ended ?: L10n.tr("w toku")}" else ""
+            appLogText = when {
+                !text.isNullOrBlank() -> text
+                id == null -> AppLogger.getRecentLog()
+                else -> L10n.tr("(brak wpisu logu komunikacji dla tej sesji)")
+            }
+            appLogUploadStatus = ""
+            showAppLog = true
         }
     }
 
@@ -1317,7 +1401,10 @@ fun App() {
         while (isActive) {
             delay(1000)
             val now = System.currentTimeMillis()
-            if (!autoConnectDue(
+            // while a session from history is being replayed, keep autoconnect
+            // armed but do not start a live connect (it would stop the replay);
+            // STOP / closing replay resumes the supervisor
+            if (replay != null || !autoConnectDue(
                     autoconnect, autoConnectArmed, connected, busy, now, lastAttemptMs,
                 )
             ) continue
@@ -1481,8 +1568,7 @@ fun App() {
                                 text = { Text(L10n.tr("Log komunikacji")) },
                                 onClick = {
                                     menuOpen = false
-                                    appLogText = AppLogger.getRecentLog()
-                                    showAppLog = true
+                                    openCommLog(null)
                                 },
                             )
                             devices.forEach { dev ->
@@ -1657,6 +1743,10 @@ fun App() {
                 }
             },
             onDelete = { id -> deleteSession(id) },
+            onOpenCommLog = { id ->
+                showHistory = false
+                openCommLog(id)
+            },
         )
     }
 
@@ -1899,34 +1989,49 @@ fun App() {
 
     // -- app diagnostic log dialog ------------------------------------------
     if (showAppLog) {
+        val sid = appLogSessionId
+        val sessionFile = sid?.let { AppLogger.sessionLogFile(it) }
         AppLogDialog(
             logText = appLogText,
+            subtitle = appLogContext,
+            clearLabel = if (sid != null) L10n.tr("Wyczyść log sesji") else L10n.tr("Wyczyść log"),
             onDismiss = { showAppLog = false },
             onShare = {
-                val f = AppLogger.getLogFile()
+                val f = sessionFile ?: AppLogger.getLogFile()
                 if (f != null && f.isFile) {
                     Sharing.shareFile(
                         ctx = ctx,
                         file = f,
                         mime = "text/plain",
-                        title = "Log komunikacji aplikacji",
+                        title = if (sid != null) L10n.tr("Log komunikacji — sesja #") + sid
+                                else L10n.tr("Log komunikacji aplikacji"),
                         text = "Log komunikacji (USB / K-Line) Honda Diagnostic Tool",
                     )
                 } else {
-                    Sharing.shareText(ctx, "Log komunikacji", appLogText)
+                    Sharing.shareText(
+                        ctx,
+                        if (sid != null) L10n.tr("Log komunikacji — sesja #") + sid else "Log komunikacji",
+                        appLogText,
+                    )
                 }
             },
             onUploadServer = {
                 appLogUploadStatus = L10n.tr("Wysyłam log na serwer...")
+                val toUpload = appLogText
                 scope.launch {
-                    val res = AppLogger.uploadToServer()
+                    val res = AppLogger.uploadToServer(if (sid != null) toUpload else null)
                     appLogUploadStatus = res
-                    appLogText = AppLogger.getRecentLog()
+                    if (sid == null) appLogText = AppLogger.getRecentLog()
                 }
             },
             onClear = {
-                AppLogger.clear()
-                appLogText = AppLogger.getRecentLog()
+                if (sid != null) {
+                    AppLogger.clearSessionLog(sid)
+                    appLogText = L10n.tr("(brak wpisów w logu)")
+                } else {
+                    AppLogger.clear()
+                    appLogText = AppLogger.getRecentLog()
+                }
                 appLogUploadStatus = ""
             },
             uploadStatus = appLogUploadStatus,

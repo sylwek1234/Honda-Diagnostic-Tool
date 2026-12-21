@@ -265,6 +265,7 @@ class SessionStore(val dir: File, val appVersion: String) {
         val existed = f.isFile
         if (existed && !f.delete()) return false
         runCatching { File(dir.parentFile, "logs/session_$id.log").delete() }
+        runCatching { File(dir.parentFile, "logs/${SessionLog.fileName(id)}").delete() }
         return existed
     }
 

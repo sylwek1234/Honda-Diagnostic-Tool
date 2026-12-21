@@ -1,18 +1,18 @@
-Wersja 0.9.103 (ciągły autoconnect i czerwony pasek przy braku ECU):
-- Autoconnect działa teraz ciągle, nie tylko za pierwszym razem: po każdym
-  zaniku łączności (zapłon OFF) i auto-rozłączeniu supervisor połączenia
-  sam wraca do prób, dopóki kabel USB jest wpięty i zapłon zostanie włączony.
-- Pasek górny zmienia kolor na czerwony od razu, gdy ECU przestaje odpowiadać
-  (komunikat „ECU nie odpowiada (zapłon OFF?)”) — nie czeka już z zielonym
-  paskiem do końca 3-minutowego okresu łaski. Po powrocie zapłonu pasek znów
-  jest zielony (w symulatorze pomarańczowy).
-- Szybsze wykrywanie utraty ECU: odczyt live kończy się po 2 próbach x 300 ms
-  (~1 s) zamiast 11 prób x 500 ms, więc status i pasek reagują niemal od razu;
-  kolejne próby w pętli i tak ponawiają odczyt, a self-heal w okresie łaski
-  działa jak wcześniej (ta sama sesja po powrocie zapłonu do 3 min).
-- Wypięcie kabla USB od razu zapisuje sesję i rozłącza (zamiast czekać 3 min);
-  ponowne wpięcie kabla znów uruchamia autoconnect. Zdarzenia USB innych
-  urządzeń niż adapter KKL/FTDI nie zakłócają połączenia.
-- Ręczne „Rozłącz” zatrzymuje automatyczne próby do następnego wpięcia kabla,
-  startu aplikacji lub ponownego włączenia opcji Autoconnect.
-- Testy: 51/51.
+Wersja 0.9.104 (log komunikacji dla sesji):
+- „Log komunikacji” w menu ⋮ pokazuje teraz wpisy ostatniej sesji (bieżącej,
+  gdy motocykl jest połączony, a po rozłączeniu — ostatniej zapisanej), a nie
+  całego logu aplikacji od uruchomienia.
+- Każda sesja live ma własny log komunikacji (USB / K-Line), zapisywany od
+  początku łączenia (wake/init) do rozłączenia; nieudane próby łączenia nie
+  nadpisują logu ostatniej sesji.
+- W Historii sesji nowy przycisk „Log” otwiera log komunikacji wybranej sesji.
+  Odtwarzanie sesji z historii również ustawia log na tę sesję; naciśnięcie
+  „■ Stop” pod wykresem przywraca log ostatniej sesji.
+- Starsze sesje bez zapisanego pliku logu są filtrowane z globalnego logu po
+  czasie trwania sesji (jeśli wpisy są jeszcze dostępne).
+- W dialogu logu widać, której sesji dotyczy (bieżąca / ostatnia / wybrana z
+  historii) wraz z zakresem czasu; „Wyczyść log sesji”, udostępnianie i wysyłka
+  na serwer dotyczą wyświetlanego logu sesji.
+- Podczas odtwarzania sesji z historii autoconnect czeka (nie przerywa
+  odtwarzania); po Stop wraca do prób łączenia.
+- Testy: 54/54 (nowy SessionLogTest).
