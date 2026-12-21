@@ -620,6 +620,13 @@ object L10n {
         "Przejechany dystans" to "Distance travelled",
         "Czas przejazdu" to "Ride time",
         "Przyspieszenie maksymalne" to "Maximum acceleration",
+        "RPM średnie" to "Average RPM",
+        "RPM maksymalne" to "Maximum RPM",
+        "obr/min" to "rpm",
+        "Przyspieszenie" to "Acceleration",
+        "Wykresy mediany (rozkład próbek):" to "Median charts (sample distribution):",
+        "Min–max · Q1–Q3 · mediana (linia) · średnia (kropka)" to
+            "Min–max · Q1–Q3 · median (line) · mean (dot)",
         "Log" to "Log",
     )
 }

@@ -1,11 +1,12 @@
-Wersja 0.9.106 (TPS maks. 100%):
-- TPS (położenie przepustnicy) jest ograniczane do 0–100% już przy
-  dekodowaniu danych live: przy pełnym otwarciu ECU potrafi zgłosić surowe
-  wartości 162–164 (101,3–102,5%), które są teraz przycinane do 100,0%.
-- Poprawka obejmuje też historię sesji: starsze pliki .hvfr z zapisanym
-  TPS powyżej 100% (np. sesja z 0.9.96 z TPS max 102,5%) są po wczytaniu
-  korygowane do 100%, a nowe sesje nigdy nie zapisują wartości > 100%.
-- Podsumowanie sesji (TPS średnie i maksymalne), odtwarzanie, pełny log
-  oraz wykres korzystają z poprawionych wartości.
-- Testy: 61/61 (nowy TpsClampTest: dekodowanie live, odczyt starego pliku
-  .hvfr, podsumowanie sesji).
+Wersja 0.9.107 (podsumowanie: RPM + wykresy mediany):
+- Podsumowanie sesji (Historia sesji → „Podsumowanie”) pokazuje teraz
+  dodatkowo RPM średnie i RPM maksymalne (obr/min).
+- Pod statystykami podsumowania dodano poziome wykresy mediany (rozkład
+  próbek) dla: prędkości (km/h), RPM (obr/min), spalania (L/100 km lub L/h),
+  TPS (%) i przyspieszenia (m/s²).
+- Każdy wykres to rozkład min–max (wąsy), Q1–Q3 (pudełko), mediana (linia)
+  i średnia (kropka); wartość mediany jest podana po prawej stronie.
+- Mediana i kwartyle są liczone z próbek sesji (z pominięciem wartości
+  nieliczbowych); TPS jest ograniczany do 0–100%.
+- Testy: 63/63 (RideSummaryTest: RPM średnie/maks., mediana i rozkład
+  kwartylowy, przypadek nieparzysty i pojedyncza próbka).

@@ -10,9 +10,9 @@ import pl.hvfr.hondadtool.session.formatRideDuration
 /** Ride summary statistics computed from saved session samples (pure JVM). */
 class RideSummaryTest {
     private fun rec(
-        ts: Double, speed: Int, fuel: Double, tps: Double,
+        ts: Double, speed: Int, fuel: Double, tps: Double, rpm: Int = 3000,
     ) = SampleRecord(
-        ts = ts, rpm = 3000, ect = 80.0, tps = tps, map = 400, bat = 13.8,
+        ts = ts, rpm = rpm, ect = 80.0, tps = tps, map = 400, bat = 13.8,
         speed = speed, inj = 2.5, ign = 20.0, iat = 25.0, fuel = fuel,
     )
 
@@ -62,10 +62,68 @@ class RideSummaryTest {
         val s = RideSummaryCalc.compute(emptyList())
         assertEquals(0, s.sampleCount)
         assertEquals(0.0, s.distanceKm, 0.0)
+        assertEquals(0.0, s.avgRpm, 0.0)
+        assertEquals(0, s.maxRpm)
         assertNull(s.avgFuelL100)
         assertNull(s.maxFuelL100)
         assertEquals("0:00", formatRideDuration(0.0))
         assertEquals("1:05", formatRideDuration(65.9))
         assertEquals("1:01:01", formatRideDuration(3661.0))
+    }
+
+    @Test
+    fun `summary reports average and maximum rpm and median charts`() {
+        val s = RideSummaryCalc.compute(
+            listOf(
+                rec(0.0, 0, 1.0, 0.0, rpm = 1200),
+                rec(1.0, 30, 2.0, 25.0, rpm = 4000),
+                rec(2.0, 60, 4.0, 50.0, rpm = 8000),
+                rec(3.0, 90, 5.0, 100.0, rpm = 10000),
+            )
+        )
+        assertEquals(5800.0, s.avgRpm, 1e-9)
+        assertEquals(10000, s.maxRpm)
+        // sorted speeds: 0, 30, 60, 90 -> median 45, Q1 22.5, Q3 67.5
+        assertEquals(45.0, s.medianSpeedKmh, 1e-9)
+        assertEquals(45.0, s.charts.speedKmh.median, 1e-9)
+        assertEquals(0.0, s.charts.speedKmh.min, 1e-9)
+        assertEquals(22.5, s.charts.speedKmh.q1, 1e-9)
+        assertEquals(67.5, s.charts.speedKmh.q3, 1e-9)
+        assertEquals(90.0, s.charts.speedKmh.max, 1e-9)
+        assertEquals(45.0, s.charts.speedKmh.avg, 1e-9)
+        // sorted rpm: 1200, 4000, 8000, 10000 -> median 6000, Q1 3300, Q3 8500
+        assertEquals(6000.0, s.medianRpm, 1e-9)
+        assertEquals(6000.0, s.charts.rpm.median, 1e-9)
+        assertEquals(1200.0, s.charts.rpm.min, 1e-9)
+        assertEquals(3300.0, s.charts.rpm.q1, 1e-9)
+        assertEquals(8500.0, s.charts.rpm.q3, 1e-9)
+        assertEquals(10000.0, s.charts.rpm.max, 1e-9)
+        assertEquals(5800.0, s.charts.rpm.avg, 1e-9)
+        // TPS clamped to 0..100 in both the table row and the median chart
+        assertEquals(43.75, s.avgTps, 1e-9)
+        assertEquals(100.0, s.maxTps, 1e-9)
+        assertEquals(37.5, s.medianTps, 1e-9)
+        assertEquals(37.5, s.charts.tps.median, 1e-9)
+        assertEquals(18.75, s.charts.tps.q1, 1e-9)
+        assertEquals(62.5, s.charts.tps.q3, 1e-9)
+    }
+
+    @Test
+    fun `median and spread handle odd counts and ignore non finite values`() {
+        assertEquals(0.0, RideSummaryCalc.median(emptyList()), 0.0)
+        assertEquals(0.0, RideSummaryCalc.median(listOf(Double.NaN)), 0.0)
+        assertEquals(2000.0, RideSummaryCalc.median(listOf(1000.0, 3000.0, Double.POSITIVE_INFINITY, 2000.0)), 0.0)
+        val sp = RideSummaryCalc.spread(listOf(10.0, Double.NaN, 20.0, 30.0))
+        assertEquals(10.0, sp.min, 1e-9)
+        assertEquals(15.0, sp.q1, 1e-9)
+        assertEquals(20.0, sp.median, 1e-9)
+        assertEquals(25.0, sp.q3, 1e-9)
+        assertEquals(30.0, sp.max, 1e-9)
+        assertEquals(20.0, sp.avg, 1e-9)
+        // single sample: flat spread at that value
+        val flat = RideSummaryCalc.spread(listOf(42.0))
+        assertEquals(42.0, flat.min, 1e-9)
+        assertEquals(42.0, flat.max, 1e-9)
+        assertEquals(42.0, flat.median, 1e-9)
     }
 }
