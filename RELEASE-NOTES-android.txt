@@ -1,12 +1,18 @@
-Wersja 0.9.102 (Autoconnect w Ustawieniach):
-- Nowa opcja „Autoconnect (połączenie po podłączeniu kabla)" w Ustawieniach
-  (domyślnie włączona).
-- Podłączenie kabla (albo start aplikacji z już podpiętym kablem) samo rozpoczyna
-  łączenie i ponawia próbę co ~10 s, aż zapłon zostanie włączony — wystarczy
-  podpiąć telefon i ruszyć.
-- Pierwsze połączenie z nowym urządzeniem prosi o zgodę USB (standardowo).
-- Nieudane połączenie (np. zapłon OFF przy próbie ręcznej) też przechodzi
-  w automatyczne ponawianie.
-- Wyłączenie opcji przywraca poprzednie zachowanie (ręczne „Połącz z ECU");
-  wyłącza też w toku próby automatyczne.
-- Testy: 46/46.
+Wersja 0.9.103 (ciągły autoconnect i czerwony pasek przy braku ECU):
+- Autoconnect działa teraz ciągle, nie tylko za pierwszym razem: po każdym
+  zaniku łączności (zapłon OFF) i auto-rozłączeniu supervisor połączenia
+  sam wraca do prób, dopóki kabel USB jest wpięty i zapłon zostanie włączony.
+- Pasek górny zmienia kolor na czerwony od razu, gdy ECU przestaje odpowiadać
+  (komunikat „ECU nie odpowiada (zapłon OFF?)”) — nie czeka już z zielonym
+  paskiem do końca 3-minutowego okresu łaski. Po powrocie zapłonu pasek znów
+  jest zielony (w symulatorze pomarańczowy).
+- Szybsze wykrywanie utraty ECU: odczyt live kończy się po 2 próbach x 300 ms
+  (~1 s) zamiast 11 prób x 500 ms, więc status i pasek reagują niemal od razu;
+  kolejne próby w pętli i tak ponawiają odczyt, a self-heal w okresie łaski
+  działa jak wcześniej (ta sama sesja po powrocie zapłonu do 3 min).
+- Wypięcie kabla USB od razu zapisuje sesję i rozłącza (zamiast czekać 3 min);
+  ponowne wpięcie kabla znów uruchamia autoconnect. Zdarzenia USB innych
+  urządzeń niż adapter KKL/FTDI nie zakłócają połączenia.
+- Ręczne „Rozłącz” zatrzymuje automatyczne próby do następnego wpięcia kabla,
+  startu aplikacji lub ponownego włączenia opcji Autoconnect.
+- Testy: 51/51.

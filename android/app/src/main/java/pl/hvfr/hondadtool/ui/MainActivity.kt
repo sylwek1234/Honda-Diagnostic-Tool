@@ -237,7 +237,10 @@ fun App() {
     var sessionJob by remember { mutableStateOf<Job?>(null) }
     var sessionToken by remember { mutableStateOf(0L) }
     var lastUsbDevice by remember { mutableStateOf<UsbDevice?>(null) }
-    var autoReconnectJob by remember { mutableStateOf<Job?>(null) }
+    // autoconnect supervisor: armed = keep retrying while the cable stays attached
+    var autoConnectArmed by remember { mutableStateOf(false) }
+    // live ECU link state: false as soon as a read fails (top bar turns red at once)
+    var ecuLinkUp by remember { mutableStateOf(false) }
     val ioLock = remember { Mutex() }
 
     // persistent session history (filesDir/sessions/*.hvfr) + replay state
@@ -351,35 +354,7 @@ fun App() {
         }
     }
 
-    fun stopAutoReconnect() {
-        autoReconnectJob?.cancel()
-        autoReconnectJob = null
-    }
-
-    /** Retries the USB connection every ~10 s while the cable stays attached (ignition cycles). */
-    fun startAutoReconnect(tryConnect: () -> Unit) {
-        if (autoReconnectJob != null) return
-        stopAutoReconnect()
-        autoReconnectJob = scope.launch {
-            AppLogger.log("CONN", "Auto-reconnect: próba co 10 s, dopóki kabel jest podpięty")
-            while (isActive) {
-                delay(10_000)
-                if (connected || busy) break
-                val dev = lastUsbDevice
-                if (dev == null) break
-                val present = runCatching {
-                    UsbSerialTransport.listAdapters(ctx).any {
-                        it.deviceId == dev.deviceId && it.vendorId == dev.vendorId
-                    }
-                }.getOrDefault(false)
-                if (!present) break
-                tryConnect()
-            }
-        }
-    }
-
     fun disconnect(endStatus: String? = null) {
-        stopAutoReconnect()
         sessionToken = System.nanoTime()   // invalidates the old coroutine's `finally`
         sessionJob?.cancel()
         sessionJob = null
@@ -393,6 +368,7 @@ fun App() {
         }
         connected = false
         connectedSim = false
+        ecuLinkUp = false
         busy = false
         status = endStatus ?: L10n.tr("rozłączono")
         samples = emptyList()
@@ -405,6 +381,12 @@ fun App() {
         romProcedure = null
         flashStatus = ""
         flashProgress = 0
+    }
+
+    /** Menu "Rozłącz": save/stop the session and stop automatic retries. */
+    fun manualDisconnect() {
+        autoConnectArmed = false
+        disconnect()
     }
 
     fun stopReplay() {
@@ -421,7 +403,13 @@ fun App() {
         // connecting (ECU or simulator) ends any running replay — the live view
         // must not mix with the replayed session
         stopReplay()
-        if (!useSim && device != null) lastUsbDevice = device
+        if (useSim) {
+            // manual simulator run: do not fire a USB auto-connect in the background
+            autoConnectArmed = false
+        } else if (device != null) {
+            lastUsbDevice = device
+            if (autoconnect) autoConnectArmed = true
+        }
         // fresh DTC state for the new session (previous codes belong to the old one)
         dtcs = emptyList()
         dtcRead = false
@@ -463,6 +451,7 @@ fun App() {
                         connected = true
                         connectedSim = useSim
                         busy = false
+                        ecuLinkUp = true
                         status = L10n.connectedStatus(useSim, table)
                     }
                     var readErrors = 0
@@ -473,7 +462,10 @@ fun App() {
                             if (readErrors > 0) {
                                 // link came back (ignition on after a stop) — the same session continues
                                 withContext(Dispatchers.Main) {
-                                    status = L10n.connectedStatus(useSim, table)
+                                    if (sessionToken == token && connected) {
+                                        ecuLinkUp = true
+                                        status = L10n.connectedStatus(useSim, table)
+                                    }
                                 }
                             }
                             readErrors = 0
@@ -516,19 +508,26 @@ fun App() {
                             throw e
                         } catch (_: Exception) {
                             readErrors += 1
-                            try {
-                                ecu.wakeAndInit()   // self-heal: re-inits as soon as the ECU wakes up again
-                            } catch (_: Exception) {
-                            }
                             if (readErrors == 1) {
+                                // flag the missing ECU at once: status + red top bar (the
+                                // session itself survives the grace period for self-heal)
                                 withContext(Dispatchers.Main) {
                                     if (sessionToken == token && connected) {
+                                        ecuLinkUp = false
                                         status = L10n.tr("ECU nie odpowiada (zapłon OFF?)")
                                     }
                                 }
                             }
+                            // self-heal: re-init once per failed poll (the poll itself already
+                            // tried a 2-attempt wake, so skip the second attempt on its failure)
+                            if (ecu.initialized) {
+                                try {
+                                    ecu.wakeAndInit(attempts = HondaEcu.LIVE_WAKE_ATTEMPTS)
+                                } catch (_: Exception) {
+                                }
+                            }
                             // grace period: short ignition-off stops self-heal into the same session;
-                            // a long dead link saves the session and hands over to auto-reconnect
+                            // a long dead link saves the session and hands over to the supervisor
                             if (System.currentTimeMillis() - lastOkMs >= ECU_LOST_GRACE_MS) {
                                 withContext(Dispatchers.Main) {
                                     if (sessionToken == token && connected) {
@@ -537,14 +536,6 @@ fun App() {
                                             "Brak danych z ECU ponad ${ECU_LOST_GRACE_MS / 1000} s — auto-rozłączenie",
                                         )
                                         disconnect(L10n.tr("ECU nie odpowiada (zapłon OFF lub kabel) — sesja zapisana"))
-                                    }
-                                }
-                                if (!useSim && autoconnect) {
-                                    val dev = lastUsbDevice
-                                    if (dev != null) {
-                                        scope.launch {
-                                            startAutoReconnect { connect(false, dev, quiet = true) }
-                                        }
                                     }
                                 }
                                 break
@@ -567,13 +558,11 @@ fun App() {
                              else L10n.err(e.message?.take(120) ?: "")
                     connected = false
                     connectedSim = false
+                    ecuLinkUp = false
                     liveSession = null
                 }
-                // autoconnect: keep retrying while the cable is attached (ignition may be off)
-                if (autoconnect && !useSim && device != null) {
-                    lastUsbDevice = device
-                    startAutoReconnect { connect(false, device, quiet = true) }
-                }
+                // autoconnect: the supervisor loop (independent of this job) will
+                // keep retrying while the cable stays attached and autoc. is on
             } finally {
                 if (sessionToken == token) busy = false
             }
@@ -626,26 +615,32 @@ fun App() {
         prefs.edit().putBoolean("echo_mode", value).apply()
     }
 
+    /**
+     * Arms the autoconnect supervisor: the supervisor keeps retrying while the
+     * cable stays attached until the ignition is on. Requests USB permission
+     * once when the adapter has not been granted access yet.
+     */
+    fun maybeAutoConnect(dev: UsbDevice?) {
+        if (!autoconnect) return
+        val target = dev
+            ?: devices.firstOrNull()
+            ?: runCatching { UsbSerialTransport.listAdapters(ctx) }.getOrNull()?.firstOrNull()
+        if (target != null) lastUsbDevice = target
+        autoConnectArmed = target != null && !connectedSim
+        if (target == null || connected || busy) return
+        val manager = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+        if (!manager.hasPermission(target)) {
+            connectDeviceWithPermission(target)
+        }
+    }
+
     fun updateAutoconnect(value: Boolean) {
         autoconnect = value
         prefs.edit().putBoolean("autoconnect", value).apply()
-        if (!value) stopAutoReconnect()
-    }
-
-    /**
-     * Autoconnect: start retrying the USB connection — waits for the ECU to wake
-     * up (ignition on) as long as the cable stays attached. Falls back to the
-     * permission request when the device has not been granted access yet.
-     */
-    fun maybeAutoConnect(dev: UsbDevice?) {
-        if (!autoconnect || connected || busy) return
-        val target = dev ?: devices.firstOrNull() ?: return
-        lastUsbDevice = target
-        val manager = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
-        if (manager.hasPermission(target)) {
-            startAutoReconnect { connect(false, target, quiet = true) }
+        if (value) {
+            maybeAutoConnect(null)
         } else {
-            connectDeviceWithPermission(target)
+            autoConnectArmed = false
         }
     }
 
@@ -1194,9 +1189,12 @@ fun App() {
                     }
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     if (granted && dev != null) {
+                        lastUsbDevice = dev
+                        autoConnectArmed = autoconnect
                         status = L10n.tr("Przyznano dostęp do USB — łączę z ECU...")
                         connect(useSim = false, device = dev)
                     } else {
+                        autoConnectArmed = false
                         status = L10n.tr("Odmowa dostępu do USB — nie można połączyć z kablem")
                     }
                 }
@@ -1228,16 +1226,43 @@ fun App() {
                             @Suppress("DEPRECATION")
                             intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
                         }
-                        if (autoconnect) {
-                            maybeAutoConnect(dev)
-                        } else if (!connected && !busy) {
-                            status = L10n.tr("Wykryto kabel USB — wybierz ⋮ → Połącz z ECU")
+                        // only react to a KKL/FTDI adapter (ignore mice, hubs, phones...)
+                        val adapter = if (dev != null) {
+                            devices.firstOrNull {
+                                it.deviceId == dev.deviceId && it.vendorId == dev.vendorId
+                            }
+                        } else devices.firstOrNull()
+                        if (adapter != null) {
+                            if (autoconnect) {
+                                maybeAutoConnect(adapter)
+                            } else if (!connected && !busy) {
+                                status = L10n.tr("Wykryto kabel USB — wybierz ⋮ → Połącz z ECU")
+                            }
                         }
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                         refreshDevices()
-                        stopAutoReconnect()
-                        if (!connected) status = L10n.tr("Odłączono kabel USB")
+                        val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                        }
+                        val ours = dev == null || lastUsbDevice == null ||
+                            (dev.deviceId == lastUsbDevice?.deviceId && dev.vendorId == lastUsbDevice?.vendorId)
+                        if (ours) {
+                            autoConnectArmed = false
+                            if (!connectedSim && (connected || busy)) {
+                                // cable physically gone: save the session right away instead of
+                                // waiting out the 3 min grace for a dead ECU link
+                                disconnect(L10n.tr("Odłączono kabel USB"))
+                            } else if (!connected) {
+                                status = L10n.tr("Odłączono kabel USB")
+                            }
+                            if (dev == null || lastUsbDevice?.deviceId == dev.deviceId) {
+                                lastUsbDevice = null
+                            }
+                        }
                     }
                 }
             }
@@ -1283,6 +1308,33 @@ fun App() {
         checkUpdates(silent = true, startup = true)
     }
 
+    // Autoconnect supervisor: a single long-lived loop independent of the
+    // session job. It keeps retrying on its own while the cable is attached,
+    // so it survives failed attempts and the auto-disconnect after a lost link
+    // (the old reconnect job was cancelled from inside its own connect call).
+    LaunchedEffect(Unit) {
+        var lastAttemptMs = 0L
+        while (isActive) {
+            delay(1000)
+            val now = System.currentTimeMillis()
+            if (!autoConnectDue(
+                    autoconnect, autoConnectArmed, connected, busy, now, lastAttemptMs,
+                )
+            ) continue
+            val found = runCatching { UsbSerialTransport.listAdapters(ctx) }.getOrElse { emptyList() }
+            if (found.isEmpty()) continue
+            val preferred = lastUsbDevice
+            val target = found.firstOrNull {
+                preferred != null && it.deviceId == preferred.deviceId && it.vendorId == preferred.vendorId
+            } ?: found.firstOrNull() ?: continue
+            lastUsbDevice = target
+            val manager = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+            if (!manager.hasPermission(target)) continue
+            lastAttemptMs = now
+            connect(false, target, quiet = true)
+        }
+    }
+
     // replay playback clock: keyed on (session id, playing, run token) so pause/seek/stop
     // cancel the loop immediately; the latest state is re-read on every tick.
     ReplayPlayback(replayState, replayRun) { updated ->
@@ -1290,12 +1342,13 @@ fun App() {
         replayStatus(updated)
     }
 
-    // Top bar colour reflects the connection state:
-    // green = real ECU over USB, orange = simulator, red = disconnected.
-    val topBarColor = when {
-        connected && connectedSim -> Color(0xFFC96A00)
-        connected -> Color(0xFF1B873F)
-        else -> Color(0xFFC62828)
+    // Top bar colour reflects the LIVE connection state:
+    // green = ECU answering, orange = simulator, red = disconnected / ECU silent
+    // (turns red at once when reads fail, not only after the 3 min grace).
+    val topBarColor = when (linkIndicator(connected, ecuLinkUp, connectedSim)) {
+        LinkIndicator.LINKED -> Color(0xFF1B873F)
+        LinkIndicator.SIMULATOR -> Color(0xFFC96A00)
+        LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
 
     Scaffold(
@@ -1357,7 +1410,7 @@ fun App() {
                                     text = { Text(L10n.tr("Rozłącz")) },
                                     onClick = {
                                         menuOpen = false
-                                        disconnect()
+                                        manualDisconnect()
                                     },
                                 )
                             }

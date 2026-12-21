@@ -24,6 +24,16 @@ class HondaEcu(val link: KLineLink) {
 
         /** Timeout for the first WAKE response - generous, the ECU is still booting. */
         const val WAKE_TIMEOUT_MS = 1000
+
+        /**
+         * Live telemetry polling: fail fast (2 attempts x 300 ms) so a dead ECU
+         * link flips the status/top bar within about a second; the next poll
+         * retries anyway, so long retry loops would only delay the indication.
+         */
+        const val LIVE_READ_RETRIES = 1
+        const val LIVE_READ_TIMEOUT_MS = 300
+        /** Wake attempts per live recovery cycle (first break, then zero-byte pulse). */
+        const val LIVE_WAKE_ATTEMPTS = 2
     }
 
     /** Wake the ECU and enter diagnostic mode.
@@ -81,16 +91,28 @@ class HondaEcu(val link: KLineLink) {
     }
 
     /** Keep-alive: re-initialise when idle too long (ECU sleeps after ~2 s). */
-    fun ensureAwake() {
+    fun ensureAwake(attempts: Int = 4) {
         if (!initialized || nowMs() - lastActivityMs > MAX_IDLE_MS) {
-            if (!wakeAndInit()) throw MaxRetriesError("ECU did not wake up")
+            if (!wakeAndInit(attempts)) throw MaxRetriesError("ECU did not wake up")
         }
     }
 
-    private fun tableRequest(cmd: Int, tid: Int, extra: ByteArray = ByteArray(0)): ByteArray {
-        ensureAwake()
+    private fun tableRequest(
+        cmd: Int,
+        tid: Int,
+        extra: ByteArray = ByteArray(0),
+        retriesOverride: Int? = null,
+        timeoutOverrideMs: Int? = null,
+        wakeAttempts: Int = 4,
+    ): ByteArray {
+        ensureAwake(wakeAttempts)
         val reqData = byteArrayOf(cmd.toByte(), tid.toByte()) + extra
-        val result = link.sendRequest(byteArrayOf(Frames.TYPE_DIAG.toByte()), reqData)
+        val result = link.sendRequest(
+            byteArrayOf(Frames.TYPE_DIAG.toByte()),
+            reqData,
+            retriesOverride = retriesOverride,
+            timeoutOverrideMs = timeoutOverrideMs,
+        )
         lastActivityMs = nowMs()
         return result.payloadFor(reqData)
     }
@@ -115,7 +137,13 @@ class HondaEcu(val link: KLineLink) {
 
     fun readLive(tableId: Int? = null): Map<String, Double?> {
         val tid = tableId ?: liveTable ?: detectLiveTable()
-        val payload = readTable(tid)
+        val payload = tableRequest(
+            Frames.CMD_READ_TABLE,
+            tid,
+            retriesOverride = LIVE_READ_RETRIES,
+            timeoutOverrideMs = LIVE_READ_TIMEOUT_MS,
+            wakeAttempts = LIVE_WAKE_ATTEMPTS,
+        )
         if (payload.size != (Decode.LIVE_PAYLOAD_SIZES[tid] ?: -1)) {
             liveTable = null
             throw MaxRetriesError("unexpected payload size for table 0x%02X".format(tid))
