@@ -28,6 +28,7 @@ import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.MetricSpread
 import pl.hvfr.hondadtool.session.RideSummary
 import pl.hvfr.hondadtool.session.SessionMeta
+import pl.hvfr.hondadtool.session.formatMetricValue
 import pl.hvfr.hondadtool.session.formatRideDuration
 
 /** Data shown in [SummaryDialog]: session metadata + computed statistics. */
@@ -188,7 +189,7 @@ private fun MedianChartRow(
         ) {
             Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "%.${decimals}f $unit".format(spread.median),
+                formatMetricValue(spread.median, decimals, unit),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = color,
@@ -198,7 +199,7 @@ private fun MedianChartRow(
             val span = spread.max - spread.min
             val flat = !span.isFinite() || span <= 1e-9
             fun x(v: Double): Float =
-                if (flat) 0.5f
+                if (flat) 0.5f * size.width
                 else (((v - spread.min) / span).coerceIn(0.0, 1.0)).toFloat() * size.width
             val cy = size.height / 2f
             drawRoundRect(

@@ -182,6 +182,17 @@ object RideSummaryCalc {
     }
 }
 
+/**
+ * Formats a summary/chart metric with fixed decimals and an optional unit.
+ * The unit is appended as plain text, so units such as "%" can never be
+ * interpreted as a format specifier.
+ */
+fun formatMetricValue(value: Double, decimals: Int, unit: String = ""): String {
+    if (!value.isFinite()) return "—"
+    val num = "%.${decimals}f".format(value)
+    return if (unit.isEmpty()) num else "$num $unit"
+}
+
 /** Compact duration label: `M:SS` under an hour, `H:MM:SS` otherwise. */
 fun formatRideDuration(seconds: Double): String {
     val total = maxOf(0L, seconds.toLong())

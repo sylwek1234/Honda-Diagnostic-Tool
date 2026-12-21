@@ -1,12 +1,12 @@
-Wersja 0.9.107 (podsumowanie: RPM + wykresy mediany):
-- Podsumowanie sesji (Historia sesji → „Podsumowanie”) pokazuje teraz
-  dodatkowo RPM średnie i RPM maksymalne (obr/min).
-- Pod statystykami podsumowania dodano poziome wykresy mediany (rozkład
-  próbek) dla: prędkości (km/h), RPM (obr/min), spalania (L/100 km lub L/h),
-  TPS (%) i przyspieszenia (m/s²).
-- Każdy wykres to rozkład min–max (wąsy), Q1–Q3 (pudełko), mediana (linia)
-  i średnia (kropka); wartość mediany jest podana po prawej stronie.
-- Mediana i kwartyle są liczone z próbek sesji (z pominięciem wartości
-  nieliczbowych); TPS jest ograniczany do 0–100%.
-- Testy: 63/63 (RideSummaryTest: RPM średnie/maks., mediana i rozkład
-  kwartylowy, przypadek nieparzysty i pojedyncza próbka).
+Wersja 0.9.108 (poprawka: Podsumowanie już się nie wysypuje):
+- Naprawiono wysypywanie aplikacji przy otwieraniu „Podsumowania” sesji
+  (wprowadzone w 0.9.107): wykres mediany TPS używał jednostki „%” jako
+  części łańcucha formatującego („%.1f %”), co powodowało wyjątek
+  UnknownFormatConversionException. Teraz wartość i jednostka są formatowane
+  osobno (jednostka jest doklejana jako zwykły tekst), więc znak „%” jest
+  bezpieczny na wszystkich wykresach.
+- Poprawiono rysowanie wykresu mediany, gdy wszystkie próbki mają tę samą
+  wartość (min = max): znacznik jest centrowany na torze zamiast na jego
+  lewej krawędzi.
+- Testy: 65/65 (RideSummaryTest: 7 testów, m.in. formatowanie jednostki „%”
+  i wszystkich jednostek wykresów podsumowania).

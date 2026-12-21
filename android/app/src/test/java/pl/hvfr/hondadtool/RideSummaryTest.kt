@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import pl.hvfr.hondadtool.session.RideSummaryCalc
 import pl.hvfr.hondadtool.session.SampleRecord
+import pl.hvfr.hondadtool.session.formatMetricValue
 import pl.hvfr.hondadtool.session.formatRideDuration
 
 /** Ride summary statistics computed from saved session samples (pure JVM). */
@@ -106,6 +107,30 @@ class RideSummaryTest {
         assertEquals(37.5, s.charts.tps.median, 1e-9)
         assertEquals(18.75, s.charts.tps.q1, 1e-9)
         assertEquals(62.5, s.charts.tps.q3, 1e-9)
+    }
+
+    @Test
+    fun `percent chart unit is appended literally and never treated as format specifier`() {
+        // Regression 0.9.107: "%.1f %".format(...) crashed with
+        // UnknownFormatConversionException when opening the TPS median chart.
+        assertEquals("${"%.1f".format(50.0)} %", formatMetricValue(50.0, 1, "%"))
+        assertEquals("${"%.1f".format(100.0)} %", formatMetricValue(100.0, 1, "%"))
+        assertEquals("${"%.1f".format(0.0)} %", formatMetricValue(0.0, 1, "%"))
+    }
+
+    @Test
+    fun `metric value formatting covers all summary chart units and non finite values`() {
+        fun n(v: Double, d: Int) = "%.${d}f".format(v)
+        assertEquals("${n(62.0, 1)} km/h", formatMetricValue(62.0, 1, "km/h"))
+        assertEquals("${n(4355.0, 0)} rpm", formatMetricValue(4355.0, 0, "rpm"))
+        assertEquals("${n(4355.0, 0)} obr/min", formatMetricValue(4355.0, 0, "obr/min"))
+        assertEquals("${n(4.1, 1)} L/100 km", formatMetricValue(4.1, 1, "L/100 km"))
+        assertEquals("${n(4.1, 2)} L/100 km", formatMetricValue(4.1, 2, "L/100 km"))
+        assertEquals("${n(2.0, 1)} L/h", formatMetricValue(2.0, 1, "L/h"))
+        assertEquals("${n(7.9936, 2)} m/s²", formatMetricValue(7.9936, 2, "m/s²"))
+        assertEquals(n(12.0, 0), formatMetricValue(12.0, 0))
+        assertEquals("—", formatMetricValue(Double.NaN, 1, "%"))
+        assertEquals("—", formatMetricValue(Double.POSITIVE_INFINITY, 1, "%"))
     }
 
     @Test
