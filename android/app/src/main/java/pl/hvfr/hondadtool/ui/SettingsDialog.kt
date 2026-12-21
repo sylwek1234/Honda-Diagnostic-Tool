@@ -1,6 +1,7 @@
 package pl.hvfr.hondadtool.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,6 +43,8 @@ fun SettingsDialog(
     onAutoconnectChange: (Boolean) -> Unit,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
+    liveCells: Set<String>,
+    onLiveCellsChange: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -68,6 +72,47 @@ fun SettingsDialog(
                     onChange = onDarkThemeChange,
                     landscape = landscape,
                 )
+                // -- live values selection (max 8) --------------------------------
+                Text(
+                    L10n.tr("Wartości na żywo") + "  (${liveCells.size}/${LiveCells.MAX})",
+                    fontSize = if (landscape) 14.sp else 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    L10n.tr("Wybierz, które wartości pokazywać w trybie live (maksymalnie 8). Licznik Próbki jest zawsze widoczny."),
+                    fontSize = if (landscape) 11.sp else 13.sp,
+                    lineHeight = if (landscape) 14.sp else 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LiveCells.ORDER.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth()) {
+                        pair.forEach { key ->
+                            val checked = key in liveCells
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    .clickable(
+                                        enabled = checked || liveCells.size < LiveCells.MAX,
+                                    ) { onLiveCellsChange(LiveCells.toggle(liveCells, key)) }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { onLiveCellsChange(LiveCells.toggle(liveCells, key)) },
+                                    enabled = checked || liveCells.size < LiveCells.MAX,
+                                )
+                                Text(
+                                    L10n.tr(LiveCells.label(key)),
+                                    fontSize = if (landscape) 12.sp else 14.sp,
+                                )
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Row(Modifier.weight(1f)) {}
+                        }
+                    }
+                }
                 SettingRow(
                     label = L10n.tr("Autoconnect (połączenie po podłączeniu kabla)"),
                     description = L10n.tr("Aplikacja sama łączy się z ECU po podłączeniu kabla i ponawia próbę, aż zapłon będzie włączony. Przerwa w zapłonie do 3 min nie kończy sesji; dłuższa zapisuje sesję i wznawia połączenie automatycznie."),

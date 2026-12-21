@@ -629,6 +629,9 @@ object L10n {
         "Tryb ciemny" to "Dark mode",
         "Ciemny motyw całej aplikacji (okna, przyciski, tła). Działa od razu i jest zapamiętywany." to
             "Dark theme for the whole app (dialogs, buttons, backgrounds). Applies instantly and is remembered.",
+        "Wartości na żywo" to "Live values",
+        "Wybierz, które wartości pokazywać w trybie live (maksymalnie 8). Licznik Próbki jest zawsze widoczny." to
+            "Choose which values to show in live mode (up to 8). The Samples counter is always visible.",
         "mediana" to "median",
         "średnia" to "mean",
         "Log" to "Log",

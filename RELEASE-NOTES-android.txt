@@ -1,11 +1,13 @@
-Wersja 0.9.113 (kolory: szary zamiast fioletu):
-- Usunięto fiolet z motywu aplikacji: przyciski (np. „Zamknij” — wcześniej
-  jasnofioletowe w trybie ciemnym), przełączniki, etykiety klikalnych wierszy
-  i podświetlenia są teraz w odcieniach szarości.
-- Zmiana obejmuje oba motywy: w ciemnym jasny fiolet zastąpiony jasną szarością
-  (ciemny tekst na przycisku), w jasnym ciemny fiolet — ciemnym grafitowym
-  szarym (biały tekst na przycisku).
-- Tła i powierzchnie bez fioletowego odcienia (neutralna szarość).
-- Kolory funkcjonalne bez zmian: niebieski (akcent/wybór), zielony/pomarańczowy/
-  czerwony (stan połączenia, baterii, błędy), kolory krzywych na wykresach.
-- Testy: 77/77 (bez zmian; zmiana dotyczy wyłącznie kolorów).
+Wersja 0.9.114 (Ustawienia: wybór wartości live, max 8):
+- Ustawienia (menu ⋮ → Ustawienia…) mają nową sekcję „Wartości na żywo”
+  z polami wyboru: RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon, ECT, IAT,
+  Akumulator, Spalanie.
+- Maksymalnie 8 wartości jednocześnie — przy pełnej liczbie pozostałe
+  pola są wyłączone; nagłówek pokazuje licznik (np. „8/8”).
+- Licznik „Próbki” na dole listy jest zawsze widoczny (informuje o tym,
+  że odczyt działa) i nie wlicza się do limitu.
+- Wybór jest zapamiętywany; kolejność wartości na ekranie jest stała.
+- Domyślnie: RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon, ECT, Spalanie
+  (IAT i Akumulator można włączyć w Ustawieniach).
+- Testy: 81/81 (nowy LiveCellsTest: 4 testy logiki wyboru — domyślny
+  zestaw, kolejność, limit 8, przełączanie).

@@ -337,6 +337,10 @@ fun App() {
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
     var autoconnect by remember { mutableStateOf(prefs.getBoolean("autoconnect", true)) }
     var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", false)) }
+    // which live values are shown in the Live tab (max 8, user-configurable in Settings)
+    var liveCells by remember {
+        mutableStateOf(LiveCells.enabled(prefs.getStringSet("live_cells", null) ?: LiveCells.DEFAULT).toSet())
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -692,6 +696,11 @@ fun App() {
     fun updateDarkTheme(value: Boolean) {
         darkTheme = value
         prefs.edit().putBoolean("dark_theme", value).apply()
+    }
+
+    fun updateLiveCells(value: Set<String>) {
+        liveCells = LiveCells.enabled(value).toSet()
+        prefs.edit().putStringSet("live_cells", HashSet(liveCells)).apply()
     }
 
     /**
@@ -1752,6 +1761,7 @@ fun App() {
                     onTogglePause = togglePauseUi,
                     onSeek = seekUi,
                     onStep = stepUi,
+                    liveCells = liveCells,
                     liveLeft = liveLeft,
                     onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
@@ -2063,6 +2073,8 @@ fun App() {
             onAutoconnectChange = { updateAutoconnect(it) },
             darkTheme = darkTheme,
             onDarkThemeChange = { updateDarkTheme(it) },
+            liveCells = liveCells,
+            onLiveCellsChange = { updateLiveCells(it) },
             onDismiss = { showSettings = false },
         )
     }
@@ -2179,6 +2191,7 @@ fun LiveTab(
     onTogglePause: () -> Unit,
     onSeek: (Int) -> Unit,
     onStep: (Int) -> Unit = {},
+    liveCells: Set<String> = LiveCells.DEFAULT,
     liveLeft: LiveMetric,
     onLiveLeftChange: (LiveMetric) -> Unit,
     liveMetric: LiveMetric,
@@ -2193,19 +2206,22 @@ fun LiveTab(
     // When paused (or scrubbing) the values show the sample at the viewed window end,
     // not the live one — the whole view freezes while recording continues in the background.
     val last = view.shown.lastOrNull() ?: samples.lastOrNull()
-    val cells = listOf(
-        "RPM" to "${last?.rpm ?: "—"}",
-        L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—"),
-        "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—"),
-        "MAP" to (last?.let { "${it.map} mBar" } ?: "—"),
-        L10n.tr("Wtrysk") to (last?.let { "%.1f ms".format(it.inj) } ?: "—"),
-        L10n.tr("Zapłon") to (last?.let { "%.1f °".format(it.ign) } ?: "—"),
-        "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—"),
-        "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—"),
-        L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—"),
-        L10n.tr("Spalanie") to (last?.let { fuelDisplay(it.fuel, it.speed) } ?: "—"),
-        L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
+    // live values chosen in Settings (max 8) in canonical order; the sample
+    // counter "Próbki" is always shown last as a connection-liveness indicator
+    val valueCells = mapOf(
+        "rpm" to { "RPM" to "${last?.rpm ?: "—"}" },
+        "speed" to { L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—") },
+        "tps" to { "TPS" to (last?.let { "%.1f %%".format(it.tps) } ?: "—") },
+        "map" to { "MAP" to (last?.let { "${it.map} mBar" } ?: "—") },
+        "inj" to { L10n.tr("Wtrysk") to (last?.let { "%.1f ms".format(it.inj) } ?: "—") },
+        "ign" to { L10n.tr("Zapłon") to (last?.let { "%.1f °".format(it.ign) } ?: "—") },
+        "ect" to { "ECT" to (last?.let { "%.1f °C".format(it.ect) } ?: "—") },
+        "iat" to { "IAT" to (last?.let { "%.1f °C".format(it.iat) } ?: "—") },
+        "bat" to { L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—") },
+        "fuel" to { L10n.tr("Spalanie") to (last?.let { fuelDisplay(it.fuel, it.speed) } ?: "—") },
     )
+    val cells = LiveCells.enabled(liveCells).map { valueCells[it]!!() } +
+        listOf(L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}")
 
     if (landscape) {
         // Landscape: everything on one screen — parameters in a left column spread
