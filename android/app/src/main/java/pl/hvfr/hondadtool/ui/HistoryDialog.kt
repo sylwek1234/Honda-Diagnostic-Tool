@@ -36,6 +36,7 @@ fun HistoryDialog(
     onDismiss: () -> Unit,
     onImport: () -> Unit,
     onReplay: (Long) -> Unit,
+    onSummary: (Long) -> Unit,
     onShareSession: (Long) -> Unit,
     onOpenCommLog: (Long) -> Unit,
     onShareFullLog: (Long) -> Unit,
@@ -157,6 +158,7 @@ fun HistoryDialog(
                                 btnDark = btnDark,
                                 btnShape = btnShape,
                                 onReplay = { onReplay(s.id) },
+                                onSummary = { onSummary(s.id) },
                                 onShareSession = { onShareSession(s.id) },
                                 onOpenCommLog = { onOpenCommLog(s.id) },
                                 onShareFullLog = { onShareFullLog(s.id) },
@@ -207,6 +209,7 @@ private fun SessionRow(
     btnDark: Color,
     btnShape: RoundedCornerShape,
     onReplay: () -> Unit,
+    onSummary: () -> Unit,
     onShareSession: () -> Unit,
     onOpenCommLog: () -> Unit,
     onShareFullLog: () -> Unit,
@@ -266,7 +269,7 @@ private fun SessionRow(
             }
         }
 
-        // Line 3: Direct Action Buttons (replay / share / log / delete)
+        // Line 3: Primary actions (replay / summary / comm log / delete)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -280,10 +283,20 @@ private fun SessionRow(
                     containerColor = btnDark,
                     contentColor = Color.White,
                 ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1.2f).height(34.dp),
             ) {
                 Text(L10n.tr("▶ Odtwórz"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+
+            // Ride statistics computed from this session's samples
+            OutlinedButton(
+                onClick = onSummary,
+                shape = btnShape,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                modifier = Modifier.weight(1.5f).height(34.dp),
+            ) {
+                Text(L10n.tr("Podsumowanie"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
 
             // Communication log captured for this exact session
@@ -297,24 +310,6 @@ private fun SessionRow(
             }
 
             OutlinedButton(
-                onClick = onShareSession,
-                shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                modifier = Modifier.weight(1f).height(34.dp),
-            ) {
-                Text(L10n.tr("Udostępnij"), fontSize = 11.sp, maxLines = 1)
-            }
-
-            OutlinedButton(
-                onClick = onShareFullLog,
-                shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                modifier = Modifier.weight(0.9f).height(34.dp),
-            ) {
-                Text(L10n.tr("Log sesji"), fontSize = 11.sp, maxLines = 1)
-            }
-
-            OutlinedButton(
                 onClick = onDelete,
                 shape = btnShape,
                 contentPadding = PaddingValues(0.dp),
@@ -322,6 +317,30 @@ private fun SessionRow(
                 modifier = Modifier.width(42.dp).height(34.dp),
             ) {
                 Text("🗑", fontSize = 14.sp)
+            }
+        }
+
+        // Line 4: Export actions (session file / full text log)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedButton(
+                onClick = onShareSession,
+                shape = btnShape,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.weight(1f).height(34.dp),
+            ) {
+                Text(L10n.tr("Udostępnij"), fontSize = 12.sp, maxLines = 1)
+            }
+
+            OutlinedButton(
+                onClick = onShareFullLog,
+                shape = btnShape,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.weight(1f).height(34.dp),
+            ) {
+                Text(L10n.tr("Log sesji"), fontSize = 12.sp, maxLines = 1)
             }
         }
     }

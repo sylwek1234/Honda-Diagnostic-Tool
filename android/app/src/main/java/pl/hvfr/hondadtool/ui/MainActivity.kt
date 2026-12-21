@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -67,6 +68,7 @@ import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
 import pl.hvfr.hondadtool.session.FullLog
 import pl.hvfr.hondadtool.session.LogArchive
+import pl.hvfr.hondadtool.session.RideSummaryCalc
 import pl.hvfr.hondadtool.session.RomDownloads
 import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.SavedSession
@@ -298,6 +300,7 @@ fun App() {
     var showHistory by remember { mutableStateOf(false) }
     var historySessions by remember { mutableStateOf<List<SessionMeta>>(emptyList()) }
     var historyMsg by remember { mutableStateOf("") }
+    var summaryUi by remember { mutableStateOf<SummaryUi?>(null) }
     // replay state lives in a snapshot holder so the playback effect can observe it
     // without reading it in the whole App scope; [replayRun] is bumped on every
     // start/pause/seek/stop to restart (and thus cancel) the playback effect at once.
@@ -812,6 +815,31 @@ fun App() {
         replay = next
         replayRun += 1
         replayStatus(next)
+    }
+
+    /** Frame-by-frame step while paused in replay (-1 previous sample, +1 next). */
+    fun replayStep(delta: Int) {
+        val r = replay ?: return
+        val next = ReplayEngine.step(r, delta)
+        if (next.index == r.index && next.playing == r.playing) return
+        replay = next
+        replayRun += 1
+        replayStatus(next)
+    }
+
+    /** Load a saved session and open its ride summary (history "Podsumowanie"). */
+    fun openSummary(id: Long) {
+        scope.launch {
+            val ui = withContext(Dispatchers.IO) {
+                val s = runCatching { sessionStore.load(id) }.getOrNull()
+                s?.let { SummaryUi(it.meta, RideSummaryCalc.compute(it.samples)) }
+            }
+            if (ui == null) {
+                historyMsg = L10n.histLoadFail(id)
+            } else {
+                summaryUi = ui
+            }
+        }
     }
 
     /** Delete a saved session (.hvfr + text log); stops replay if it was playing. */
@@ -1639,6 +1667,7 @@ fun App() {
         val chartPausedUi = rp != null || chartPaused
         val togglePauseUi: () -> Unit = { if (replay != null) replayToggle() else toggleChartPause() }
         val seekUi: (Int) -> Unit = { pos -> if (replay != null) replaySeek(pos) else seekChart(pos) }
+        val stepUi: (Int) -> Unit = { delta -> replayStep(delta) }
         val onReplayStopUi: (() -> Unit)? = if (rp != null) ({ stopReplay() }) else null
 
         // ONE composition slot per tab (single call site; orientation passed as a
@@ -1663,6 +1692,7 @@ fun App() {
                     chartPaused = chartPausedUi,
                     onTogglePause = togglePauseUi,
                     onSeek = seekUi,
+                    onStep = stepUi,
                     liveLeft = liveLeft,
                     onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
@@ -1729,6 +1759,7 @@ fun App() {
                     }
                 }
             },
+            onSummary = { id -> openSummary(id) },
             onShareSession = { id -> shareSavedSession(id) },
             onShareFullLog = { id ->
                 scope.launch {
@@ -1748,6 +1779,11 @@ fun App() {
                 openCommLog(id)
             },
         )
+    }
+
+    // -- ride summary dialog (opened from a session row in history) --------
+    summaryUi?.let { ui ->
+        SummaryDialog(ui = ui, onDismiss = { summaryUi = null })
     }
 
     // -- updates dialog (opened from the top-bar menu or startup auto-update) --
@@ -2080,6 +2116,7 @@ fun LiveTab(
     chartPaused: Boolean,
     onTogglePause: () -> Unit,
     onSeek: (Int) -> Unit,
+    onStep: (Int) -> Unit = {},
     liveLeft: LiveMetric,
     onLiveLeftChange: (LiveMetric) -> Unit,
     liveMetric: LiveMetric,
@@ -2145,6 +2182,7 @@ fun LiveTab(
                 rightMetric = liveMetric,
                 onTogglePause = onTogglePause,
                 onSeek = onSeek,
+                onStep = onStep,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 fillHeight = true,
                 replayActive = replayActive,
@@ -2219,6 +2257,7 @@ fun LiveTab(
                 rightMetric = liveMetric,
                 onTogglePause = onTogglePause,
                 onSeek = onSeek,
+                onStep = onStep,
                 modifier = Modifier.fillMaxWidth(),
                 fillHeight = false,
                 replayActive = replayActive,
@@ -2300,6 +2339,7 @@ fun DualLiveChart(
     replayActive: Boolean = false,
     replayPlaying: Boolean = false,
     onReplayStop: (() -> Unit)? = null,
+    onStep: (Int) -> Unit = {},
 ) {
     val view = chartWindow(samples, totalSamples, endAbs, paused)
     val curEnd = view.curEnd
@@ -2374,7 +2414,8 @@ fun DualLiveChart(
                     }
                 }
                 Spacer(Modifier.width(4.dp))
-                Canvas(Modifier.weight(1f).fillMaxHeight()) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                Canvas(Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
                     val grid = Color(0x33FFFFFF)
@@ -2427,6 +2468,22 @@ fun DualLiveChart(
                             drawCircle(METRIC_COLOR, radius = 4f, center = Offset(px(n - 1), pyRight(lastRight)))
                         }
                     }
+                }
+                // Paused replay: left/right arrows step one sample (frame) at a time
+                if (replayActive && !replayPlaying) {
+                    StepArrow(
+                        symbol = "◀",
+                        enabled = curEnd > 1,
+                        onClick = { onStep(-1) },
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp),
+                    )
+                    StepArrow(
+                        symbol = "▶",
+                        enabled = curEnd < totalSamples,
+                        onClick = { onStep(1) },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp),
+                    )
+                }
                 }
                 Spacer(Modifier.width(4.dp))
                 // right axis: selected metric (blue)
@@ -2500,6 +2557,30 @@ fun DualLiveChart(
                 }
             }
         }
+    }
+}
+
+/** Round overlay arrow used to step a paused replay one sample back/forward. */
+@Composable
+private fun StepArrow(
+    symbol: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .size(34.dp)
+            .background(Color(0xCC1C1C1E), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            symbol,
+            color = if (enabled) Color.White else Color(0x55FFFFFF),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

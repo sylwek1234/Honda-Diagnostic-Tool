@@ -35,6 +35,15 @@ object ReplayEngine {
     }
 
     /**
+     * Frame-by-frame stepping while paused: moves by [delta] samples (+1 next,
+     * -1 previous), clamps to the session range and stays paused.
+     */
+    fun step(cur: ReplayState, delta: Int): ReplayState {
+        val idx = (cur.index + delta).coerceIn(1, maxOf(1, cur.samples.size))
+        return cur.copy(index = idx, playing = false)
+    }
+
+    /**
      * One playback tick: move the view to [nextIndex] only when [cur] is still playing
      * the same session ([sessionId]). Returns null when playback must stop (paused,
      * stopped, another session loaded, or index out of range).

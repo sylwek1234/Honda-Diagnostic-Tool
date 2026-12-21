@@ -65,6 +65,23 @@ class ReplayTest {
     }
 
     @Test
+    fun `step moves one frame back and forward while staying paused`() {
+        val paused = opened().copy(index = 2, playing = false)
+        val next = ReplayEngine.step(paused, 1)
+        assertEquals(3, next.index)
+        assertFalse(next.playing)
+        val prev = ReplayEngine.step(next, -1)
+        assertEquals(2, prev.index)
+        assertFalse(prev.playing)
+        // clamped at both ends, still paused
+        assertEquals(1, ReplayEngine.step(paused, -99).index)
+        assertEquals(4, ReplayEngine.step(paused, 99).index)
+        assertFalse(ReplayEngine.step(paused, 99).playing)
+        // stepping stops any running playback too
+        assertFalse(ReplayEngine.step(opened(), 1).playing)
+    }
+
+    @Test
     fun `advance moves one sample and finishes at the end`() {
         val r1 = ReplayEngine.advance(opened(), meta.id, 2)!!
         assertEquals(2, r1.index)

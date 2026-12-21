@@ -607,5 +607,19 @@ object L10n {
         "odtwarzanie" to "replaying",
         "zatrzymane" to "stopped",
         "teraz" to "now",
+        // session history: ride summary
+        "Podsumowanie" to "Summary",
+        "Podsumowanie sesji" to "Session summary",
+        "Brak próbek w tej sesji." to "No samples in this session.",
+        "Prędkość średnia" to "Average speed",
+        "Prędkość maksymalna" to "Maximum speed",
+        "Średnie spalanie" to "Average fuel consumption",
+        "Spalanie maksymalne" to "Maximum fuel consumption",
+        "TPS średnie" to "Average TPS",
+        "TPS maksymalne" to "Maximum TPS",
+        "Przejechany dystans" to "Distance travelled",
+        "Czas przejazdu" to "Ride time",
+        "Przyspieszenie maksymalne" to "Maximum acceleration",
+        "Log" to "Log",
     )
 }

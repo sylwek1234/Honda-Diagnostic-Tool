@@ -1,18 +1,13 @@
-Wersja 0.9.104 (log komunikacji dla sesji):
-- „Log komunikacji” w menu ⋮ pokazuje teraz wpisy ostatniej sesji (bieżącej,
-  gdy motocykl jest połączony, a po rozłączeniu — ostatniej zapisanej), a nie
-  całego logu aplikacji od uruchomienia.
-- Każda sesja live ma własny log komunikacji (USB / K-Line), zapisywany od
-  początku łączenia (wake/init) do rozłączenia; nieudane próby łączenia nie
-  nadpisują logu ostatniej sesji.
-- W Historii sesji nowy przycisk „Log” otwiera log komunikacji wybranej sesji.
-  Odtwarzanie sesji z historii również ustawia log na tę sesję; naciśnięcie
-  „■ Stop” pod wykresem przywraca log ostatniej sesji.
-- Starsze sesje bez zapisanego pliku logu są filtrowane z globalnego logu po
-  czasie trwania sesji (jeśli wpisy są jeszcze dostępne).
-- W dialogu logu widać, której sesji dotyczy (bieżąca / ostatnia / wybrana z
-  historii) wraz z zakresem czasu; „Wyczyść log sesji”, udostępnianie i wysyłka
-  na serwer dotyczą wyświetlanego logu sesji.
-- Podczas odtwarzania sesji z historii autoconnect czeka (nie przerywa
-  odtwarzania); po Stop wraca do prób łączenia.
-- Testy: 54/54 (nowy SessionLogTest).
+Wersja 0.9.105 (podsumowanie sesji i krok ramka po ramce):
+- Historia sesji: przycisk „Podsumowanie” otwiera statystyki przejazdu wybranej
+  sesji: prędkość średnia i maksymalna, średnie spalanie i spalanie maksymalne,
+  średnie TPS i maksymalne TPS, przejechany dystans, czas przejazdu oraz
+  maksymalne przyspieszenie.
+- Spalanie w podsumowaniu jest liczone z próbek: średnie i maksymalne w L/100 km,
+  a przy zbyt krótkim przejeździe (poniżej 0,01 km) w L/h.
+- Odtwarzanie sesji z historii: po naciśnięciu „⏸ Pauza” na wykresie po lewej
+  i prawej stronie pojawiają się strzałki ◀ i ▶ — przerzucają próbki (ramki)
+  o jeden krok do tyłu i do przodu; na początku/końcu zakresu są nieaktywne.
+- Przyciski akcji sesji w historii ułożone w dwóch rzędach: Odtwórz /
+  Podsumowanie / Log / usuń oraz Udostępnij / Log sesji.
+- Testy: 58/58 (nowy RideSummaryTest + test krokowania w ReplayTest).
