@@ -12,6 +12,13 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
+/**
+ * Throttle position is physically 0..100 %; a wide-open ECU sensor can read
+ * a few raw counts above 160 (e.g. 162-164 = 101.3-102.5 %) — clamp it.
+ */
+fun clampTps(value: Double): Double =
+    if (value.isFinite()) value.coerceIn(0.0, 100.0) else 0.0
+
 /** One recorded live-data sample (keys match the Windows .hvfr format). */
 data class SampleRecord(
     val ts: Double,
@@ -77,7 +84,7 @@ object SessionCodec {
                     .put("ts", s.ts)
                     .put("rpm", s.rpm)
                     .put("ect_c", s.ect)
-                    .put("throttle_pct", s.tps)
+                    .put("throttle_pct", clampTps(s.tps))
                     .put("map_mbar", s.map)
                     .put("battery_v", s.bat)
                     .put("speed_kmh", s.speed)
@@ -128,7 +135,7 @@ object SessionCodec {
                 ts = o.optDouble("ts", 0.0),
                 rpm = o.optInt("rpm", 0),
                 ect = o.optDouble("ect_c", 0.0),
-                tps = o.optDouble("throttle_pct", 0.0),
+                tps = clampTps(o.optDouble("throttle_pct", 0.0)),
                 map = o.optInt("map_mbar", 0),
                 bat = o.optDouble("battery_v", 0.0),
                 speed = o.optInt("speed_kmh", 0),

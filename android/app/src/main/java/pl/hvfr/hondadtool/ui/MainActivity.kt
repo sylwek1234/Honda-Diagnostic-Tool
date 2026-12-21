@@ -77,6 +77,7 @@ import pl.hvfr.hondadtool.session.SessionLog
 import pl.hvfr.hondadtool.session.SessionRecorder
 import pl.hvfr.hondadtool.session.SessionStore
 import pl.hvfr.hondadtool.session.Sharing
+import pl.hvfr.hondadtool.session.clampTps
 import pl.hvfr.hondadtool.session.nowStamp
 import pl.hvfr.hondadtool.session.replayIntervalMs
 import pl.hvfr.hondadtool.sim.SimTransport
@@ -495,7 +496,7 @@ fun App() {
                             val s = LiveSample(
                                 rpm = (d["rpm"] ?: 0.0).toInt(),
                                 ect = d["ect_c"] ?: 0.0,
-                                tps = d["throttle_pct"] ?: 0.0,
+                                tps = clampTps(d["throttle_pct"] ?: 0.0),
                                 map = (d["map_mbar"] ?: 0.0).toInt(),
                                 bat = d["battery_v"] ?: 0.0,
                                 speed = (d["speed_kmh"] ?: 0.0).toInt(),

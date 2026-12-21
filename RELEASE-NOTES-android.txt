@@ -1,13 +1,11 @@
-Wersja 0.9.105 (podsumowanie sesji i krok ramka po ramce):
-- Historia sesji: przycisk „Podsumowanie” otwiera statystyki przejazdu wybranej
-  sesji: prędkość średnia i maksymalna, średnie spalanie i spalanie maksymalne,
-  średnie TPS i maksymalne TPS, przejechany dystans, czas przejazdu oraz
-  maksymalne przyspieszenie.
-- Spalanie w podsumowaniu jest liczone z próbek: średnie i maksymalne w L/100 km,
-  a przy zbyt krótkim przejeździe (poniżej 0,01 km) w L/h.
-- Odtwarzanie sesji z historii: po naciśnięciu „⏸ Pauza” na wykresie po lewej
-  i prawej stronie pojawiają się strzałki ◀ i ▶ — przerzucają próbki (ramki)
-  o jeden krok do tyłu i do przodu; na początku/końcu zakresu są nieaktywne.
-- Przyciski akcji sesji w historii ułożone w dwóch rzędach: Odtwórz /
-  Podsumowanie / Log / usuń oraz Udostępnij / Log sesji.
-- Testy: 58/58 (nowy RideSummaryTest + test krokowania w ReplayTest).
+Wersja 0.9.106 (TPS maks. 100%):
+- TPS (położenie przepustnicy) jest ograniczane do 0–100% już przy
+  dekodowaniu danych live: przy pełnym otwarciu ECU potrafi zgłosić surowe
+  wartości 162–164 (101,3–102,5%), które są teraz przycinane do 100,0%.
+- Poprawka obejmuje też historię sesji: starsze pliki .hvfr z zapisanym
+  TPS powyżej 100% (np. sesja z 0.9.96 z TPS max 102,5%) są po wczytaniu
+  korygowane do 100%, a nowe sesje nigdy nie zapisują wartości > 100%.
+- Podsumowanie sesji (TPS średnie i maksymalne), odtwarzanie, pełny log
+  oraz wykres korzystają z poprawionych wartości.
+- Testy: 61/61 (nowy TpsClampTest: dekodowanie live, odczyt starego pliku
+  .hvfr, podsumowanie sesji).

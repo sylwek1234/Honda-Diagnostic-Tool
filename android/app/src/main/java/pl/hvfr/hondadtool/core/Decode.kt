@@ -42,7 +42,7 @@ object Decode {
         val out = mutableMapOf<String, Double?>(
             "rpm" to values[0].toDouble(),
             "tps_v" to round2(values[1] / 0xFF.toDouble() * 5.0),
-            "throttle_pct" to round1(values[2] / 1.6),
+            "throttle_pct" to round1((values[2] / 1.6).coerceIn(0.0, 100.0)),
             "ect_v" to round2(values[3] / 0xFF.toDouble() * 5.0),
             "ect_c" to round1(values[4] - 40.0),
             "iat_v" to round2(values[5] / 0xFF.toDouble() * 5.0),

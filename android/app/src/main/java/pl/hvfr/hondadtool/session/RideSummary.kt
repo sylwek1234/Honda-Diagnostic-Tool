@@ -44,12 +44,13 @@ object RideSummaryCalc {
         var sumTps = 0.0
 
         for (s in samples) {
+            val tps = clampTps(s.tps)
             maxSpeed = maxOf(maxSpeed, s.speed)
             maxFuelLh = maxOf(maxFuelLh, s.fuel)
-            maxTps = maxOf(maxTps, s.tps)
+            maxTps = maxOf(maxTps, tps)
             sumSpeed += s.speed
             sumFuelLh += s.fuel
-            sumTps += s.tps
+            sumTps += tps
             if (s.speed > MIN_CONSUMPTION_SPEED_KMH && s.fuel.isFinite()) {
                 val l100 = s.fuel * 100.0 / s.speed
                 maxFuelL100 = if (maxFuelL100 == null) l100 else maxOf(maxFuelL100, l100)
