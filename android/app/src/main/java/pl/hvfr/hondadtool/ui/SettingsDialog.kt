@@ -39,6 +39,8 @@ fun SettingsDialog(
     onEchoModeChange: (Boolean) -> Unit,
     autoconnect: Boolean,
     onAutoconnectChange: (Boolean) -> Unit,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -59,6 +61,13 @@ fun SettingsDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else 14.dp),
             ) {
+                SettingRow(
+                    label = L10n.tr("Tryb ciemny"),
+                    description = L10n.tr("Ciemny motyw całej aplikacji (okna, przyciski, tła). Działa od razu i jest zapamiętywany."),
+                    checked = darkTheme,
+                    onChange = onDarkThemeChange,
+                    landscape = landscape,
+                )
                 SettingRow(
                     label = L10n.tr("Autoconnect (połączenie po podłączeniu kabla)"),
                     description = L10n.tr("Aplikacja sama łączy się z ECU po podłączeniu kabla i ponawia próbę, aż zapłon będzie włączony. Przerwa w zapłonie do 3 min nie kończy sesji; dłuższa zapisuje sesję i wznawia połączenie automatycznie."),

@@ -626,6 +626,9 @@ object L10n {
         "Przyspieszenie" to "Acceleration",
         "Kliknij nazwę wartości, aby zobaczyć wykres (krzywa w czasie i rozkład)." to
             "Tap a value name to show its chart (time curve and distribution).",
+        "Tryb ciemny" to "Dark mode",
+        "Ciemny motyw całej aplikacji (okna, przyciski, tła). Działa od razu i jest zapamiętywany." to
+            "Dark theme for the whole app (dialogs, buttons, backgrounds). Applies instantly and is remembered.",
         "mediana" to "median",
         "średnia" to "mean",
         "Log" to "Log",

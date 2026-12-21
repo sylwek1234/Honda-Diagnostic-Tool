@@ -287,6 +287,7 @@ fun App() {
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
     var autoconnect by remember { mutableStateOf(prefs.getBoolean("autoconnect", true)) }
+    var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", false)) }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -637,6 +638,11 @@ fun App() {
     fun updateEchoMode(value: Boolean) {
         echoMode = value
         prefs.edit().putBoolean("echo_mode", value).apply()
+    }
+
+    fun updateDarkTheme(value: Boolean) {
+        darkTheme = value
+        prefs.edit().putBoolean("dark_theme", value).apply()
     }
 
     /**
@@ -1467,6 +1473,9 @@ fun App() {
         LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
 
+    MaterialTheme(
+        colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme(),
+    ) {
     Scaffold(
         topBar = {
             Surface(color = topBarColor, contentColor = Color.White, tonalElevation = 0.dp, shadowElevation = 4.dp) {
@@ -2003,6 +2012,8 @@ fun App() {
             onEchoModeChange = { updateEchoMode(it) },
             autoconnect = autoconnect,
             onAutoconnectChange = { updateAutoconnect(it) },
+            darkTheme = darkTheme,
+            onDarkThemeChange = { updateDarkTheme(it) },
             onDismiss = { showSettings = false },
         )
     }
@@ -2073,6 +2084,7 @@ fun App() {
             },
             uploadStatus = appLogUploadStatus,
         )
+    }
     }
 }
 
@@ -2419,15 +2431,15 @@ fun DualLiveChart(
                 Canvas(Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    val grid = Color(0x33FFFFFF)
-                    val axisColor = Color(0xCCFFFFFF)
+                    val grid = Color(0x80FFFFFF)
+                    val axisColor = Color(0xFFFFFFFF)
                     for (i in 1..3) {
                         val y = h * i / 4f
-                        drawLine(grid, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                        drawLine(grid, Offset(0f, y), Offset(w, y), strokeWidth = 2.5f)
                         val x = w * i / 4f
-                        drawLine(grid, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+                        drawLine(grid, Offset(x, 0f), Offset(x, h), strokeWidth = 2.5f)
                     }
-                    drawRect(axisColor, topLeft = Offset.Zero, size = Size(w, h), style = Stroke(width = 2f))
+                    drawRect(axisColor, topLeft = Offset.Zero, size = Size(w, h), style = Stroke(width = 3f))
 
                     if (leftVals.size >= 2) {
                         val n = leftVals.size

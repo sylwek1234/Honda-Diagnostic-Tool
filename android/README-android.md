@@ -165,6 +165,10 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   lewej i poziomą osią czasu na dole (m:ss); przerwy (postój dla spalania
   L/100 km) dzielą krzywą na odcinki, długa sesja jest próbkowana do ok.
   320 punktów z zachowaniem ekstremów.
+  Wyraźniejsza siatka i tryb ciemny (0.9.111): linie podziału wykresu live
+  są jaśniejsze i grubsze (siatka 50% bieli, ramka pełna biel); w Ustawieniach
+  dodano przełącznik „Tryb ciemny” (ciemny motyw całej aplikacji, zapamiętywany
+  w preferencjach, działa od razu bez restartu).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
