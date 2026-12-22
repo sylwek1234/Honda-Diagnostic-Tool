@@ -1,7 +1,14 @@
-Automatyczna aktualizacja z serwera (http://88.156.223.110/):
-- nowe menu "Aktualizacje" → "Sprawdź aktualizacje..."
-- automatyczne sprawdzanie nowej wersji przy starcie (można wyłączyć w menu)
-- pobieranie z weryfikacją SHA-256, podmiana EXE i restart aplikacji
-- możliwość pominięcia danej wersji ("Pomiń tę wersję")
-- pasek postępu pobierania z możliwością anulowania
-- stabilniejsze zamykanie okna podczas sprawdzania/pobierania
+Wersja 0.9.37 - pełna zgodność funkcjonalna z Androidem 0.9.114:
+- komórki live: do 8 wybranych wartości na pulpicie (zapis w ustawieniach)
+- ciemny/jasny motyw, nowe okna Ustawienia i O programie (ID instalacji)
+- pełny log ramek i log aplikacji z wysyłką na serwer (okno "Log aplikacji")
+- aktualizacje: sprawdzanie, pobieranie z SHA-256, pomijanie wersji
+- automatyczne łączenie z ECU po starcie, czerwony pasek braku połączenia
+- podsumowanie sesji: statystyki + wykresy, okno rozciągalne i pełny ekran (F11)
+- historia sesji w zakładce "Historia sesji": Odtwórz / Podsumowanie / Log /
+  Usuń / Udostępnij / Importuj
+- odtwarzanie sesji: pauza, przewijanie, krok o ramkę (◀ ▶ na końcach paska,
+  widoczne tylko w pauzie - jak w Androidzie)
+- wykres live: wybór metryki lewej i prawej osi (prawa oś po prawej stronie),
+  suwak bufora, pauza podglądu
+- zmiana języka PL/EN bez restartu aplikacji

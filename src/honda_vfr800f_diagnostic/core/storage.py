@@ -84,10 +84,11 @@ class SessionStore:
     def list_sessions(self) -> list[dict]:
         rows = self.conn.execute(
             """SELECT s.id, s.started, s.ended, s.label, s.ecm_id,
-                      (SELECT COUNT(*) FROM samples WHERE session_id = s.id) AS n_samples
+                      (SELECT COUNT(*) FROM samples WHERE session_id = s.id) AS n_samples,
+                      (SELECT COUNT(*) FROM dtc_events WHERE session_id = s.id) AS dtc_count
                FROM sessions s ORDER BY s.id DESC"""
         ).fetchall()
-        keys = ("id", "started", "ended", "label", "ecm_id", "n_samples")
+        keys = ("id", "started", "ended", "label", "ecm_id", "n_samples", "dtc_count")
         return [dict(zip(keys, r)) for r in rows]
 
     # -- telemetry ---------------------------------------------------------
@@ -147,6 +148,38 @@ class SessionStore:
             "SELECT tables_found FROM scan_registry WHERE ecm_id = ?", (ecm_id_hex,)
         ).fetchone()
         return row is not None and row[0] > 0
+
+    def get_session(self, session_id: int) -> dict | None:
+        row = self.conn.execute(
+            "SELECT id, started, ended, label, ecm_id FROM sessions WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return dict(zip(("id", "started", "ended", "label", "ecm_id"), row))
+
+    def get_dtc_events(self, session_id: int) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT ts, action, codes FROM dtc_events WHERE session_id = ? ORDER BY id",
+            (session_id,),
+        ).fetchall()
+        return [
+            {"ts": ts, "action": action, "codes": json.loads(codes)}
+            for ts, action, codes in rows
+        ]
+
+    def delete_session(self, session_id: int) -> bool:
+        """Delete a session with its samples, DTC events and raw tables."""
+        row = self.conn.execute(
+            "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        if row is None:
+            return False
+        for table in ("samples", "dtc_events", "raw_tables"):
+            self.conn.execute(f"DELETE FROM {table} WHERE session_id = ?", (session_id,))
+        self.conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+        self.conn.commit()
+        return True
 
     # -- export ------------------------------------------------------------
     def export_csv(self, session_id: int, out_path: str | Path) -> int:

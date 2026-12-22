@@ -38,6 +38,8 @@ class EcuWorker(QThread):
     probeFinished = Signal(str)     # flash-probe summary line
     supportMsg = Signal(str)        # procedure instructions (visible on ROM tab)
     sessionLogged = Signal(str)      # session id / db info
+    linkUp = Signal(bool)            # live ECU link (False at once when a read fails)
+    fullLogSaved = Signal(str)       # path of the readable session .txt log
 
     def __init__(
         self,
@@ -48,6 +50,12 @@ class EcuWorker(QThread):
         db_path: str | None = None,
         label: str = "",
         auto_scan: bool = True,
+        save_logs: bool = False,
+        autoconnect: bool = False,
+        grace_seconds: float = 180.0,
+        autoconnect_retry: float = 10.0,
+        reconnect_delay: float = 1.0,
+        app_log=None,
     ):
         super().__init__()
         self.transport = transport
@@ -57,9 +65,17 @@ class EcuWorker(QThread):
         self.db_path = db_path
         self.label = label
         self.auto_scan = auto_scan
+        self.save_logs = save_logs
+        self.autoconnect = autoconnect
+        self.grace_seconds = grace_seconds
+        self.autoconnect_retry = autoconnect_retry
+        self.reconnect_delay = reconnect_delay
+        self.app_log = app_log
         self.store = None
         self.session_id: int | None = None
         self.ecm_id_hex = ""
+        self._link_up = False
+        self._samples_in_session = 0
         self._running = False
         self._command: str | None = None
         self._rom_job: tuple[str, int] | None = None
@@ -153,24 +169,49 @@ class EcuWorker(QThread):
             self._recover_job = None
             self._run_recover_full(ecu, bin_path)
 
+        if self.app_log is not None:
+            try:
+                self.app_log.log(
+                    "CONN",
+                    f"Rozpoczynam połączenie (sim={self.label == 'SIM'}, port={self.label})",
+                )
+            except Exception:
+                pass
+
         try:
             failures = 0
             while self._running:
+                self._start_pending_log()
                 if not self._establish_session(ecu):
                     failures += 1
-                    if failures >= 12:
+                    if not self.autoconnect and failures >= 12:
                         self.stateChanged.emit(tr("w.ecu_silent"))
                         self._running = False
                         break
-                    if self._running:
+                    if self.autoconnect:
+                        self.stateChanged.emit("waiting")
+                        waited = 0.0
+                        while self._running and waited < self.autoconnect_retry:
+                            time.sleep(min(0.5, max(0.0, self.autoconnect_retry - waited)))
+                            waited += 0.5
+                    elif self._running:
                         time.sleep(1.0)
                     continue
                 failures = 0
+                self._link_up = True
+                self.linkUp.emit(True)
                 self.stateChanged.emit("connected")
                 self._start_recording(ecu)
                 self._poll_loop(ecu)
         finally:
+            self._link_up = False
+            self.linkUp.emit(False)
             self._stop_recording()
+            if self.app_log is not None:
+                try:
+                    self.app_log.discard_pending_session()
+                except Exception:
+                    pass
             if self._frame_log is not None:
                 try:
                     self._frame_log.close()
@@ -183,6 +224,14 @@ class EcuWorker(QThread):
                 pass
             self.stateChanged.emit("disconnected")
 
+    def _start_pending_log(self) -> None:
+        """Start buffering the connection-attempt log for the next session."""
+        if self.record and self.app_log is not None and self.session_id is None:
+            try:
+                self.app_log.start_pending_session()
+            except Exception:
+                pass
+
     def _start_recording(self, ecu: HondaECU) -> None:
         if not self.store or self.session_id is not None:
             return
@@ -192,6 +241,13 @@ class EcuWorker(QThread):
             info = parse_ecm_id(ecm_raw)
             self.ecm_id_hex = ecm_raw.hex(" ").upper()
             self.session_id = self.store.start_session(label=self.label, ecm_id=self.ecm_id_hex)
+            self._samples_in_session = 0
+            if self.app_log is not None:
+                try:
+                    self.app_log.bind_session(self.session_id)
+                    self.app_log.log("CONN", f"Session #{self.session_id} started")
+                except Exception:
+                    pass
             self.sessionLogged.emit(
                 tr(
                     "w.session_line",
@@ -203,12 +259,28 @@ class EcuWorker(QThread):
             self.messageLogged.emit(tr("w.session_start_failed", err=exc))
 
     def _stop_recording(self) -> None:
-        if self.store and self.session_id is not None:
+        sid = self.session_id
+        if self.store and sid is not None:
             try:
-                self.store.end_session(self.session_id)
+                self.store.end_session(sid)
+            except Exception:
+                pass
+            if self.save_logs:
+                try:
+                    from ..core import full_log
+                    path = full_log.save_full_log_from_store(
+                        self.store, sid, full_log.logs_dir(self.db_path)
+                    )
+                    self.fullLogSaved.emit(str(path))
+                except Exception as exc:
+                    self.messageLogged.emit(tr("fulllog.save_error", err=exc))
+        if self.app_log is not None:
+            try:
+                self.app_log.end_session()
             except Exception:
                 pass
         self.session_id = None
+        self._samples_in_session = 0
 
     def _establish_session(self, ecu: HondaECU) -> bool:
         try:
@@ -222,6 +294,7 @@ class EcuWorker(QThread):
 
     def _poll_loop(self, ecu: HondaECU) -> None:
         self._maybe_auto_scan(ecu)
+        last_ok = time.monotonic()
         while self._running:
             if self._rom_job:
                 job = self._rom_job
@@ -252,17 +325,82 @@ class EcuWorker(QThread):
                 data = ecu.read_live()
                 self.liveUpdated.emit(data)
                 if self.store and self.session_id is not None:
+                    # SQLite commits every sample, so a killed app keeps the
+                    # session (Android checkpoints its file snapshot every 100).
                     self.store.add_sample(self.session_id, data)
+                    self._samples_in_session += 1
                 self._last_battery = data.get("battery_v")
+                last_ok = time.monotonic()
             except MaxRetriesError as exc:
                 self.messageLogged.emit(tr("w.session_broken", err=exc))
-                self.stateChanged.emit("reconnecting")
-                return
+                if not self._on_link_lost(ecu, last_ok):
+                    if not self.autoconnect:
+                        self.stateChanged.emit("reconnecting")
+                    return
+                last_ok = time.monotonic()
+                continue
             except Exception as exc:
                 self.messageLogged.emit(tr("w.error_generic", err=exc))
-                self.stateChanged.emit(f"error: {exc}")
-                return
+                if not self._on_link_lost(ecu, last_ok):
+                    if not self.autoconnect:
+                        self.stateChanged.emit(f"error: {exc}")
+                    return
+                last_ok = time.monotonic()
+                continue
             time.sleep(self.poll_interval)
+
+    def _on_link_lost(self, ecu: HondaECU, last_ok: float) -> bool:
+        """A live read failed: mark the link down at once and (autoconnect)
+        keep the session alive for the grace period while retrying the ECU.
+
+        Returns True when the link came back inside the grace period (same
+        session continues), False when the caller should stop/reconnect.
+        """
+        self._link_up = False
+        self.linkUp.emit(False)
+        self.stateChanged.emit("link-lost")
+        if self.app_log is not None:
+            try:
+                self.app_log.log("CONN_ERR", tr("w.grace_link_lost"))
+            except Exception:
+                pass
+        if not self.autoconnect:
+            return False
+        grace = max(0.1, float(self.grace_seconds))
+        delay = max(0.05, float(self.reconnect_delay))
+        while self._running:
+            time.sleep(min(delay, 1.0))
+            if not self._running:
+                return False
+            try:
+                if ecu.wake_and_init(attempts=1):
+                    self._link_up = True
+                    self.linkUp.emit(True)
+                    self.stateChanged.emit("connected")
+                    self.messageLogged.emit(tr("st.grace_resumed"))
+                    if self.app_log is not None:
+                        try:
+                            self.app_log.log("CONN", tr("st.grace_resumed"))
+                        except Exception:
+                            pass
+                    return True
+            except Exception:
+                pass
+            if time.monotonic() - last_ok >= grace:
+                self.messageLogged.emit(tr("w.grace_lost", sec=int(grace)))
+                if self.app_log is not None:
+                    try:
+                        self.app_log.log(
+                            "CONN_ERR",
+                            f"Brak danych z ECU ponad {int(grace)} s - auto-rozłączenie",
+                        )
+                    except Exception:
+                        pass
+                # grace expired: save/close the session, supervisor reconnects
+                self._stop_recording()
+                self.stateChanged.emit("waiting")
+                return False
+        return False
 
     def _handle_command(self, ecu: HondaECU, command: str) -> None:
         try:

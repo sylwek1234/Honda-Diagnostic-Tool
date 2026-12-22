@@ -23,8 +23,6 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
@@ -44,13 +42,22 @@ try:
 except ImportError:  # pragma: no cover
     HAS_PYQTGRAPH = False
 
-from ..core import updater
+from ..core import app_log, full_log, live_cells, prefs, updater
 from ..core.dtc_db import describe, load_descriptions
 from .. import i18n
 from ..i18n import tr
 from .. import __app_name__, __author__, __email__, __license__, __version__
-from .update_worker import UpdateCheckThread, UpdateDownloadThread
+from .about_dialog import AboutDialog
+from .app_log_dialog import AppLogDialog
+from .history_dialog import HistoryPanel
+from .settings_dialog import SettingsDialog
+from .summary_dialog import SummaryDialog
+from .theme import apply_theme
+from .updates_dialog import UpdatesDialog
 from .worker import EcuWorker
+
+# decoded sample key -> live cell key (for formatting dashboard tiles)
+SAMPLE_TO_CELL = {v: k for k, v in live_cells.SAMPLE_KEYS.items()}
 
 # Dashboard tiles at explicit grid positions (row, col):
 #  - injector directly below throttle
@@ -70,23 +77,32 @@ DASH_TILES = [
     ("speed_kmh",    "dash.speed",                "km/h",      1,   3),
 ]
 
-CH2_CHANNELS = (
-    ("ect_c", "dash.ect"),
-    ("throttle_pct", "dash.tps"),
-    ("iat_c", "dash.iat"),
-    ("map_mbar", "MAP"),
-    ("battery_v", "dash.battery"),
+# All live-chart metrics (same 10 as Android LiveCells ORDER).
+CHART_CHANNELS = (
+    ("rpm", "dash.rpm"),
     ("speed_kmh", "dash.speed"),
+    ("throttle_pct", "dash.tps"),
+    ("map_mbar", "live.map"),
     ("injector_ms", "dash.injector"),
     ("ignition_deg", "dash.ignition"),
+    ("ect_c", "dash.ect"),
+    ("iat_c", "dash.iat"),
+    ("battery_v", "dash.battery"),
     ("fuel_lh", "dash.fuel_lh"),
 )
+CHART_LABELS = dict(CHART_CHANNELS)
+CHART_KEYS = tuple(k for k, _ in CHART_CHANNELS)
+# right-axis selector list (all metrics except RPM, which used to be fixed left)
+CH2_CHANNELS = tuple((k, lk) for k, lk in CHART_CHANNELS if k != "rpm")
 CH2_UNITS = {
+    "rpm": "obr/min",
     "ect_c": "°C", "throttle_pct": "%", "iat_c": "°C", "map_mbar": "mBar",
     "battery_v": "V", "speed_kmh": "km/h", "injector_ms": "ms",
     "ignition_deg": "°", "fuel_lh": "L/h",
 }
+CHART_UNITS = CH2_UNITS
 CH2_YRANGE = {
+    "rpm": (0, 13000),
     "ect_c": (0, 110),   # temperatura plynu: fizyczny zakres
     "iat_c": (0, 50),    # temperatura dolotu
     "battery_v": (10.5, 15.5),  # napiecie instalacji
@@ -94,17 +110,24 @@ CH2_YRANGE = {
     "map_mbar": (0, 1000),   # wolnossacy V4: atmosfera ~1013 mBar = max
 }
 CH2_TICKS = {
+    # obroty: etykiety w tysiacach
+    "rpm": [[(v, str(v // 1000)) for v in range(0, 13001, 1000)]],
     # przepustnica: stala podzialka co 10% (lista poziomow [[...]]!)
     "throttle_pct": [[(v, str(v)) for v in range(0, 101, 10)]],
     # MAP: co 100 mBar
     "map_mbar": [[(v, str(v)) for v in range(0, 1001, 100)]],
 }
 CH2_SMOOTH = {
+    "rpm": 3,      # lekkie wygladzenie obrotow (szum faz)
     "ect_c": 15,   # kwantyzacja 1 C — wygladzenie ~3-6 s
     "iat_c": 15,
 }
-RPM_SMOOTH = 3     # lekkie wygladzenie obrotow (szum faz)
+RPM_SMOOTH = 3     # alias
 LOG_LIMIT = 4000
+
+
+def _smooth_for(key: str) -> int:
+    return CH2_SMOOTH.get(key, 5)
 
 
 class MainWindow(QMainWindow):
@@ -112,14 +135,25 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(f"{__app_name__} v{__version__}")
         self.resize(1150, 780)
+        self._prefs = prefs.load()
+        apply_theme(bool(self._prefs.get("dark_theme", False)))
         self._worker: EcuWorker | None = None
+        self._dtc_read_ever = False
+        self._dtc_codes: list[int] = []
+        self._dtc_last_ts = ""
         self._staged_bin: str | None = None
         self._sim_mode = sim_mode
         self._factory = transport_factory
         self._live_buf = deque(maxlen=6000)   # probki live do przewijania wykresu
         self._chart_follow = True             # podazaj za koncem (LIVE)
         self._paused = False                  # pauza ekranu (zapis dziala)
-        self._ch2_key = "ect_c"               # kanal prawej osi
+        self._view_end: int | None = None     # None = podazaj za buforem
+        left_pref = self._prefs.get("chart_left_metric", "rpm")
+        right_pref = self._prefs.get("chart_right_metric", "ect_c")
+        self._ch1_key = left_pref if left_pref in CHART_KEYS else "rpm"
+        if right_pref not in CHART_KEYS:
+            right_pref = "ect_c"
+        self._ch2_key = right_pref          # kanal prawej osi
         self._chart_window = 150              # szerokosc okna wykresu (probki)
         self._replay_rpm = []
         self._replay_ect = []
@@ -130,14 +164,14 @@ class MainWindow(QMainWindow):
         self._replay_timer: QTimer | None = None
         self._replay_paused = False
         # self-update state
-        self._upd_check_thread = None
-        self._upd_dl_thread = None
-        self._upd_progress = None
-        self._upd_info = None
-        self._upd_manual = False
+        self._updates_dlg: UpdatesDialog | None = None
 
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
         self._db_path = str(Path(base) / "HVFR" / "sessions.db")
+        # diagnostic logger (global app_debug.log + per-session comm logs)
+        self._app_log = app_log.app_log
+        self._app_log.set_context(install_id=prefs.install_id(), version=__version__)
+        self._app_log.init(full_log.logs_dir(self._db_path))
 
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -223,7 +257,8 @@ class MainWindow(QMainWindow):
 
     def _chart_tick(self) -> None:
         """Płynny przesuw wykresu na żywo (time-based scope)."""
-        if not self._chart_follow or self._paused or self._replay_sid is not None:
+        if (not self._chart_follow or self._paused or self._view_end is not None
+                or self._replay_sid is not None):
             return
         if not self._live_buf or self.plot is None:
             return
@@ -234,6 +269,18 @@ class MainWindow(QMainWindow):
         self.msg_label.setText("")
 
     def _build_menu(self) -> None:
+        program_menu = self.menuBar().addMenu(tr("menu.program"))
+        settings_action = QAction(tr("menu.settings"), self)
+        settings_action.triggered.connect(self._open_settings)
+        program_menu.addAction(settings_action)
+        applog_action = QAction(tr("menu.app_log"), self)
+        applog_action.triggered.connect(lambda: self._open_app_log())
+        program_menu.addAction(applog_action)
+        program_menu.addSeparator()
+        about_action = QAction(tr("menu.about"), self)
+        about_action.triggered.connect(self._show_about)
+        program_menu.addAction(about_action)
+
         upd_menu = self.menuBar().addMenu(tr("menu.updates"))
         check_action = QAction(tr("menu.check_updates"), self)
         check_action.triggered.connect(lambda: self._check_updates(manual=True))
@@ -243,11 +290,6 @@ class MainWindow(QMainWindow):
         self._auto_upd_action.setChecked(updater.get_auto_update())
         self._auto_upd_action.toggled.connect(updater.set_auto_update)
         upd_menu.addAction(self._auto_upd_action)
-
-        help_menu = self.menuBar().addMenu(tr("menu.help"))
-        about_action = QAction(tr("menu.about"), self)
-        about_action.triggered.connect(self._show_about)
-        help_menu.addAction(about_action)
 
         lang_menu = self.menuBar().addMenu(tr("menu.language"))
         self._lang_actions: dict[str, QAction] = {}
@@ -260,27 +302,69 @@ class MainWindow(QMainWindow):
             self._lang_actions[code] = act
 
     def _change_language(self, code: str) -> None:
-        """Save the choice and offer an immediate restart (menus rebuild on start)."""
+        """Live language switch (like Android): the choice applies at once in a
+        fresh window of the same process — no restart, no question dialog."""
         if code == i18n.get_language():
             return
         i18n.set_language(code)
         i18n.save_language(code)
+        try:
+            self._app_log.log("LANG", f"Język/Language: {code}")
+        except Exception:
+            pass
         for lang_code, act in self._lang_actions.items():
             act.setChecked(lang_code == code)
-        answer = self._ask(tr("menu.language"), tr("restart.question"))
-        if answer:
-            from .app import RESTART_EXIT_CODE
-            self.close()
-            QApplication.instance().exit(RESTART_EXIT_CODE)
+        QTimer.singleShot(0, self._reopen_in_new_language)
+
+    def _reopen_in_new_language(self) -> None:
+        """Replace this window with a freshly built one (same process, no restart)."""
+        app = QApplication.instance()
+        if app is None:
+            return
+        sim_mode = self._sim_mode
+        try:
+            from .app import _apply_window_icon
+            new_window = MainWindow(
+                transport_factory=self._factory, sim_mode=sim_mode
+            )
+            _apply_window_icon(new_window)
+            app._hvfr_window = new_window  # keep the Python wrapper alive
+            new_window.show()
+        except Exception as exc:  # pragma: no cover - defensive
+            self._log(tr("common.error", err=exc))
+            return
+        # close the old window only after the new one is visible (keeps the
+        # event loop alive even with quitOnLastWindowClosed enabled)
+        self.close()
+        self.deleteLater()
 
     def _show_about(self) -> None:
-        self._msg(QMessageBox.Information, tr("about.title", name=__app_name__),
-            tr(
-                "about.text",
-                name=__app_name__, version=__version__,
-                author=__author__, email=__email__,
-            ),
-        )
+        AboutDialog(prefs.install_id(), self).exec()
+
+    def _open_settings(self) -> None:
+        self._prefs = prefs.load()
+        dlg = SettingsDialog(self._prefs, self._on_pref_changed, self)
+        dlg.exec()
+        self._prefs = prefs.load()
+
+    def _on_pref_changed(self, key: str, value) -> None:
+        """Settings dialog hook: apply + persist a preference immediately."""
+        self._prefs[key] = value
+        self._prefs = prefs.update(**self._prefs)
+        if key == "dark_theme":
+            apply_theme(bool(value))
+        elif key == "echo_mode":
+            self.echo_check.blockSignals(True)
+            self.echo_check.setChecked(bool(value))
+            self.echo_check.blockSignals(False)
+        elif key == "live_cells":
+            self._rebuild_tiles()
+            if self._replay_samples:
+                self._replay_show(self._replay_idx)
+            elif self._live_buf:
+                self._set_tiles(self._live_buf[-1])
+                if self.samples_label is not None:
+                    self.samples_label.setText(str(len(self._live_buf)))
 
     # -- self-update -------------------------------------------------------
     def _schedule_auto_update_check(self) -> None:
@@ -299,111 +383,55 @@ class MainWindow(QMainWindow):
             return False
 
     def _check_updates(self, manual: bool = True) -> None:
-        if self._thread_running(self._upd_check_thread):
-            return
-        self._upd_manual = manual
+        """Manual check opens the Updates window; the startup check is silent
+        and opens the window only when a newer (not skipped) version exists."""
         if manual:
-            self._flash_status(tr("upd.checking"), 20000)
-        thread = UpdateCheckThread(updater.manifest_url(), __version__, self)
-        thread.found.connect(self._on_update_found)
-        thread.failed.connect(self._on_update_check_failed)
-        thread.finished.connect(thread.deleteLater)
-        thread.finished.connect(lambda: setattr(self, "_upd_check_thread", None))
-        self._upd_check_thread = thread
-        thread.start()
-
-    def _on_update_check_failed(self, err: str) -> None:
-        if self._upd_manual:
-            self._msg(QMessageBox.Warning, tr("upd.title"), tr("upd.check_failed", err=err))
-
-    def _on_update_found(self, info) -> None:
-        if info is None:
-            if self._upd_manual:
-                self._msg(QMessageBox.Information, tr("upd.title"),
-                          tr("upd.latest", version=__version__))
-            return
-        if not self._upd_manual and updater.get_skipped_version() == info.version:
-            return
-        self._upd_info = info
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Information)
-        box.setWindowTitle(tr("upd.title"))
-        box.setText(tr("upd.available", new=info.version, current=__version__))
-        notes = info.notes()
-        box.setInformativeText(tr("upd.notes", notes=notes) if notes else tr("upd.no_notes"))
-        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        now_btn = box.addButton(tr("upd.now"), QMessageBox.AcceptRole)
-        box.addButton(tr("upd.later"), QMessageBox.RejectRole)
-        skip_btn = box.addButton(tr("upd.skip"), QMessageBox.DestructiveRole)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is skip_btn:
-            updater.set_skipped_version(info.version)
-        elif clicked is now_btn:
-            self._download_update(info)
-
-    def _download_update(self, info) -> None:
-        self._upd_info = info
-        dlg = QProgressDialog(tr("upd.downloading"), tr("upd.cancel"), 0, 100, self)
-        dlg.setWindowTitle(tr("upd.title"))
-        dlg.setWindowModality(Qt.WindowModal)
-        dlg.setMinimumDuration(0)
-        dlg.setAutoClose(False)
-        dlg.setAutoReset(False)
-        dlg.setValue(0)
-        thread = UpdateDownloadThread(info, self)
-        dlg.canceled.connect(thread.cancel)
-        thread.progressed.connect(lambda done, total: self._on_download_progress(dlg, done, total))
-        thread.done.connect(self._on_download_done)
-        thread.failed.connect(self._on_download_failed)
-        thread.cancelled.connect(self._on_download_cancelled)
-        thread.finished.connect(dlg.close)
-        thread.finished.connect(thread.deleteLater)
-        thread.finished.connect(lambda: setattr(self, "_upd_dl_thread", None))
-        self._upd_progress = dlg
-        self._upd_dl_thread = thread
-        dlg.show()
-        thread.start()
-
-    def _on_download_progress(self, dlg, done: int, total: int) -> None:
-        if total > 0:
-            dlg.setMaximum(total)
-            dlg.setValue(done)
-            dlg.setLabelText(
-                tr("upd.downloading")
-                + f"\n{done / 1048576:.1f} / {total / 1048576:.1f} MB"
-            )
+            self._show_updates(auto_check=True)
         else:
-            dlg.setMaximum(0)
+            self._ensure_updates_dialog().check(silent=True, open_on_found=True)
 
-    def _on_download_done(self, path: str) -> None:
-        if self._upd_progress is not None:
-            self._upd_progress.close()
-        version = self._upd_info.version if self._upd_info else "?"
-        if not updater.is_frozen():
-            self._msg(QMessageBox.Information, tr("upd.title"),
-                      tr("upd.dev_mode", path=path))
-            return
-        if not self._ask(tr("upd.title"), tr("upd.ready", version=version)):
-            return
-        try:
-            updater.install_and_restart(Path(path))
-        except Exception as exc:
-            self._msg(QMessageBox.Warning, tr("upd.title"),
-                      tr("upd.install_failed", err=exc))
-            return
-        self._flash_status(tr("upd.installing"), 60000)
-        QApplication.instance().quit()
+    def _ensure_updates_dialog(self) -> UpdatesDialog:
+        if self._updates_dlg is None:
+            self._updates_dlg = UpdatesDialog(self, logger=self._app_log)
+        return self._updates_dlg
 
-    def _on_download_failed(self, err: str) -> None:
-        if self._upd_progress is not None:
-            self._upd_progress.close()
-        self._msg(QMessageBox.Warning, tr("upd.title"), tr("upd.download_failed", err=err))
+    def _show_updates(self, auto_check: bool = True) -> None:
+        dlg = self._ensure_updates_dialog()
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        if auto_check:
+            dlg.check(silent=False)
 
-    def _on_download_cancelled(self) -> None:
-        if self._upd_progress is not None:
-            self._upd_progress.close()
-        self._flash_status(tr("upd.cancelled"), 5000)
+    def _open_app_log(self, session_id: int | None = None,
+                      fallback_text: str | None = None) -> None:
+        """Open the diagnostic log (whole app or one session's comm log).
+
+        For older sessions without ``session_<id>.comm.log`` the global log is
+        filtered by the session's start/end timestamps (Android SessionLog).
+        """
+        if session_id is not None and fallback_text is None:
+            try:
+                direct = self._app_log.get_session_log(session_id)
+                comm = self._app_log.session_log_file(session_id)
+                has_file = comm is not None and comm.exists()
+                if direct is None and not has_file:
+                    from ..core.storage import SessionStore
+                    store = SessionStore(self._db_path)
+                    meta = store.get_session(session_id)
+                    store.close()
+                    if meta is not None:
+                        text = app_log.filter_by_range(
+                            self._app_log.get_disk_log(),
+                            meta.get("started") or "",
+                            meta.get("ended"),
+                        )
+                        fallback_text = text or None
+            except Exception:
+                fallback_text = None
+        AppLogDialog(
+            self._app_log, session_id, self, fallback_text=fallback_text
+        ).exec()
 
     def _fit_window_to_screen(self) -> None:
         """Never taller/wider than ~92% of the available screen (small laptops)."""
@@ -417,7 +445,7 @@ class MainWindow(QMainWindow):
         self.resize(min(1150, int(geo.width() * 0.92)), min(680, int(geo.height() * 0.90)))
 
     def _on_tab_changed(self, index: int) -> None:
-        """Auto-refresh the History list when entering its tab."""
+        """Entering the History tab refreshes the session history panel."""
         if index == getattr(self, "_hist_tab_index", -1):
             self._refresh_history()
 
@@ -437,8 +465,9 @@ class MainWindow(QMainWindow):
         row.addWidget(self.refresh_btn)
 
         self.echo_check = QCheckBox(tr("conn.echo"))
-        self.echo_check.setChecked(True)
+        self.echo_check.setChecked(bool(self._prefs.get("echo_mode", True)))
         self.echo_check.setToolTip(tr("conn.echo_tip"))
+        self.echo_check.toggled.connect(self._on_echo_toggled)
         row.addWidget(self.echo_check)
 
         self.connect_btn = QPushButton(tr("conn.connect"))
@@ -465,6 +494,8 @@ class MainWindow(QMainWindow):
         self.dtc_clear_btn.clicked.connect(self._confirm_clear_dtc)
         self.dtc_save_btn = QPushButton(tr("dtc.save_btn"))
         self.dtc_save_btn.clicked.connect(self._save_dtc_log)
+        self.dtc_share_btn = QPushButton(tr("dtc.share_btn"))
+        self.dtc_share_btn.clicked.connect(self._share_dtc_report)
         self.dtc_clear_journal_btn = QPushButton(tr("dtc.clear_journal_btn"))
         self.dtc_clear_journal_btn.clicked.connect(
             lambda: self.dtc_log_view.clear()
@@ -472,6 +503,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.dtc_read_btn)
         row.addWidget(self.dtc_clear_btn)
         row.addWidget(self.dtc_save_btn)
+        row.addWidget(self.dtc_share_btn)
         row.addWidget(self.dtc_clear_journal_btn)
         vbox.addWidget(box)
         cap = QLabel(tr("dtc.journal_caption"))
@@ -521,6 +553,54 @@ class MainWindow(QMainWindow):
             return
         self._log(tr("dtc.saved_log", path=path))
         self._msg(QMessageBox.Information, "DTC", tr("common.saved", path=path))
+
+    def _dtc_report_text(self) -> str:
+        """Human-readable DTC report (Android "Udostępnij DTC" text)."""
+        lines = [
+            tr("dtc.report_header", name=__app_name__, version=__version__),
+            tr("common.generated", ts=time.strftime("%Y-%m-%d %H:%M:%S")),
+            "-" * 60,
+        ]
+        if not self._dtc_read_ever:
+            lines.append(tr("dtc.report_never"))
+        elif not self._dtc_codes:
+            lines.append(tr("dtc.report_last_read", ts=self._dtc_last_ts))
+            lines.append(tr("dtc.report_none"))
+        else:
+            lines.append(tr("dtc.report_last_read", ts=self._dtc_last_ts))
+            lines.append(tr("dtc.report_codes", n=len(self._dtc_codes)))
+            for code in self._dtc_codes:
+                lines.append("  " + describe(int(code), self._dtc_desc))
+        return "\n".join(lines) + "\n"
+
+    def _share_dtc_report(self) -> None:
+        """Save the DTC report as .txt and copy it to the clipboard."""
+        text = self._dtc_report_text()
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(text)
+        stamp = time.strftime("%Y%m%d_%H%M")
+        path, _filter = QFileDialog.getSaveFileName(
+            self, tr("dtc.report_dialog"), f"C:/HVFR/dtc_raport_{stamp}.txt",
+            "Tekst (*.txt)",
+        )
+        if not path:
+            self._flash_status(tr("dtc.report_copied"))
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        except Exception as exc:
+            self._msg(QMessageBox.Warning, tr("dtc.report_title"),
+                      tr("common.save_error", err=exc))
+            return
+        self._log(tr("dtc.report_saved", path=path).replace("\n", " "))
+        self._msg(QMessageBox.Information, tr("dtc.report_title"),
+                  tr("dtc.report_saved", path=path))
+
+    def _on_echo_toggled(self, checked: bool) -> None:
+        self._prefs["echo_mode"] = bool(checked)
+        self._prefs = prefs.update(**self._prefs)
 
     def _build_rom_tab(self) -> QWidget:
         panel = QWidget()
@@ -778,45 +858,40 @@ class MainWindow(QMainWindow):
         grid = QVBoxLayout(panel)
 
         box = QGroupBox(tr("dash.box"))
-        cards = QGridLayout(box)
+        self._tiles_grid = QGridLayout(box)
         self.value_labels: dict[str, QLabel] = {}
-        for key, label, unit, row_i, col_i in DASH_TILES:
-            name = QLabel(f"{tr(label)}:")
-            value = QLabel("—")
-            value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            value.setStyleSheet("font-weight: bold; font-size: 14pt;")
-            unit_lbl = QLabel(tr("unit.rpm") if key == "rpm" else unit)
-            cards.addWidget(name, row_i, col_i * 3)
-            cards.addWidget(value, row_i, col_i * 3 + 1)
-            cards.addWidget(unit_lbl, row_i, col_i * 3 + 2)
-            self.value_labels[key] = value
+        self.samples_label: QLabel | None = None
+        self._rebuild_tiles()
         grid.addWidget(box)
 
         if HAS_PYQTGRAPH:
             pg.setConfigOptions(antialias=True)
-            self.plot = pg.PlotWidget(title=tr("plot.title_dyn", w=self._chart_window))
-            self.plot.addLegend()
-            self.plot.setLabel("left", "RPM")
+            # black plot background like the Android live chart
+            self.plot = pg.PlotWidget(
+                title=tr("plot.title_dyn", w=self._chart_window), background="k"
+            )
+            try:
+                self.plot.addLegend(labelTextColor="#ddd")
+            except Exception:
+                self.plot.addLegend()
             self.plot.setLabel("bottom", tr("plot.sample"))
-            self.rpm_curve = self.plot.plot(pen=pg.mkPen("#d33", width=2), name="RPM")
-
-            # second Y axis for ECT (pyqtgraph dual-viewbox recipe)
-            self.ect_view = pg.ViewBox()
             pi = self.plot.getPlotItem()
+            for _ax_name in ("left", "bottom", "right"):
+                _ax = pi.getAxis(_ax_name)
+                _ax.setPen(pg.mkPen("#888"))
+                _ax.setTextPen(pg.mkPen("#ddd"))
+            self.rpm_curve = self.plot.plot(pen=pg.mkPen("#ff453a", width=2))
+            self.ch1_curve = self.rpm_curve
+
+            # second Y axis (pyqtgraph dual-viewbox recipe)
+            self.ect_view = pg.ViewBox()
             pi.showAxis("right")  # right axis is hidden by default in PlotItem
             self.plot.scene().addItem(self.ect_view)
-            axis_ect = pi.getAxis("right")
-            axis_ect.linkToView(self.ect_view)
-            axis_left = self.plot.getPlotItem().getAxis("left")
-            axis_left.setTicks(
-                [[(v, str(v // 1000)) for v in range(0, 13001, 1000)]]
-            )
-            axis_left.setLabel(tr("chart.rpm_axis"))
-            axis_ect.setLabel("ECT °C")
-            self._axis_right = axis_ect
-            self.ect_view.setYRange(0, 110, padding=0)
+            axis_right = pi.getAxis("right")
+            axis_right.linkToView(self.ect_view)
+            self._axis_right = axis_right
             self.ect_view.setXLink(pi.vb)
-            self.ch2_curve = pg.PlotCurveItem(pen=pg.mkPen("#36c", width=2))
+            self.ch2_curve = pg.PlotCurveItem(pen=pg.mkPen("#0a84ff", width=2))
 
             def _update_views():
                 self.ect_view.setGeometry(pi.vb.sceneBoundingRect())
@@ -825,17 +900,14 @@ class MainWindow(QMainWindow):
             pi.vb.sigResized.connect(_update_views)
             _update_views()
             self.ect_view.addItem(self.ch2_curve)
-            # curves in the second ViewBox are not auto-registered in the legend
-            if pi.legend is not None:
-                pi.legend.addItem(self.ch2_curve, "ECT °C")
 
             crow = QHBoxLayout()
-            crow.addWidget(QLabel(tr("chart.ch2_label")))
-            self.ch2_combo = QComboBox()
-            for key, label_key in CH2_CHANNELS:
-                self.ch2_combo.addItem(tr(label_key), userData=key)
-            self.ch2_combo.currentIndexChanged.connect(self._on_ch2_changed)
-            crow.addWidget(self.ch2_combo)
+            crow.addWidget(QLabel(tr("chart.ch1_label")))
+            self.ch1_combo = QComboBox()
+            for key, label_key in CHART_CHANNELS:
+                self.ch1_combo.addItem(tr(label_key), userData=key)
+            self.ch1_combo.setCurrentIndex(max(0, self.ch1_combo.findData(self._ch1_key)))
+            crow.addWidget(self.ch1_combo)
             crow.addWidget(QLabel(tr("chart.window_label")))
             self.window_combo = QComboBox()
             for wv in (50, 100, 150, 300, 600):
@@ -844,36 +916,74 @@ class MainWindow(QMainWindow):
             self.window_combo.currentIndexChanged.connect(self._on_window_changed)
             crow.addWidget(self.window_combo)
             crow.addStretch(1)
+            # right-axis selector sits on the RIGHT edge of the chart, aligned
+            # with the right axis it controls (Android legend layout)
+            crow.addWidget(QLabel(tr("chart.ch2_label")))
+            self.ch2_combo = QComboBox()
+            for key, label_key in CHART_CHANNELS:
+                self.ch2_combo.addItem(tr(label_key), userData=key)
+            self.ch2_combo.setCurrentIndex(max(0, self.ch2_combo.findData(self._ch2_key)))
+            crow.addWidget(self.ch2_combo)
             grid.addLayout(crow)
+            self._apply_axis("left", self._ch1_key)
+            self._apply_axis("right", self._ch2_key)
+            self._update_legend()
+            self.ch1_combo.currentIndexChanged.connect(self._on_ch1_changed)
+            self.ch2_combo.currentIndexChanged.connect(self._on_ch2_changed)
 
             grid.addWidget(self.plot, 1)
             self.plot.setMinimumHeight(300)
 
-            lrow = QHBoxLayout()
+            # live controls bar (hidden during replay - the replay bar replaces
+            # it). Like Android there are NO frame-step arrows in live mode.
+            self.live_bar = QWidget()
+            lrow = QHBoxLayout(self.live_bar)
+            lrow.setContentsMargins(0, 0, 0, 0)
+            lrow.addWidget(QLabel(tr("chart.buffer_label")))
             self.live_scroll = QScrollBar(Qt.Horizontal)
+            self._flatten_scrollbar(self.live_scroll)
             self.live_scroll.setEnabled(False)
             self.live_scroll.setRange(0, 0)
             self.live_scroll.valueChanged.connect(self._on_live_scroll)
             lrow.addWidget(self.live_scroll, 1)
+            self.live_pause_btn = QPushButton(tr("chart.pause_btn"))
+            self.live_pause_btn.setToolTip(tr("chart.pause_tip"))
+            self.live_pause_btn.clicked.connect(self._toggle_live_pause)
+            lrow.addWidget(self.live_pause_btn)
             self.live_btn = QPushButton(tr("chart.live_btn"))
             self.live_btn.setEnabled(False)
             self.live_btn.clicked.connect(self._return_to_live)
             lrow.addWidget(self.live_btn)
-            grid.addLayout(lrow)
+            grid.addWidget(self.live_bar)
         else:
             self.plot = None
             grid.addWidget(QLabel(tr("dash.no_pyqtgraph")))
 
-        # replay controls: seek bar + pause/resume + end (shown during replay)
+        # replay controls (shown during replay; replaces the live bar):
+        # [◀ step] [seek bar] [▶ step] [⏸ Pauza / ▶ Wznów] [⏹ Zakończ]
+        # The native scroll-bar arrow buttons are hidden; the big step arrows
+        # sit right at the two ends of the seek bar and - like Android - are
+        # visible ONLY while replay is paused (or after it reaches the end).
         self.replay_bar = QWidget()
         rrow = QHBoxLayout(self.replay_bar)
         rrow.setContentsMargins(0, 0, 0, 0)
+        self.replay_prev_btn = QPushButton(tr("chart.step_prev"))
+        self.replay_prev_btn.setToolTip(tr("chart.step_prev_tip"))
+        self._style_step_button(self.replay_prev_btn)
+        self.replay_prev_btn.clicked.connect(lambda: self._replay_step(-1))
+        rrow.addWidget(self.replay_prev_btn)
         self.replay_scroll = QScrollBar(Qt.Horizontal)
+        self._flatten_scrollbar(self.replay_scroll)
         self.replay_scroll.setEnabled(False)
         self.replay_bar.setVisible(False)
         self.replay_scroll.setRange(0, 0)
         self.replay_scroll.valueChanged.connect(self._replay_seek)
         rrow.addWidget(self.replay_scroll, 1)
+        self.replay_next_btn = QPushButton(tr("chart.step_next"))
+        self.replay_next_btn.setToolTip(tr("chart.step_next_tip"))
+        self._style_step_button(self.replay_next_btn)
+        self.replay_next_btn.clicked.connect(lambda: self._replay_step(1))
+        rrow.addWidget(self.replay_next_btn)
         self.replay_pause_btn = QPushButton(tr("replay.pause"))
         self.replay_pause_btn.setEnabled(False)
         self.replay_pause_btn.clicked.connect(self._replay_pause_resume)
@@ -882,9 +992,78 @@ class MainWindow(QMainWindow):
         self.replay_stop_btn.setEnabled(False)
         self.replay_stop_btn.clicked.connect(self._replay_stop)
         rrow.addWidget(self.replay_stop_btn)
+        self._set_replay_steps_visible(False)
         grid.addWidget(self.replay_bar)
         self.replay_bar.setVisible(False)
         return panel
+
+    @staticmethod
+    def _style_step_button(btn: QPushButton) -> None:
+        """Frame-step buttons (◀ ▶) at the ends of the seek bar."""
+        btn.setFixedSize(46, 32)
+        btn.setStyleSheet(
+            "QPushButton { font-size: 12pt; font-weight: bold; padding: 0px 6px; }"
+        )
+
+    @staticmethod
+    def _flatten_scrollbar(sb: QScrollBar) -> None:
+        """Hide the native scroll-bar arrow buttons (sub-line / add-line).
+
+        Without this the bar shows tiny built-in arrows at both ends next to
+        our own frame-step arrows. The style keeps a clean rounded track with
+        a visible handle only.
+        """
+        sb.setStyleSheet(
+            "QScrollBar:horizontal { height: 18px; margin: 0px; border: none;"
+            " background: #2a2a2a; border-radius: 6px; }"
+            "QScrollBar::handle:horizontal { background: #0a84ff;"
+            " min-width: 28px; border-radius: 6px; }"
+            "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {"
+            " width: 0px; height: 0px; border: none; background: none; }"
+            "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {"
+            " background: none; }"
+        )
+
+    def _set_replay_steps_visible(self, visible: bool) -> None:
+        """Show/hide replay frame-step arrows (only while paused, like Android)."""
+        for btn in (self.replay_prev_btn, self.replay_next_btn):
+            btn.setVisible(bool(visible))
+            btn.setEnabled(bool(visible))
+
+    def _rebuild_tiles(self) -> None:
+        """(Re)build the dashboard value tiles from the selected live cells
+        (max 8). The "Próbki" counter is always shown after them."""
+        while self._tiles_grid.count():
+            item = self._tiles_grid.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.value_labels = {}
+        self.samples_label = None
+        keys = live_cells.enabled(self._prefs.get("live_cells", live_cells.DEFAULT))
+        for i, key in enumerate(keys):
+            row_i, col_i = divmod(i, 3)
+            name = QLabel(f"{tr(live_cells.label_key(key))}:")
+            value = QLabel(live_cells.DASH)
+            value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            value.setStyleSheet("font-weight: bold; font-size: 14pt;")
+            unit_text = live_cells.UNITS.get(key, "")
+            if key == "rpm":
+                unit_text = tr("unit.rpm")
+            unit_lbl = QLabel(unit_text)
+            self._tiles_grid.addWidget(name, row_i, col_i * 3)
+            self._tiles_grid.addWidget(value, row_i, col_i * 3 + 1)
+            self._tiles_grid.addWidget(unit_lbl, row_i, col_i * 3 + 2)
+            self.value_labels[live_cells.SAMPLE_KEYS[key]] = value
+        # samples counter: always visible after the selected values
+        i = len(keys)
+        row_i, col_i = divmod(i, 3)
+        name = QLabel(f"{tr('live.samples')}:")
+        self.samples_label = QLabel("0")
+        self.samples_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.samples_label.setStyleSheet("font-weight: bold; font-size: 14pt;")
+        self._tiles_grid.addWidget(name, row_i, col_i * 3)
+        self._tiles_grid.addWidget(self.samples_label, row_i, col_i * 3 + 1)
 
     def _build_scanner_tab(self) -> QWidget:
         panel = QWidget()
@@ -941,26 +1120,26 @@ class MainWindow(QMainWindow):
         self.hist_refresh_btn = QPushButton(tr("conn.refresh"))
         self.hist_refresh_btn.clicked.connect(self._refresh_history)
         row.addWidget(self.hist_refresh_btn)
-        self.hist_export_btn = QPushButton(tr("hist.export_btn"))
-        self.hist_export_btn.clicked.connect(self._export_csv)
-        row.addWidget(self.hist_export_btn)
-        self.hist_import_btn = QPushButton(tr("hist.import_btn"))
-        self.hist_import_btn.clicked.connect(self._import_session)
-        row.addWidget(self.hist_import_btn)
         self.hist_support_btn = QPushButton(tr("hist.support_btn"))
         self.hist_support_btn.clicked.connect(self._export_support_package)
         row.addWidget(self.hist_support_btn)
-        self.hist_play_btn = QPushButton(tr("hist.play"))
-        self.hist_play_btn.clicked.connect(self._replay_start)
-        row.addWidget(self.hist_play_btn)
-        self.hist_stop_btn = QPushButton(tr("hist.stop"))
-        self.hist_stop_btn.setEnabled(False)
-        self.hist_stop_btn.clicked.connect(self._replay_stop)
-        row.addWidget(self.hist_stop_btn)
         row.addStretch(1)
         vbox.addLayout(row)
-        self.hist_list = QListWidget()
-        vbox.addWidget(self.hist_list, 1)
+        # inline session history (same content as the former "Historia sesji"
+        # window, shown directly where the plain session list used to be)
+        self.hist_panel = HistoryPanel(
+            lambda: self._db_path,
+            on_replay=self._hist_replay,
+            on_summary=self._hist_summary,
+            on_open_log=lambda sid: self._open_app_log(sid),
+            on_share_session=self._hist_share_session,
+            on_share_full_log=self._hist_share_full_log,
+            on_delete=self._hist_delete,
+            on_import=self._import_session_file,
+            embedded=True,
+            parent=panel,
+        )
+        vbox.addWidget(self.hist_panel, 1)
         self.hist_db_label = QLabel(tr("hist.db_label", path=self._db_path))
         self.hist_db_label.setStyleSheet("color: gray;")
         vbox.addWidget(self.hist_db_label)
@@ -976,6 +1155,9 @@ class MainWindow(QMainWindow):
         self.log_clear_btn = QPushButton(tr("log.clear_btn"))
         self.log_clear_btn.clicked.connect(lambda: self.log_view.clear())
         row.addWidget(self.log_clear_btn)
+        self.log_diag_btn = QPushButton(tr("log.diag_btn"))
+        self.log_diag_btn.clicked.connect(lambda: self._open_app_log())
+        row.addWidget(self.log_diag_btn)
         row.addStretch(1)
         vbox.addLayout(row)
         self.log_view = QPlainTextEdit()
@@ -1057,10 +1239,13 @@ class MainWindow(QMainWindow):
         worker = EcuWorker(
             transport,
             echo=echo,
-            record=not use_sim,
+            record=not use_sim and bool(self._prefs.get("save_sessions", True)),
             db_path=self._db_path,
             label=label,
             auto_scan=not use_sim,
+            save_logs=bool(self._prefs.get("save_logs", True)),
+            autoconnect=bool(self._prefs.get("autoconnect", True)) and not use_sim,
+            app_log=self._app_log,
         )
         worker.liveUpdated.connect(self._on_live)
         worker.frameLogged.connect(self._on_frame)
@@ -1069,6 +1254,9 @@ class MainWindow(QMainWindow):
         worker.dtcCleared.connect(self._on_dtc_cleared)
         worker.messageLogged.connect(self._log)
         worker.sessionLogged.connect(self._log)
+        worker.fullLogSaved.connect(
+            lambda p: self._log(tr("fulllog.saved_log", path=p))
+        )
         worker.romProgress.connect(self._on_rom_progress)
         worker.romFinished.connect(self._on_rom_finished)
         worker.flashProgress.connect(self._on_flash_progress)
@@ -1171,53 +1359,9 @@ class MainWindow(QMainWindow):
 
     # -- history -----------------------------------------------------------
     def _refresh_history(self) -> None:
-        self.hist_list.clear()
-        try:
-            from ..core.storage import SessionStore
-            store = SessionStore(self._db_path)
-            sessions = store.list_sessions()
-            store.close()
-        except Exception as exc:
-            self._log(tr("hist.db_unavailable", err=exc))
-            return
-        for s in sessions:
-            label = (f"#{s['id']}  {s['started']}  → {s['ended'] or tr('hist.ongoing')}  "
-                     f"[{s['label']}]  {tr('hist.samples', n=s['n_samples'])}"
-                     + (f"  ECM: {s['ecm_id'][:23]}…" if s['ecm_id'] else ""))
-            item = QListWidgetItem(label)
-            item.setData(Qt.UserRole, s["id"])
-            self.hist_list.addItem(item)
-
-    def _export_csv(self) -> None:
-        """Export the selected session to a single .hvfr file."""
-        selected = self.hist_list.currentItem()
-        if selected is None:
-            self._msg(QMessageBox.Information, tr("hist.export_title"), tr("hist.select_session"))
-            return
-        session_id = selected.data(Qt.UserRole)
-        stamp = time.strftime("%Y%m%d_%H%M")
-        default = str(Path.home() / f"hvfr_sesja_{session_id}_{stamp}.hvfr")
-        path, _filter = QFileDialog.getSaveFileName(
-            self, tr("hist.export_dialog"), default, tr("hist.files_filter")
-        )
-        if not path:
-            return
-        try:
-            from ..core.storage import SessionStore
-            store = SessionStore(self._db_path)
-            result = store.export_session_file(session_id, path)
-            store.close()
-        except Exception as exc:
-            self._msg(QMessageBox.Warning, tr("hist.export_title"), tr("common.error", err=exc))
-            return
-        self._log(tr("hist.exported_log", path=path))
-        self._msg(QMessageBox.Information, tr("hist.export_done"),
-            tr(
-                "hist.export_summary",
-                path=result['path'], n=result['samples'],
-                d=result['dtc'], t=result['tables'],
-            ),
-        )
+        """Refresh the inline session history panel (History tab)."""
+        self.hist_panel.refresh()
+        self.hist_db_label.setText(tr("hist.db_label", path=self._db_path))
 
     def _export_support_package(self) -> None:
         """One-click ZIP with everything the author needs to add model support."""
@@ -1244,26 +1388,141 @@ class MainWindow(QMainWindow):
                n=result["samples"], sc=result["scans"], fr=result["frames"]),
         )
 
-    def _import_session(self) -> None:
-        """Import a .hvfr session file as a new replayable session."""
+    def _import_session_file(self) -> str | None:
+        """Import a .hvfr session file; returns the status message (or None)."""
         path, _filter = QFileDialog.getOpenFileName(
             self, tr("hist.import_dialog"), str(Path.home()), tr("hist.files_filter")
         )
         if not path:
-            return
+            return None
         try:
             from ..core.storage import SessionStore
             store = SessionStore(self._db_path)
             result = store.import_session_file(path)
             store.close()
         except Exception as exc:
-            self._msg(QMessageBox.Warning, tr("hist.import_title"), tr("common.error", err=exc))
-            return
+            return tr("hist.imported_fail", err=exc)
         self._refresh_history()
         self._log(tr("hist.imported_log", path=path))
-        self._msg(QMessageBox.Information, tr("hist.import_title"),
-            tr("hist.import_done", sid=result['session_id'], n=result['samples']),
+        try:
+            self._app_log.log("HIST", f"Zaimportowano sesję #{result['session_id']} ({result['samples']} próbek)")
+        except Exception:
+            pass
+        return tr("hist.imported_session", id=result["session_id"], n=result["samples"])
+
+    def _import_session(self) -> None:
+        """Import a .hvfr session file as a new replayable session."""
+        msg = self._import_session_file()
+        if msg:
+            self._msg(QMessageBox.Information, tr("hist.import_title"), msg)
+
+    # -- session history actions (inline panel in the History tab) ----------
+    def _hist_replay(self, sid: int) -> None:
+        if self._worker and self._worker.isRunning():
+            self.hist_panel.set_message(tr("hist.replay_stop_first"), error=True)
+            return
+        self._replay_start(sid)
+
+    def _hist_summary(self, sid: int) -> None:
+        try:
+            from ..core.storage import SessionStore
+            store = SessionStore(self._db_path)
+            meta = store.get_session(sid)
+            samples = store.get_samples(sid) if meta is not None else []
+            store.close()
+        except Exception:
+            meta, samples = None, []
+        if meta is None:
+            self.hist_panel.set_message(tr("hist.load_fail", id=sid), error=True)
+            return
+        SummaryDialog(meta, samples, parent=self).exec()
+
+    def _hist_share_session(self, sid: int) -> str | None:
+        stamp = time.strftime("%Y%m%d_%H%M")
+        default = str(Path.home() / f"hvfr_sesja_{sid}_{stamp}.hvfr")
+        path, _filter = QFileDialog.getSaveFileName(
+            self, tr("hist.share_session_dialog"), default, tr("hist.files_filter")
         )
+        if not path:
+            return None
+        try:
+            from ..core.storage import SessionStore
+            store = SessionStore(self._db_path)
+            store.export_session_file(sid, path)
+            store.close()
+        except Exception as exc:
+            return tr("hist.share_fail", err=exc)
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(path)
+        self._log(tr("hist.exported_log", path=path))
+        try:
+            self._app_log.log("HIST", f"Udostępniono sesję #{sid}: {path}")
+        except Exception:
+            pass
+        return tr("hist.share_session_done", id=sid, path=path)
+
+    def _hist_share_full_log(self, sid: int) -> str | None:
+        try:
+            from ..core.storage import SessionStore
+            store = SessionStore(self._db_path)
+            meta = store.get_session(sid)
+            if meta is None:
+                store.close()
+                return tr("hist.full_log_fail")
+            samples = store.get_samples(sid)
+            events = store.get_dtc_events(sid)
+            store.close()
+            content = full_log.build_full_log(
+                meta, samples, events, app_version=__version__
+            )
+        except Exception:
+            return tr("hist.full_log_fail")
+        stamp = time.strftime("%Y%m%d_%H%M")
+        default = str(Path.home() / f"hvfr_log_{sid}_{stamp}.txt")
+        path, _filter = QFileDialog.getSaveFileName(
+            self, tr("hist.share_full_log_dialog"), default, "Tekst (*.txt)"
+        )
+        if not path:
+            return None
+        try:
+            Path(path).write_text(content, encoding="utf-8")
+        except Exception as exc:
+            return tr("hist.share_fail", err=exc)
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(path)
+        try:
+            self._app_log.log("HIST", f"Pełny log sesji #{sid}: {path}")
+        except Exception:
+            pass
+        return tr("hist.share_full_log_done", id=sid, path=path)
+
+    def _hist_delete(self, sid: int) -> str | None:
+        if self._replay_sid == sid:
+            self._replay_stop()
+        ok = False
+        try:
+            from ..core.storage import SessionStore
+            store = SessionStore(self._db_path)
+            ok = store.delete_session(sid)
+            store.close()
+        except Exception:
+            ok = False
+        if ok:
+            folder = full_log.logs_dir(self._db_path)
+            for name in (full_log.log_file_name(sid),
+                         app_log.session_comm_file_name(sid)):
+                try:
+                    (folder / name).unlink()
+                except OSError:
+                    pass
+        try:
+            self._app_log.log("HIST", f"Usuwanie sesji #{sid}: ok={ok}")
+        except Exception:
+            pass
+        self._refresh_history()
+        return tr("hist.deleted", id=sid) if ok else tr("hist.delete_fail", id=sid)
 
     # -- replay (odtwarzanie zapisanej sesji) ------------------------------
     def _smooth_series(self, vals, window: int = 5) -> list:
@@ -1294,75 +1553,158 @@ class MainWindow(QMainWindow):
             dt = dts[len(dts) // 2] if dts else 0.1  # mediana: odporna na jitter
             dt = max(0.02, min(dt, 2.0))
             xs = [(w - wall_now) / dt for w in walls]
-        rpm = [s.get("rpm", 0) or 0 for s in seg]
+        ch1raw = [s.get(self._ch1_key, 0) or 0 for s in seg]
         ch2raw = [s.get(self._ch2_key, 0) or 0 for s in seg]
-        ch2 = self._smooth_series(ch2raw, CH2_SMOOTH.get(self._ch2_key, 5))
-        rpm_s = self._smooth_series(rpm, RPM_SMOOTH)
+        ch1 = self._smooth_series(ch1raw, _smooth_for(self._ch1_key))
+        ch2 = self._smooth_series(ch2raw, _smooth_for(self._ch2_key))
         if self.plot is not None:
-            self.rpm_curve.setData(xs, rpm_s)
+            self.ch1_curve.setData(xs, ch1)
             self.ch2_curve.setData(xs, ch2)
             # stała skala: liczba próbek wstecz (0 = najnowsza) — w obu trybach
             self.plot.getPlotItem().setXRange(-self._chart_window, 0, padding=0)
             self.plot.getPlotItem().getAxis("bottom").setLabel(tr("chart.samples_axis"))
-            # obroty: stały zakres lewej osi
-            self.plot.getPlotItem().setYRange(0, 13000, padding=0)
+            yr = CH2_YRANGE.get(self._ch1_key)
+            if yr:
+                self.plot.getPlotItem().setYRange(yr[0], yr[1], padding=0)
         self.live_scroll.blockSignals(True)
         self.live_scroll.setRange(0, max(0, len(buf) - self._chart_window))
-        if self._chart_follow:
+        if self._chart_follow and self._view_end is None:
             self.live_scroll.setValue(max(0, len(buf) - self._chart_window))
+        else:
+            self.live_scroll.setValue(max(0, end - self._chart_window))
         self.live_scroll.blockSignals(False)
         self.live_scroll.setEnabled(len(buf) > self._chart_window)
 
     def _on_live_scroll(self, value: int) -> None:
         """User dragged the live scrollbar: show an older window."""
         total = len(self._live_buf)
+        if total == 0:
+            return
         end = min(value + self._chart_window, total)
+        end = max(1, end)
         follow = end >= total
         if follow != self._chart_follow:
             self._chart_follow = follow
             self.live_btn.setEnabled(not follow)
             self._paused = not follow  # ruszenie suwakiem = pauza ekranu
-        if not follow:
-            self._render_chart(end)
-        else:
+            if hasattr(self, "live_pause_btn"):
+                self.live_pause_btn.setText(
+                    tr("chart.resume_btn") if not follow else tr("chart.pause_btn")
+                )
+        if follow:
+            self._view_end = None
             self._render_chart(total)
+        else:
+            self._view_end = end
+            self._render_chart(end)
         # kafelki pokazuja probe, na ktora patrzy wykres
-        if total:
-            self._set_tiles(self._live_buf[end - 1])
+        self._set_tiles(self._live_buf[end - 1])
+        if self.samples_label is not None:
+            self.samples_label.setText(f"{end}/{total}" if not follow else str(total))
 
     def _return_to_live(self) -> None:
         self._paused = False  # LIVE = wznowienie
         self._chart_follow = True
+        self._view_end = None
         self.live_btn.setEnabled(False)
+        if hasattr(self, "live_pause_btn"):
+            self.live_pause_btn.setText(tr("chart.pause_btn"))
         self._render_chart(len(self._live_buf))
-        if self._live_buf and not self._paused:
+        if self._live_buf:
             self._set_tiles(self._live_buf[-1])
+            if self.samples_label is not None:
+                self.samples_label.setText(str(len(self._live_buf)))
 
-    def _on_ch2_changed(self, index: int) -> None:
-        key = self.ch2_combo.itemData(index)
-        if key:
-            self._ch2_key = key
-        label = self.ch2_combo.currentText()
-        unit = CH2_UNITS.get(self._ch2_key, "")
-        if self.plot is not None:
-            axis = self.plot.getPlotItem().getAxis("right")
-            axis.setLabel(f"{label} [{unit}]" if unit else label)
-            yr = CH2_YRANGE.get(self._ch2_key)
+    # -- live chart parity (port of Android LiveCells/ChartCurve) ----------
+    def _toggle_live_pause(self) -> None:
+        """Freeze/resume the live chart; recording keeps running."""
+        if self._replay_sid is not None:
+            self._replay_pause_resume()
+            return
+        if self.plot is None:
+            return
+        if self._paused:
+            self._return_to_live()
+            return
+        self._paused = True
+        self._chart_follow = False
+        self._view_end = len(self._live_buf)
+        self.live_btn.setEnabled(True)
+        self.live_pause_btn.setText(tr("chart.resume_btn"))
+        if self._view_end:
+            self._render_chart(self._view_end)
+
+    def _axis_label(self, key: str) -> str:
+        label = tr(CHART_LABELS.get(key, "dash.rpm"))
+        unit = CHART_UNITS.get(key, "")
+        return f"{label} [{unit}]" if unit else label
+
+    def _apply_axis(self, side: str, key: str) -> None:
+        if self.plot is None:
+            return
+        pi = self.plot.getPlotItem()
+        axis = pi.getAxis("left" if side == "left" else "right")
+        if side == "left" and key == "rpm":
+            axis.setLabel(tr("chart.rpm_axis"))
+        else:
+            axis.setLabel(self._axis_label(key))
+        axis.setTicks(CH2_TICKS.get(key))
+        yr = CH2_YRANGE.get(key)
+        if side == "left":
+            if yr:
+                pi.setYRange(yr[0], yr[1], padding=0)
+            else:
+                pi.vb.enableAutoRange(y=True)
+        else:
             if yr:
                 self.ect_view.setYRange(yr[0], yr[1], padding=0)
             else:
                 self.ect_view.enableAutoRange(y=True)
-            axis.setTicks(CH2_TICKS.get(self._ch2_key))
+
+    def _update_legend(self) -> None:
+        if self.plot is None:
+            return
+        leg = self.plot.getPlotItem().legend
+        if leg is None:
+            return
+        for item in (self.ch1_curve, self.ch2_curve):
             try:
-                leg = self.plot.getPlotItem().legend
-                leg.removeItem(self.ch2_curve)
-                leg.addItem(self.ch2_curve, label)
+                leg.removeItem(item)
             except Exception:
                 pass
+        try:
+            leg.addItem(self.ch1_curve, self._axis_label(self._ch1_key))
+            leg.addItem(self.ch2_curve, self._axis_label(self._ch2_key))
+        except Exception:
+            pass
+
+    def _refresh_chart_view(self) -> None:
         if self._replay_samples:
             self._replay_show(self._replay_idx)
+        elif self._paused and self._view_end is not None:
+            self._render_chart(self._view_end)
         else:
             self._render_chart(len(self._live_buf))
+
+    def _on_ch1_changed(self, index: int) -> None:
+        key = self.ch1_combo.itemData(index)
+        if not key or key == self._ch1_key:
+            return
+        self._ch1_key = str(key)
+        self._prefs = prefs.update(chart_left_metric=self._ch1_key)
+        self._apply_axis("left", self._ch1_key)
+        self._update_legend()
+        self._refresh_chart_view()
+
+    def _on_ch2_changed(self, index: int) -> None:
+        key = self.ch2_combo.itemData(index)
+        if not key:
+            return
+        self._ch2_key = str(key)
+        self._prefs = prefs.update(chart_right_metric=self._ch2_key)
+        self._apply_axis("right", self._ch2_key)
+        self._update_legend()
+        self._refresh_chart_view()
 
     def _on_window_changed(self, index: int) -> None:
         """Chart window size changed (samples)."""
@@ -1383,16 +1725,18 @@ class MainWindow(QMainWindow):
             self.ch2_curve.setData([])
         for lbl in self.value_labels.values():
             lbl.setText("—")
+        if self.samples_label is not None:
+            self.samples_label.setText(str(len(self._live_buf)))
 
-    def _replay_start(self) -> None:
+    def _replay_start(self, session_id: int | None = None) -> None:
         if self._worker and self._worker.isRunning():
             self._msg(QMessageBox.Information, tr("replay.box_title"), tr("replay.disconnect_first"))
             return
-        selected = self.hist_list.currentItem()
-        if selected is None:
+        if session_id is None:
+            session_id = self.hist_panel.selected_sid
+        if session_id is None:
             self._msg(QMessageBox.Information, tr("replay.box_title"), tr("replay.select_session"))
             return
-        session_id = selected.data(Qt.UserRole)
         try:
             from ..core.storage import SessionStore
             store = SessionStore(self._db_path)
@@ -1421,19 +1765,20 @@ class MainWindow(QMainWindow):
         self._replay_timer.setInterval(self._replay_dt)
         self._replay_timer.timeout.connect(self._replay_tick)
         self._replay_timer.start()
-        self.hist_play_btn.setEnabled(False)
-        self.hist_stop_btn.setEnabled(True)
         self._replay_paused = False
         self.replay_pause_btn.setText(tr("replay.pause"))
         self.replay_scroll.blockSignals(True)
         self.replay_scroll.setRange(0, len(samples))
         self.replay_scroll.setValue(0)
         self.replay_scroll.blockSignals(False)
+        if hasattr(self, "live_bar"):
+            self.live_bar.setVisible(False)
         self.replay_bar.setVisible(True)
         self.replay_pause_btn.setVisible(True)
         self.replay_scroll.setEnabled(True)
         self.replay_pause_btn.setEnabled(True)
         self.replay_stop_btn.setEnabled(True)
+        self._set_replay_steps_visible(False)  # playing: arrows hidden
         self.tabs.setCurrentIndex(0)  # dashboard
         self._flash_status(
             tr("replay.status", sid=session_id, idx=0, n=len(samples))
@@ -1463,14 +1808,15 @@ class MainWindow(QMainWindow):
         if self._replay_timer is not None:
             self._replay_timer.stop()
             self._replay_timer = None
-        self.hist_play_btn.setEnabled(True)
-        self.hist_stop_btn.setEnabled(False)
         self._replay_paused = False
         self.replay_pause_btn.setText(tr("replay.pause"))
         self.replay_pause_btn.setEnabled(False)
+        self._set_replay_steps_visible(False)
         self.replay_stop_btn.setEnabled(False)
         self.replay_scroll.setEnabled(False)
         self.replay_bar.setVisible(False)
+        if hasattr(self, "live_bar"):
+            self.live_bar.setVisible(True)
         self.replay_scroll.blockSignals(True)
         self.replay_scroll.setRange(0, 0)
         self.replay_scroll.blockSignals(False)
@@ -1496,8 +1842,7 @@ class MainWindow(QMainWindow):
         self._replay_paused = True
         self.replay_pause_btn.setText(tr("replay.resume"))
         self.replay_pause_btn.setEnabled(True)
-        self.hist_play_btn.setEnabled(True)
-        self.hist_stop_btn.setEnabled(False)
+        self._set_replay_steps_visible(True)  # paused: arrows at bar ends
         self._flash_status(
             tr("replay.finished", n=len(self._replay_samples))
         )
@@ -1510,22 +1855,47 @@ class MainWindow(QMainWindow):
         idx = max(0, min(idx, len(self._replay_samples)))
         self._replay_idx = idx
         if idx:
-            data = self._replay_samples[idx - 1]
-            for key, lbl in self.value_labels.items():
-                value = data.get(key)
-                lbl.setText("—" if value is None else str(value))
+            self._set_tiles(self._replay_samples[idx - 1])
+        if self.samples_label is not None:
+            self.samples_label.setText(f"{idx}/{len(self._replay_samples)}")
         if self.plot is not None:
             window = self._chart_window
             lo = max(0, idx - window)
             seg_samples = self._replay_samples[max(0, idx - window):idx]
-            rpm = [s.get("rpm", 0) or 0 for s in seg_samples]
+            ch1raw = [s.get(self._ch1_key, 0) or 0 for s in seg_samples]
             ch2raw = [s.get(self._ch2_key, 0) or 0 for s in seg_samples]
-            ch2 = self._smooth_series(ch2raw, CH2_SMOOTH.get(self._ch2_key, 5))
-            rpm_s = self._smooth_series(rpm, RPM_SMOOTH)
-            self.rpm_curve.setData(list(range(lo - idx, 0)), rpm_s)
+            ch2 = self._smooth_series(ch2raw, _smooth_for(self._ch2_key))
+            ch1 = self._smooth_series(ch1raw, _smooth_for(self._ch1_key))
+            self.ch1_curve.setData(list(range(lo - idx, 0)), ch1)
             self.ch2_curve.setData(list(range(lo - idx, 0)), ch2)
             self.plot.getPlotItem().setXRange(-self._chart_window, 0, padding=0)
-            self.plot.getPlotItem().setYRange(0, 13000, padding=0)
+            yr = CH2_YRANGE.get(self._ch1_key)
+            if yr:
+                self.plot.getPlotItem().setYRange(yr[0], yr[1], padding=0)
+
+    def _replay_step(self, delta: int) -> None:
+        """Frame-by-frame step in replay (pauses playback; works while playing,
+        paused or after the end so the user can inspect a single sample)."""
+        if not self._replay_samples:
+            return
+        if self._replay_timer is not None and self._replay_timer.isActive():
+            self._replay_timer.stop()
+        self._replay_paused = True
+        self.replay_pause_btn.setText(tr("replay.resume"))
+        self.replay_pause_btn.setEnabled(True)
+        self._set_replay_steps_visible(True)
+        total = len(self._replay_samples)
+        idx = max(0, min(total, self._replay_idx + int(delta)))
+        self.replay_scroll.blockSignals(True)
+        self.replay_scroll.setValue(idx)
+        self.replay_scroll.blockSignals(False)
+        self._replay_show(idx)
+        self._flash_status(
+            tr(
+                "replay.status_tick",
+                sid=self._replay_sid, idx=idx, n=total,
+            )
+        )
 
     def _replay_pause_resume(self) -> None:
         """Toggle replay pause/resume; after finish it replays from the
@@ -1535,10 +1905,12 @@ class MainWindow(QMainWindow):
                 self._replay_timer.stop()
                 self._replay_paused = True
                 self.replay_pause_btn.setText(tr("replay.resume"))
+                self._set_replay_steps_visible(True)
             else:
                 self._replay_timer.start()
                 self._replay_paused = False
                 self.replay_pause_btn.setText(tr("replay.pause"))
+                self._set_replay_steps_visible(False)
             return
         # timer is None -> resumable stopped state (paused or finished)
         if not self._replay_samples or not self._replay_paused:
@@ -1556,6 +1928,7 @@ class MainWindow(QMainWindow):
         self._replay_timer.start()
         self._replay_paused = False
         self.replay_pause_btn.setText(tr("replay.pause"))
+        self._set_replay_steps_visible(False)
         self._flash_status(
             tr(
                 "replay.status_tick",
@@ -1595,8 +1968,12 @@ class MainWindow(QMainWindow):
     def _set_tiles(self, sample: dict) -> None:
         """Ustaw kafelki czujnikow z probki (biezacej lub spod suwaka)."""
         for key, label in self.value_labels.items():
-            value = sample.get(key)
-            label.setText("—" if value is None else str(value))
+            cell_key = SAMPLE_TO_CELL.get(key)
+            if cell_key is None:
+                value = sample.get(key)
+                label.setText("—" if value is None else str(value))
+            else:
+                label.setText(live_cells.format_cell(cell_key, sample))
 
     def _on_live(self, data: dict) -> None:
         # bufor zapisuj dalej (pauza zamraza tylko ekran)
@@ -1604,6 +1981,8 @@ class MainWindow(QMainWindow):
             d = dict(data)
             d["_wall"] = time.monotonic()
             self._live_buf.append(d)
+            if self.samples_label is not None and not self._paused:
+                self.samples_label.setText(str(len(self._live_buf)))
         if self._paused:
             return
         self._set_tiles(data)
@@ -1618,6 +1997,8 @@ class MainWindow(QMainWindow):
             "connected": "limegreen",
             "connecting": "orange",
             "reconnecting": "orange",
+            "link-lost": "red",
+            "waiting": "red",
             "rom-reading": "#1e90ff",
             "flash-writing": "#1e90ff",
             "scanning": "#1e90ff",
@@ -1630,6 +2011,8 @@ class MainWindow(QMainWindow):
             "connected": tr("st.connected"),
             "connecting": tr("st.connecting"),
             "reconnecting": tr("st.reconnecting"),
+            "link-lost": tr("st.link_lost"),
+            "waiting": tr("st.autoconnect_wait"),
             "rom-reading": tr("st.rom_reading"),
             "flash-writing": tr("st.flash_writing"),
             "scanning": tr("st.scanning"),
@@ -1648,6 +2031,9 @@ class MainWindow(QMainWindow):
 
     def _on_dtc(self, dtcs: list) -> None:
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        self._dtc_read_ever = True
+        self._dtc_codes = [int(c) for c in (dtcs or [])]
+        self._dtc_last_ts = ts
         if not dtcs:
             self.dtc_label.setText(tr("dtc.label_none"))
             self._append_dtc_entry(ts, "read", [])
@@ -1662,6 +2048,10 @@ class MainWindow(QMainWindow):
 
     def _log(self, text: str) -> None:
         self.log_view.appendPlainText(f"[i] {text}")
+        try:
+            self._app_log.log("APP", text)
+        except Exception:
+            pass
 
     # -- lifecycle ---------------------------------------------------------
     def closeEvent(self, event) -> None:
@@ -1670,15 +2060,9 @@ class MainWindow(QMainWindow):
         if self._worker and self._worker.isRunning():
             self._worker.stop()
             self._worker.wait(3000)
-        if self._thread_running(self._upd_dl_thread):
+        if self._updates_dlg is not None:
             try:
-                self._upd_dl_thread.cancel()
-                self._upd_dl_thread.wait(3000)
-            except RuntimeError:
-                pass
-        if self._thread_running(self._upd_check_thread):
-            try:
-                self._upd_check_thread.wait(9000)
+                self._updates_dlg.close()
             except RuntimeError:
                 pass
         super().closeEvent(event)
