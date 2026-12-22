@@ -752,6 +752,7 @@ fun App() {
         scanSummary = ""
         scanJson = ""
         status = L10n.tr("Skanuję tabele 0x00-0xFF...")
+        AppLogger.log("SCAN", "=== START skanu tabel 0x00-0xFF ===")
         scanJob = scope.launch(Dispatchers.IO) {
             val results = LinkedHashMap<Int, String>()
             for (tid in TableScan.FIRST_TID..TableScan.LAST_TID) {
@@ -771,6 +772,9 @@ fun App() {
                     }
                 }
                 results[tid] = hexPayload
+                // every table goes into the app log, so "Wyślij na serwer"
+                // carries the complete scan report (nothing else to upload)
+                AppLogger.log("SCAN", "0x%02X: %s".format(tid, hexPayload.ifEmpty { "(empty)" }))
                 withContext(Dispatchers.Main) {
                     scanProgress = tid + 1
                     scanText = TableScan.txt(results)
@@ -788,7 +792,7 @@ fun App() {
                 } else {
                     scanSummary = L10n.tr("Skan przerwany (rozłączono).")
                 }
-                AppLogger.log("SCAN", "Skaner tabel: $n/256 tabel odpowiada")
+                AppLogger.log("SCAN", "=== KONIEC skanu: $n/256 tabel odpowiada ===")
             }
         }
     }
