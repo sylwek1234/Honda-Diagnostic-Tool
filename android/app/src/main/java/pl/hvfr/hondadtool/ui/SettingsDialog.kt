@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +46,8 @@ fun SettingsDialog(
     onDarkThemeChange: (Boolean) -> Unit,
     liveCells: Set<String>,
     onLiveCellsChange: (Set<String>) -> Unit,
+    dashboardStyle: DashboardStyle,
+    onDashboardStyleChange: (DashboardStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -72,6 +75,45 @@ fun SettingsDialog(
                     onChange = onDarkThemeChange,
                     landscape = landscape,
                 )
+                // -- dashboard layout / graphic style ------------------------------
+                Text(
+                    L10n.tr("Styl ekranu LIVE"),
+                    fontSize = if (landscape) 14.sp else 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    L10n.tr("Wybierz układ wartości na ekranie LIVE (zapisywany). Wykres zostaje zawsze na dole."),
+                    fontSize = if (landscape) 11.sp else 13.sp,
+                    lineHeight = if (landscape) 14.sp else 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                DashboardStyle.entries.forEach { style ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onDashboardStyleChange(style) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = style == dashboardStyle,
+                            onClick = { onDashboardStyleChange(style) },
+                        )
+                        Column {
+                            Text(
+                                L10n.tr(style.label),
+                                fontSize = if (landscape) 12.sp else 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                L10n.tr(style.description),
+                                fontSize = if (landscape) 10.sp else 12.sp,
+                                lineHeight = if (landscape) 13.sp else 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 // -- live values selection (max 8) --------------------------------
                 Text(
                     L10n.tr("Wartości na żywo") + "  (${liveCells.size}/${LiveCells.MAX})",

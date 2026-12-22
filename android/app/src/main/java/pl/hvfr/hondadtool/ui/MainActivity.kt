@@ -341,6 +341,10 @@ fun App() {
     var liveCells by remember {
         mutableStateOf(LiveCells.enabled(prefs.getStringSet("live_cells", null) ?: LiveCells.DEFAULT).toSet())
     }
+    // dashboard layout / graphic style of the Live tab (Settings, persisted)
+    var dashboardStyle by remember {
+        mutableStateOf(DashboardStyle.fromKey(prefs.getString("dashboard_style", null)))
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -701,6 +705,11 @@ fun App() {
     fun updateLiveCells(value: Set<String>) {
         liveCells = LiveCells.enabled(value).toSet()
         prefs.edit().putStringSet("live_cells", HashSet(liveCells)).apply()
+    }
+
+    fun updateDashboardStyle(value: DashboardStyle) {
+        dashboardStyle = value
+        prefs.edit().putString("dashboard_style", value.key).apply()
     }
 
     /**
@@ -1766,6 +1775,7 @@ fun App() {
                     onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
                     onMetricChange = { updateLiveRight(it) },
+                    dashboardStyle = dashboardStyle,
                     status = status,
                     landscape = landscape,
                     replayActive = rp != null,
@@ -2075,6 +2085,8 @@ fun App() {
             onDarkThemeChange = { updateDarkTheme(it) },
             liveCells = liveCells,
             onLiveCellsChange = { updateLiveCells(it) },
+            dashboardStyle = dashboardStyle,
+            onDashboardStyleChange = { updateDashboardStyle(it) },
             onDismiss = { showSettings = false },
         )
     }
@@ -2196,6 +2208,7 @@ fun LiveTab(
     onLiveLeftChange: (LiveMetric) -> Unit,
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
+    dashboardStyle: DashboardStyle = DashboardStyle.CLASSIC,
     status: String,
     landscape: Boolean,
     replayActive: Boolean = false,
@@ -2207,7 +2220,8 @@ fun LiveTab(
     // not the live one — the whole view freezes while recording continues in the background.
     val last = view.shown.lastOrNull() ?: samples.lastOrNull()
     // live values chosen in Settings (max 8) in canonical order; the sample
-    // counter "Próbki" is always shown last as a connection-liveness indicator
+    // counter "Próbki" is always shown last as a connection-liveness indicator.
+    // Gauge styles show RPM + speed as the big gauges, so the plain rows skip them.
     val valueCells = mapOf(
         "rpm" to { "RPM" to "${last?.rpm ?: "—"}" },
         "speed" to { L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—") },
@@ -2220,7 +2234,9 @@ fun LiveTab(
         "bat" to { L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—") },
         "fuel" to { L10n.tr("Spalanie") to (last?.let { fuelDisplay(it.fuel, it.speed) } ?: "—") },
     )
-    val cells = LiveCells.enabled(liveCells).map { valueCells[it]!!() } +
+    val cells = LiveCells.enabled(liveCells)
+        .filter { !dashboardStyle.isGauge || (it != "rpm" && it != "speed") }
+        .map { valueCells[it]!!() } +
         listOf(L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}")
 
     if (landscape) {
@@ -2232,6 +2248,9 @@ fun LiveTab(
                 Modifier.width(172.dp).fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
+                if (dashboardStyle.isGauge) {
+                    DashboardGauges(dashboardStyle, last, landscape = true)
+                }
                 cells.forEach { (name, value) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -2285,6 +2304,9 @@ fun LiveTab(
             )
 
             // -- live values: 2 columns (portrait), "parameter value unit" per line --
+            if (dashboardStyle.isGauge) {
+                DashboardGauges(dashboardStyle, last, landscape = false)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 cells.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
