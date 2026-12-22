@@ -345,6 +345,10 @@ fun App() {
     var dashboardStyle by remember {
         mutableStateOf(DashboardStyle.fromKey(prefs.getString("dashboard_style", null)))
     }
+    // Kokpit tab: chosen full-screen dashboard (null = picker shown), persisted
+    var cockpitStyle by remember {
+        mutableStateOf(CockpitStyle.fromKey(prefs.getString("cockpit_style", null)))
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -710,6 +714,16 @@ fun App() {
     fun updateDashboardStyle(value: DashboardStyle) {
         dashboardStyle = value
         prefs.edit().putString("dashboard_style", value.key).apply()
+    }
+
+    fun updateCockpitStyle(value: CockpitStyle) {
+        cockpitStyle = value
+        prefs.edit().putString("cockpit_style", value.key).apply()
+    }
+
+    fun clearCockpitStyle() {
+        cockpitStyle = null
+        prefs.edit().remove("cockpit_style").apply()
     }
 
     /**
@@ -1699,7 +1713,7 @@ fun App() {
                         .height(if (landscape) 30.dp else 38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf("📈" to "LIVE", "⚠" to "DTC", "💾" to "ROM / Flash").forEachIndexed { i, (icon, label) ->
+                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM / Flash").forEachIndexed { i, (icon, label) ->
                         val selected = tab == i
                         Box(
                             Modifier
@@ -1782,7 +1796,14 @@ fun App() {
                     replayPlaying = rp?.playing == true,
                     onReplayStop = onReplayStopUi,
                 )
-                1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                1 -> CockpitTab(
+                    style = cockpitStyle,
+                    onPick = { updateCockpitStyle(it) },
+                    onClear = { clearCockpitStyle() },
+                    sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
+                    landscape = landscape,
+                )
+                2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     DtcTab(
                         connected, dtcs,
                         canShare = dtcRead,
