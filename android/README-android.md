@@ -204,6 +204,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   `cockpit_style`, `ui/Cockpit.kt`). Na dole pasek ECT/TPS/MAP/akumulator/
   spalanie; brak połączenia = podpowiedź „Połącz z ECU”. Wskaźniki czytają
   próbkę odtwarzania, gdy replay aktywny.
+  Skaner tabel (0.9.117): nowa zakładka „Skaner” (🔍) — port Windows
+  „Skaner tabel”: pełne skanowanie 0x00–0xFF z paskiem postępu, podglądem
+  surowych odpowiedzi w trakcie (czcionka mono, zaznaczanie/kopiowanie),
+  licznikiem „Odpowiada: X/256” i udostępnianiem raportu jako JSON/TXT
+  (FileProvider, `core/TableScan.kt`). Skan działa też na symulatorze;
+  zrywanie sesji w trakcie = re-init + 1 ponowna próba na tabelę (jak
+  w Windows); pętla live czeka na ioLock i wraca automatycznie po skanie.
+  Cel: polowanie na nieudokumentowane pola ECU (bieg, poziom paliwa)
+  przez porównanie zrzutów zrobionych w różnych stanach motocykla.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

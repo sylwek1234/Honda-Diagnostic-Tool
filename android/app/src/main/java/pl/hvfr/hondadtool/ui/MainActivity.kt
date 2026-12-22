@@ -50,6 +50,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
+import pl.hvfr.hondadtool.core.TableScan
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.R
 import pl.hvfr.hondadtool.session.AppLogger
@@ -345,6 +347,13 @@ fun App() {
     var dashboardStyle by remember {
         mutableStateOf(DashboardStyle.fromKey(prefs.getString("dashboard_style", null)))
     }
+    // table scanner (0x00-0xFF): progress, live report text, share payloads
+    var scanActive by remember { mutableStateOf(false) }
+    var scanProgress by remember { mutableStateOf(0) }
+    var scanText by remember { mutableStateOf("") }
+    var scanSummary by remember { mutableStateOf("") }
+    var scanJson by remember { mutableStateOf("") }
+    var scanJob by remember { mutableStateOf<Job?>(null) }
     // Kokpit tab: chosen full-screen dashboard (null = picker shown), persisted
     var cockpitStyle by remember {
         mutableStateOf(CockpitStyle.fromKey(prefs.getString("cockpit_style", null)))
@@ -430,6 +439,8 @@ fun App() {
         sessionToken = System.nanoTime()   // invalidates the old coroutine's `finally`
         sessionJob?.cancel()
         sessionJob = null
+        scanJob?.cancel()
+        scanJob = null
         val s = liveSession
         liveSession = null
         runCatching { s?.transport?.close() }
@@ -724,6 +735,82 @@ fun App() {
     fun clearCockpitStyle() {
         cockpitStyle = null
         prefs.edit().remove("cockpit_style").apply()
+    }
+
+    /** Full table scan 0x00-0xFF (port of the Windows "Skaner tabel").
+     *  Each request is its own keep-alive, so the ECU stays awake; the live
+     *  loop waits on ioLock and resumes right after the scan. */
+    fun startTableScan() {
+        val session = liveSession ?: return
+        if (busy || scanActive || readActive || flashActive) return
+        val ecu = session.ecu
+        val token = sessionToken
+        busy = true
+        scanActive = true
+        scanProgress = 0
+        scanText = ""
+        scanSummary = ""
+        scanJson = ""
+        status = L10n.tr("Skanuję tabele 0x00-0xFF...")
+        scanJob = scope.launch(Dispatchers.IO) {
+            val results = LinkedHashMap<Int, String>()
+            for (tid in TableScan.FIRST_TID..TableScan.LAST_TID) {
+                if (sessionToken != token) break  // disconnected mid-scan
+                var hexPayload = ""
+                try {
+                    ioLock.withLock { hexPayload = TableScan.hex(ecu.readTable(tid)) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // session dropped mid-scan: re-init once and retry once
+                    try {
+                        ioLock.withLock { ecu.wakeAndInit() }
+                        ioLock.withLock { hexPayload = TableScan.hex(ecu.readTable(tid)) }
+                    } catch (_: Exception) {
+                        hexPayload = ""
+                    }
+                }
+                results[tid] = hexPayload
+                withContext(Dispatchers.Main) {
+                    scanProgress = tid + 1
+                    scanText = TableScan.txt(results)
+                }
+            }
+            withContext(NonCancellable + Dispatchers.Main) {
+                val n = TableScan.responding(results)
+                scanActive = false
+                busy = false
+                scanText = TableScan.txt(results)
+                scanJson = TableScan.json(results)
+                if (sessionToken == token) {
+                    scanSummary = L10n.tr("Odpowiada: ") + "$n/256"
+                    status = L10n.tr("Skanowanie zakończone")
+                } else {
+                    scanSummary = L10n.tr("Skan przerwany (rozłączono).")
+                }
+                AppLogger.log("SCAN", "Skaner tabel: $n/256 tabel odpowiada")
+            }
+        }
+    }
+
+    fun shareScan(kind: String) {
+        val content = if (kind == "json") scanJson else scanText
+        if (content.isBlank()) return
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+            .format(java.util.Date())
+        val name = "hvfr_scan_$stamp.${if (kind == "json") "json" else "txt"}"
+        scope.launch(Dispatchers.IO) {
+            runCatching { Sharing.writeShareFile(ctx, name, content) }.onSuccess { f ->
+                withContext(Dispatchers.Main) {
+                    Sharing.shareFile(
+                        ctx, f,
+                        if (kind == "json") "application/json" else "text/plain",
+                        L10n.tr("Skaner tabel"),
+                        L10n.tr("Skaner tabel"),
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -1713,7 +1800,7 @@ fun App() {
                         .height(if (landscape) 30.dp else 38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM / Flash").forEachIndexed { i, (icon, label) ->
+                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM / Flash", "🔍" to "Skaner").forEachIndexed { i, (icon, label) ->
                         val selected = tab == i
                         Box(
                             Modifier
@@ -1813,6 +1900,18 @@ fun App() {
                         onClear = { clearDtcsCmd() },
                     )
                 }
+                4 -> ScannerTab(
+                    connected = connected,
+                    scanning = scanActive,
+                    progress = scanProgress,
+                    summary = scanSummary,
+                    resultText = scanText,
+                    canShare = scanJson.isNotEmpty(),
+                    landscape = landscape,
+                    onStart = { startTableScan() },
+                    onShareJson = { shareScan("json") },
+                    onShareTxt = { shareScan("txt") },
+                )
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     RomFlashTab(
                         connected = connected,
