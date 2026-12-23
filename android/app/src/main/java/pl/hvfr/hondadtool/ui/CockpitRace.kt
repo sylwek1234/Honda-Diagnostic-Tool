@@ -2,6 +2,7 @@ package pl.hvfr.hondadtool.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,158 +42,197 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * "Tachometr" cockpit — motorcycle-dash style (BMW-inspired):
- *  - segmented 240° arc tachometer, 0..12 (×1000 rpm), amber fill up to the
- *    current rpm, red segments for the 10-12k redline,
- *  - thousand-scale numbers around the arc (current one highlighted),
- *  - huge speed readout in the arc centre,
- *  - bottom strip: coolant temp, AVERAGE fuel consumption of the current
- *    buffer (L/100 while moving, L/h at standstill) and the clock.
- *
- * NO gear indicator (the real gear byte is not decoded yet — deliberately
- * left out until the K-Line table research delivers it).
+ * "Tachometr" cockpit — a faithful recreation of the user's reference image
+ * (BMW-style motorcycle dash):
+ *  - wide shallow segmented arc (195°..360°), 12 thick segments = 12 ×1000 rpm,
+ *  - amber fill up to the current thousand, the CURRENT segment is WHITE,
+ *    the 10-12k redline segments are always red,
+ *  - big scale numbers OUTSIDE the arc (current one white, redline red),
+ *  - thin white outline around the whole arc,
+ *  - huge speed number + km/h in the opening, average-fuel box on the right
+ *    (where the reference has its gear box — gear deliberately omitted until
+ *    the real ECU byte is decoded),
+ *  - bottom strip: ECT (left), amber chevron (centre), clock (right).
  */
 
-private val RACE_AMBER = Color(0xFFFFB300)
-private val RACE_RED = Color(0xFFE5322D)
-private val RACE_RED_TRACK = Color(0xFF8E1F17)
-private val RACE_TRACK = Color(0xFF3A3B42)
-private val RACE_TICKS = 12          // 12 segments = 12 × 1000 rpm
-private val RACE_SWEEP = 240f        // degrees
-private val RACE_START = 150f        // degrees (Compose: 0 = east, clockwise)
+private val AMBER = Color(0xFFFFB300)
+private val AMBER_HI = Color(0xFFFFD54F)
+private val RED = Color(0xFFE5322D)
+private val GRAY_TRACK = Color(0xFF3F4248)
+private val WHITE_SEG = Color(0xFFF2F2F2)
+private val NUM_GRAY = Color(0xFF8A919C)
+private const val START = 195f          // degrees (0 = east, clockwise, y-down)
+private const val SWEEP = 165f         // 12 segments × 13.75°
+private const val TICKS = 12
+private const val RED_FROM = 10        // redline: 10-12 ×1000
 
 @Composable
 fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, landscape: Boolean,
                modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.fillMaxSize().background(Color.Black),
+           verticalArrangement = Arrangement.SpaceBetween) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val d = (if (maxWidth < maxHeight * 1.25f) maxWidth else maxHeight * 1.25f)
-                .coerceAtMost(420.dp)
+            // wide-shallow gauge: cap by height so it always fits
+            val d = (maxWidth - 8.dp).coerceAtMost((maxHeight - 40.dp) / 0.56f)
             RaceGauge(
                 rpm = sample?.rpm ?: 0,
                 speedText = sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
                 engineOn = (sample?.rpm ?: 0) > 0,
+                avgFuel = avgFuelText(samples),
                 sizeDp = d,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
-        RaceBottomStrip(sample, samples, landscape)
+        BottomStrip(sample, landscape)
     }
+}
+
+/** Average fuel over the current buffer: L/100 while moving (Σfuel/Σdist), L/h at standstill. */
+private fun avgFuelText(samples: List<LiveSample>): String {
+    if (samples.isEmpty()) return ""
+    val litres = samples.sumOf { it.fuel }
+    val distance = samples.sumOf { it.speed.toDouble() }
+    return if (distance > 30.0) "%.1f L/100".format(100 * litres / distance)
+    else "%.1f L/h".format(samples.map { it.fuel }.average())
 }
 
 @Composable
 private fun RaceGauge(rpm: Int, speedText: String, engineOn: Boolean,
-                      sizeDp: Dp, modifier: Modifier = Modifier) {
+                      avgFuel: String, sizeDp: Dp, modifier: Modifier = Modifier) {
     val stroke = sizeDp * 0.085f
-    val canvasH = sizeDp * 0.78f
-    val r = sizeDp / 2                       // arc radius (px-ish in dp space)
-    val cy = r                               // circle centre y from box top
-    val labelR = r - stroke * 2.1f
-    val curThousand = (rpm / 1000).coerceIn(0, RACE_TICKS)
-    val redFrom = 10                         // redline: 10-12 ×1000
+    val r = sizeDp / 2 - stroke / 2 - sizeDp * 0.045f   // side room for outside numbers
+    val cx = sizeDp / 2
+    val cy = r + stroke / 2 + sizeDp * 0.075f           // top room for outside numbers
+    val boxH = cy - r * 0.259f + stroke / 2 + sizeDp * 0.115f
+    val numR = r + stroke / 2 + sizeDp * 0.028f
+    val numFont = (sizeDp.value * 0.052f).coerceIn(13f, 26f)
+    val curThousand = if (engineOn) (rpm / 1000).coerceIn(0, TICKS) else -1
+    val speedCenterY = cy - r * 0.42f
 
-    Box(modifier.size(sizeDp, canvasH)) {
-        Canvas(Modifier.size(sizeDp, canvasH)) {
+    Box(modifier.size(sizeDp, boxH)) {
+        Canvas(Modifier.size(sizeDp, boxH)) {
             val dia = 2 * r.toPx()
-            val topLeft = Offset(0f, 0f)
+            val topLeft = Offset(cx.toPx() - r.toPx(), cy.toPx() - r.toPx())
             val arcSize = Size(dia, dia)
             val strokePx = stroke.toPx()
-            val gap = 2.5f
-            val seg = RACE_SWEEP / RACE_TICKS
-            for (i in 0 until RACE_TICKS) {
-                val segStart = RACE_START + i * seg + gap / 2
+            val gap = 2.2f
+            val seg = SWEEP / TICKS
+            // thin white outline around the whole arc (outer edge)
+            drawArc(
+                Color(0x8CF2F2F2), START, SWEEP, false,
+                Offset(topLeft.x - 2.dp.toPx(), topLeft.y - 2.dp.toPx()),
+                Size(dia + 4.dp.toPx(), dia + 4.dp.toPx()),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Butt),
+            )
+            for (i in 0 until TICKS) {
+                val segStart = START + i * seg + gap / 2
                 val segSweep = seg - gap
-                val isRed = i >= redFrom
-                // track segment
-                drawArc(
-                    if (isRed) RACE_RED_TRACK else RACE_TRACK,
-                    segStart, segSweep, false, topLeft, arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Butt),
-                )
-                // amber fill up to the current rpm (bright red inside redline)
-                val fillFrac = ((rpm - i * 1000f) / 1000f).coerceIn(0f, 1f)
-                if (fillFrac > 0f) {
+                val isRed = i >= RED_FROM
+                val isCur = i == curThousand
+                val track = when {
+                    isRed -> RED
+                    isCur -> WHITE_SEG
+                    else -> GRAY_TRACK
+                }
+                drawArc(track, segStart, segSweep, false, topLeft, arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Butt))
+                // amber fill for fully-covered segments + gloss highlight
+                if (i < curThousand && !isRed) {
+                    drawArc(AMBER, segStart, segSweep, false, topLeft, arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Butt))
                     drawArc(
-                        if (isRed) RACE_RED else RACE_AMBER,
-                        segStart, segSweep * fillFrac, false, topLeft, arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                        AMBER_HI, segStart, segSweep, false,
+                        Offset(topLeft.x, topLeft.y - strokePx * 0.28f),
+                        Size(dia, dia),
+                        style = Stroke(width = strokePx * 0.34f, cap = StrokeCap.Butt),
                     )
                 }
             }
         }
-        // thousand-scale numbers around the arc (y-down trig matches Compose)
-        for (i in 0..RACE_TICKS) {
-            val a = Math.toRadians((RACE_START + i * RACE_SWEEP / RACE_TICKS).toDouble())
-            val x = sizeDp / 2 + labelR * cos(a).toFloat()
-            val y = cy + labelR * sin(a).toFloat()
-            val isNow = i == curThousand && engineOn
-            val isRed = i >= redFrom
+        // scale numbers outside the arc
+        for (i in 0..TICKS) {
+            val a = Math.toRadians((START + i * SWEEP / TICKS).toDouble())
+            val x = cx + numR * cos(a).toFloat()
+            val y = cy + numR * sin(a).toFloat()
+            val isCur = i == curThousand
+            val isRed = i >= RED_FROM
+            val box = sizeDp * 0.085f
             Text(
                 "$i",
-                fontSize = if (isNow) 15.sp else 11.sp,
-                fontWeight = if (isNow) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = (if (isCur) numFont * 1.25f else numFont).sp,
+                fontWeight = if (isCur) FontWeight.Black else FontWeight.Bold,
                 color = when {
-                    isNow -> Color.White
-                    isRed -> RACE_RED
-                    else -> Color(0xFF9AA3AE)
+                    isCur -> Color.White
+                    isRed -> RED
+                    else -> NUM_GRAY
                 },
-                modifier = Modifier
-                    .offset(x = x - sizeDp * 0.05f, y = y - sizeDp * 0.035f),
+                modifier = Modifier.offset(x = x - box / 2, y = y - box / 2.4f),
             )
         }
-        // small "RPM x1000" hint near the 0 tick
+        // "RPM x1000" hint under the 0 tick
+        val a0 = Math.toRadians(START.toDouble())
         Text(
             "RPM\n×1000",
             fontSize = 9.sp,
             lineHeight = 10.sp,
-            color = Color(0xFF9AA3AE),
-            modifier = Modifier
-                .offset(x = sizeDp * 0.13f, y = canvasH - sizeDp * 0.16f),
+            color = NUM_GRAY,
+            modifier = Modifier.offset(
+                x = cx + numR * cos(a0).toFloat() - sizeDp * 0.03f,
+                y = cy + numR * sin(a0).toFloat() + sizeDp * 0.02f,
+            ),
         )
-        // huge speed readout in the arc centre
+        // huge speed + km/h, high in the opening
+        Row(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(x = cx - sizeDp * 0.30f, y = speedCenterY - sizeDp * 0.115f),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                speedText,
+                fontSize = (sizeDp.value * 0.27f).coerceAtMost(120f).sp,
+                fontWeight = FontWeight.Black,
+                color = Color.White,
+            )
+            Text(
+                " km/h",
+                fontSize = (sizeDp.value * 0.055f).coerceIn(14f, 24f).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFC9CFD6),
+                modifier = Modifier.padding(bottom = sizeDp * 0.045f),
+            )
+        }
+        // average fuel box on the right (the reference has its gear box here)
         Column(
-            Modifier.align(Alignment.Center).offset(y = -sizeDp * 0.06f),
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(x = cx + r * 0.52f, y = speedCenterY - sizeDp * 0.05f)
+                .background(Color(0xFF16181D), RoundedCornerShape(10.dp))
+                .border(1.dp, Color(0xFF3A3F47), RoundedCornerShape(10.dp))
+                .padding(horizontal = sizeDp * 0.025f, vertical = sizeDp * 0.018f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    speedText,
-                    fontSize = if (speedText.length >= 3) 64.sp else 76.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White,
-                )
-                Text(
-                    " km/h",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
-            }
+            Text(
+                avgFuel.ifEmpty { "—" },
+                fontSize = (sizeDp.value * 0.075f).coerceIn(16f, 34f).sp,
+                fontWeight = FontWeight.Black,
+                color = AMBER,
+            )
+            Text(
+                L10n.tr("Średnie spalanie"),
+                fontSize = 8.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-/** Bottom strip: ECT, average fuel consumption (L/100 or L/h) and the clock. */
+/** Bottom strip: ECT (left), amber chevron (centre), clock (right). */
 @Composable
-private fun RaceBottomStrip(sample: LiveSample?, samples: List<LiveSample>,
-                            landscape: Boolean) {
-    // average fuel over the current sample buffer (uniform-dt approximation):
-    // litres ∝ Σ fuel_lh, distance ∝ Σ speed_kmh → L/100 = 100 × Σfuel / Σspeed
-    val avgFuel = remember(samples) {
-        if (samples.isEmpty()) "" else {
-            val litres = samples.sumOf { it.fuel }
-            val distance = samples.sumOf { it.speed.toDouble() }
-            if (distance > 30.0) {
-                "%.1f L/100".format(100 * litres / distance)
-            } else {
-                "%.1f L/h".format(samples.map { it.fuel }.average())
-            }
-        }
-    }
+private fun BottomStrip(sample: LiveSample?, landscape: Boolean) {
     val clock = remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
@@ -206,45 +247,30 @@ private fun RaceBottomStrip(sample: LiveSample?, samples: List<LiveSample>,
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0B0F14))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .background(Color(0xFF050505))
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                sample?.let { "%+.0f".format(it.ect) + " °C" } ?: "—",
-                fontSize = if (landscape) 14.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = if ((sample?.ect ?: 0.0) >= 100.0) RACE_AMBER else Color.White,
-            )
-            Text("ECT", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            sample?.let { "%+.0f".format(it.ect) + "°C" } ?: "—",
+            fontSize = if (landscape) 13.sp else 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
+        Canvas(Modifier.size(40.dp, 14.dp)) {
+            val w = this.size.width
+            val h = this.size.height
+            drawLine(AMBER, Offset(0f, 2.dp.toPx()), Offset(w / 2, h - 2.dp.toPx()),
+                     strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(AMBER, Offset(w / 2, h - 2.dp.toPx()), Offset(w, 2.dp.toPx()),
+                     strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                avgFuel.ifEmpty { "—" },
-                fontSize = if (landscape) 14.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = RACE_AMBER,
-            )
-            Text(
-                L10n.tr("Średnie spalanie"),
-                fontSize = 9.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                clock.value.ifEmpty { "--:--" },
-                fontSize = if (landscape) 14.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-            )
-            Text(
-                L10n.tr("zegar"),
-                fontSize = 9.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            clock.value.ifEmpty { "--:--" },
+            fontSize = if (landscape) 13.sp else 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
     }
 }
