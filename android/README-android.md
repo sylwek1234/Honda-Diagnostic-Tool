@@ -224,6 +224,14 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   WSZYSTKIE wybrane wartości jako zwykłe wiersze — styl ekranu LIVE
   z 0.9.115 (duże liczby/paski/łuki) usunięty; wskaźniki graficzne
   zostały wyłącznie w zakładce Kokpit.
+  Kokpit „Tachometr” (0.9.119): nowy styl w galerii Kokpitu — segmentowy
+  łuk obrotomierza w stylu motocyklowych zegarów (240°, 12 segmentów
+  ×1000 obr/min, wypełnienie bursztynowe do bieżących obrotów, czerwona
+  strefa 10-12k, podziałka cyfrowa z podświetlonym tysiącem), wielka
+  prędkość w środku łuku, na dole pasek: ECT, ŚREDNIE spalanie bieżącego
+  bufora (L/100 w ruchu, L/h na postoju; Σpaliwo/Σprędkość) i zegar
+  (odświeżany co sekundę). Bez wskaźnika biegu — do czasu realnego
+  odczytu z ECU (skaner tabel). `ui/CockpitRace.kt`.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

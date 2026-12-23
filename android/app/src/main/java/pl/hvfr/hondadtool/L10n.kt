@@ -647,6 +647,11 @@ object L10n {
         "Duże paski RPM, prędkości, TPS i MAP." to "Big bars for RPM, speed, TPS and MAP.",
         "Kompakt" to "Compact",
         "Łuk RPM + wielka prędkość + paski ECT i paliwa." to "RPM arc + big speed + ECT and fuel bars.",
+        "Tachometr" to "Tachometer",
+        "Segmentowy łuk 0-12 ×1000 obr/min z czerwoną strefą, wielka prędkość, zegar i średnie spalanie." to
+            "Segmented 0-12 ×1000 rpm arc with red zone, huge speed, clock and average fuel use.",
+        "Średnie spalanie" to "Avg. fuel",
+        "zegar" to "clock",
         // Table scanner tab
         "Skaner tabel" to "Table scanner",
         "Skaner tabel…" to "Table scanner…",

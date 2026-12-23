@@ -1891,6 +1891,7 @@ fun App() {
                     onPick = { updateCockpitStyle(it) },
                     onClear = { clearCockpitStyle() },
                     sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
+                    samples = if (rp != null) rp.samples.take(rp.index) else samples,
                     landscape = landscape,
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

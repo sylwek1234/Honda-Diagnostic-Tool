@@ -12,6 +12,7 @@ class CockpitStyleTest {
     @Test
     fun `fromKey maps known keys and returns null for missing or unknown`() {
         assertEquals(CockpitStyle.SPORT, CockpitStyle.fromKey("sport"))
+        assertEquals(CockpitStyle.RACE, CockpitStyle.fromKey("race"))
         assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromKey("digital"))
         assertEquals(CockpitStyle.BARS, CockpitStyle.fromKey("bars"))
         assertEquals(CockpitStyle.COMPACT, CockpitStyle.fromKey("compact"))

@@ -51,6 +51,7 @@ enum class CockpitStyle(
     val description: String // Polish description (L10n key)
 ) {
     SPORT("sport", "Sport", "Dwa wielkie łuki: obrotomierz i prędkościomierz."),
+    RACE("race", "Tachometr", "Segmentowy łuk 0-12 ×1000 obr/min z czerwoną strefą, wielka prędkość, zegar i średnie spalanie."),
     DIGITAL("digital", "Cyfrowy", "Wielkie liczby RPM i prędkości na środku ekranu."),
     BARS("bars", "Paski", "Duże paski RPM, prędkości, TPS i MAP."),
     COMPACT("compact", "Kompakt", "Łuk RPM + wielka prędkość + paski ECT i paliwa.");
@@ -75,13 +76,14 @@ fun CockpitTab(
     onPick: (CockpitStyle) -> Unit,
     onClear: () -> Unit,
     sample: LiveSample?,
+    samples: List<LiveSample>,
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (style == null) {
         CockpitPicker(onPick, sample, landscape, modifier)
     } else {
-        CockpitScreen(style, onClear, sample, landscape, modifier)
+        CockpitScreen(style, onClear, sample, samples, landscape, modifier)
     }
 }
 
@@ -113,14 +115,19 @@ private fun CockpitPicker(
         if (landscape) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CockpitCard(CockpitStyle.SPORT, sample, true, Modifier.weight(1f), onPick)
-                CockpitCard(CockpitStyle.DIGITAL, sample, true, Modifier.weight(1f), onPick)
+                CockpitCard(CockpitStyle.RACE, sample, true, Modifier.weight(1f), onPick)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CockpitCard(CockpitStyle.DIGITAL, sample, true, Modifier.weight(1f), onPick)
                 CockpitCard(CockpitStyle.BARS, sample, true, Modifier.weight(1f), onPick)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CockpitCard(CockpitStyle.COMPACT, sample, true, Modifier.weight(1f), onPick)
+                Spacer(Modifier.weight(1f))
             }
         } else {
             CockpitCard(CockpitStyle.SPORT, sample, false, Modifier.fillMaxWidth(), onPick)
+            CockpitCard(CockpitStyle.RACE, sample, false, Modifier.fillMaxWidth(), onPick)
             CockpitCard(CockpitStyle.DIGITAL, sample, false, Modifier.fillMaxWidth(), onPick)
             CockpitCard(CockpitStyle.BARS, sample, false, Modifier.fillMaxWidth(), onPick)
             CockpitCard(CockpitStyle.COMPACT, sample, false, Modifier.fillMaxWidth(), onPick)
@@ -148,6 +155,10 @@ private fun CockpitCard(
         when (style) {
             CockpitStyle.SPORT -> Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
                 MiniArc("RPM", GaugeMath.rpmFraction(sample?.rpm ?: 0), 60)
+                MiniArc("km/h", GaugeMath.speedFraction(sample?.speed ?: 0), 60)
+            }
+            CockpitStyle.RACE -> Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+                MiniArc("×1000", GaugeMath.rpmFraction(sample?.rpm ?: 0), 60, color = Color(0xFFFFB300))
                 MiniArc("km/h", GaugeMath.speedFraction(sample?.speed ?: 0), 60)
             }
             CockpitStyle.DIGITAL -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -182,11 +193,11 @@ private fun CockpitCard(
 
 /** Small decorative arc used only inside the picker cards. */
 @Composable
-private fun MiniArc(label: String, fraction: Float, sizeDp: Int) {
+private fun MiniArc(label: String, fraction: Float, sizeDp: Int, color: Color = Color.White) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(sizeDp.dp, (sizeDp * 0.6f).dp), contentAlignment = Alignment.BottomCenter) {
             Canvas(Modifier.size(sizeDp.dp, (sizeDp * 0.6f).dp)) {
-                drawMiniArc(fraction, Color.White)
+                drawMiniArc(fraction, color)
             }
         }
         Text(label, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -235,12 +246,14 @@ private fun CockpitScreen(
     style: CockpitStyle,
     onChange: () -> Unit,
     sample: LiveSample?,
+    samples: List<LiveSample>,
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize().background(Color.Black)) {
         when (style) {
             CockpitStyle.SPORT -> SportScreen(sample, landscape, Modifier.align(Alignment.Center))
+            CockpitStyle.RACE -> RaceScreen(sample, samples, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.DIGITAL -> DigitalScreen(sample, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.BARS -> BarsScreen(sample, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.COMPACT -> CompactScreen(sample, landscape, Modifier.align(Alignment.Center))
