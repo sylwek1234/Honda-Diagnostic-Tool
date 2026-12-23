@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -343,10 +344,6 @@ fun App() {
     var liveCells by remember {
         mutableStateOf(LiveCells.enabled(prefs.getStringSet("live_cells", null) ?: LiveCells.DEFAULT).toSet())
     }
-    // dashboard layout / graphic style of the Live tab (Settings, persisted)
-    var dashboardStyle by remember {
-        mutableStateOf(DashboardStyle.fromKey(prefs.getString("dashboard_style", null)))
-    }
     // table scanner (0x00-0xFF): progress, live report text, share payloads
     var scanActive by remember { mutableStateOf(false) }
     var scanProgress by remember { mutableStateOf(0) }
@@ -370,6 +367,7 @@ fun App() {
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
     var dtcRead by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
     var historySessions by remember { mutableStateOf<List<SessionMeta>>(emptyList()) }
     var historyMsg by remember { mutableStateOf("") }
     var summaryUi by remember { mutableStateOf<SummaryUi?>(null) }
@@ -720,11 +718,6 @@ fun App() {
     fun updateLiveCells(value: Set<String>) {
         liveCells = LiveCells.enabled(value).toSet()
         prefs.edit().putStringSet("live_cells", HashSet(liveCells)).apply()
-    }
-
-    fun updateDashboardStyle(value: DashboardStyle) {
-        dashboardStyle = value
-        prefs.edit().putString("dashboard_style", value.key).apply()
     }
 
     fun updateCockpitStyle(value: CockpitStyle) {
@@ -1781,6 +1774,13 @@ fun App() {
                                     openCommLog(null)
                                 },
                             )
+                            DropdownMenuItem(
+                                text = { Text(L10n.tr("Skaner tabel…")) },
+                                onClick = {
+                                    menuOpen = false
+                                    showScanner = true
+                                },
+                            )
                             devices.forEach { dev ->
                                 DropdownMenuItem(
                                     text = { Text(L10n.tr("Wybierz port: ") + dev.deviceName) },
@@ -1804,7 +1804,7 @@ fun App() {
                         .height(if (landscape) 30.dp else 38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM / Flash", "🔍" to "Skaner").forEachIndexed { i, (icon, label) ->
+                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM / Flash").forEachIndexed { i, (icon, label) ->
                         val selected = tab == i
                         Box(
                             Modifier
@@ -1880,7 +1880,6 @@ fun App() {
                     onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
                     onMetricChange = { updateLiveRight(it) },
-                    dashboardStyle = dashboardStyle,
                     status = status,
                     landscape = landscape,
                     replayActive = rp != null,
@@ -1904,18 +1903,6 @@ fun App() {
                         onClear = { clearDtcsCmd() },
                     )
                 }
-                4 -> ScannerTab(
-                    connected = connected,
-                    scanning = scanActive,
-                    progress = scanProgress,
-                    summary = scanSummary,
-                    resultText = scanText,
-                    canShare = scanJson.isNotEmpty(),
-                    landscape = landscape,
-                    onStart = { startTableScan() },
-                    onShareJson = { shareScan("json") },
-                    onShareTxt = { shareScan("txt") },
-                )
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     RomFlashTab(
                         connected = connected,
@@ -2209,10 +2196,59 @@ fun App() {
             onDarkThemeChange = { updateDarkTheme(it) },
             liveCells = liveCells,
             onLiveCellsChange = { updateLiveCells(it) },
-            dashboardStyle = dashboardStyle,
-            onDashboardStyleChange = { updateDashboardStyle(it) },
             onDismiss = { showSettings = false },
         )
+    }
+
+    // -- table scanner dialog (opened from the ⋮ menu; the scan itself keeps
+    //    running in the background when the dialog is closed) ---------------
+    if (showScanner) {
+        Dialog(
+            onDismissRequest = { showScanner = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Surface(
+                        tonalElevation = 2.dp,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                L10n.tr("Skaner tabel"),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            TextButton(onClick = { showScanner = false }) {
+                                Text(L10n.tr("Zamknij"), fontSize = 14.sp)
+                            }
+                        }
+                    }
+                    ScannerTab(
+                        connected = connected,
+                        scanning = scanActive,
+                        progress = scanProgress,
+                        summary = scanSummary,
+                        resultText = scanText,
+                        canShare = scanJson.isNotEmpty(),
+                        landscape = landscape,
+                        onStart = { startTableScan() },
+                        onShareJson = { shareScan("json") },
+                        onShareTxt = { shareScan("txt") },
+                    )
+                }
+            }
+        }
     }
 
     // -- full-screen ROM security procedure wizard ---------------------------
@@ -2332,7 +2368,6 @@ fun LiveTab(
     onLiveLeftChange: (LiveMetric) -> Unit,
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
-    dashboardStyle: DashboardStyle = DashboardStyle.CLASSIC,
     status: String,
     landscape: Boolean,
     replayActive: Boolean = false,
@@ -2344,8 +2379,7 @@ fun LiveTab(
     // not the live one — the whole view freezes while recording continues in the background.
     val last = view.shown.lastOrNull() ?: samples.lastOrNull()
     // live values chosen in Settings (max 8) in canonical order; the sample
-    // counter "Próbki" is always shown last as a connection-liveness indicator.
-    // Gauge styles show RPM + speed as the big gauges, so the plain rows skip them.
+    // counter "Próbki" is always shown last as a connection-liveness indicator
     val valueCells = mapOf(
         "rpm" to { "RPM" to "${last?.rpm ?: "—"}" },
         "speed" to { L10n.tr("Prędkość") to (last?.let { "${it.speed} km/h" } ?: "—") },
@@ -2358,9 +2392,7 @@ fun LiveTab(
         "bat" to { L10n.tr("Akumulator") to (last?.let { "%.1f V".format(it.bat) } ?: "—") },
         "fuel" to { L10n.tr("Spalanie") to (last?.let { fuelDisplay(it.fuel, it.speed) } ?: "—") },
     )
-    val cells = LiveCells.enabled(liveCells)
-        .filter { !dashboardStyle.isGauge || (it != "rpm" && it != "speed") }
-        .map { valueCells[it]!!() } +
+    val cells = LiveCells.enabled(liveCells).map { valueCells[it]!!() } +
         listOf(L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}")
 
     if (landscape) {
@@ -2372,9 +2404,6 @@ fun LiveTab(
                 Modifier.width(172.dp).fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
-                if (dashboardStyle.isGauge) {
-                    DashboardGauges(dashboardStyle, last, landscape = true)
-                }
                 cells.forEach { (name, value) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -2428,9 +2457,6 @@ fun LiveTab(
             )
 
             // -- live values: 2 columns (portrait), "parameter value unit" per line --
-            if (dashboardStyle.isGauge) {
-                DashboardGauges(dashboardStyle, last, landscape = false)
-            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 cells.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -54,11 +54,6 @@ fun ScannerTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            L10n.tr("Skaner tabel"),
-            fontSize = if (landscape) 14.sp else 16.sp,
-            fontWeight = FontWeight.Bold,
-        )
         if (!connected) {
             Text(
                 L10n.tr("Połącz z ECU, aby skanować tabele."),

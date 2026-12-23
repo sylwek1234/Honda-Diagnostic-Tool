@@ -632,17 +632,7 @@ object L10n {
         "Wartości na żywo" to "Live values",
         "Wybierz, które wartości pokazywać w trybie live (maksymalnie 8). Licznik Próbki jest zawsze widoczny." to
             "Choose which values to show in live mode (up to 8). The Samples counter is always visible.",
-        "Styl ekranu LIVE" to "Live screen style",
-        "Wybierz układ wartości na ekranie LIVE (zapisywany). Wykres zostaje zawsze na dole." to
-            "Choose the layout of the live values on the LIVE screen (saved). The chart always stays at the bottom.",
-        "Klasyczny" to "Classic",
-        "Wiersze wartości + wykres — jak dotychczas." to "Value rows + chart — as before.",
-        "Duże liczby" to "Big numbers",
-        "Wielkie RPM i prędkość nad resztą wartości." to "Huge RPM and speed above the other values.",
         "Paski" to "Bars",
-        "RPM i prędkość jako poziome paski postępu." to "RPM and speed as horizontal progress bars.",
-        "Łuki" to "Arcs",
-        "Obrotomierz i prędkościomierz w formie łuków." to "Tachometer and speedometer as arc gauges.",
         // Kokpit tab
         "Kokpit" to "Cockpit",
         "Wybierz kokpit" to "Pick a dashboard",
@@ -659,6 +649,7 @@ object L10n {
         "Łuk RPM + wielka prędkość + paski ECT i paliwa." to "RPM arc + big speed + ECT and fuel bars.",
         // Table scanner tab
         "Skaner tabel" to "Table scanner",
+        "Skaner tabel…" to "Table scanner…",
         "Skanuj 0x00-0xFF" to "Scan 0x00-0xFF",
         "Skanuję tabele 0x00-0xFF..." to "Scanning tables 0x00-0xFF...",
         "Skanowanie zakończone" to "Scan finished",
