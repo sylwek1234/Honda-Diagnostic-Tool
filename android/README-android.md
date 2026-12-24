@@ -417,6 +417,14 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  DROBNE POPRAWKI KOKPITU (0.9.146): (1) etykieta „BIEG" tłumaczona na
+  angielski („GEAR") — była rysowana jako stały tekst bez `L10n.tr`;
+  (2) przycisk podsumowania w dolnym rzędzie to teraz **same trzy poziome
+  kreski bez ramki**; (3) okno podsumowania jazdy: wszystkie wiersze na
+  jednym ekranie (kompaktowe odstępy, bez przewijania), **przyspieszenie
+  maksymalne zaraz pod blokiem RPM** (kolejność: prędkość śr./maks., RPM
+  śr./maks., przyspieszenie maks., spalanie śr./maks., TPS śr./maks.,
+  dystans, czas). Zmiany wyłącznie UI (bez nowych testów; 148/148).
   PODSUMOWANIE JAZDY Z DASHBOARDU (0.9.145): w dolnym rzędzie „Cyfrowego"
   po prawej od ŚREDNIEGO SPALANIA jest teraz ikona podsumowania (ciemna
   ramka jak przy „BIEG", trzy szare linie — styl liczników); dotknięcie

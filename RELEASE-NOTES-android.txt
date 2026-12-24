@@ -1,9 +1,6 @@
-﻿Wersja 0.9.145 (Android — WERSJA TESTOWA):
-- W dolnym rzędzie „Cyfrowego”, po prawej od średniego spalania, jest teraz
-  ikona podsumowania (w stylu liczników). Dotknięcie otwiera okno
-  podsumowania aktualnej jazdy: te same parametry co w podsumowaniu sesji
-  z historii (prędkość śr./maks., RPM śr./maks., spalanie śr./maks., TPS
-  śr./maks., dystans, czas przejazdu, przyspieszenie maksymalne) — bez
-  wykresów, w ciemnym stylu pasującym do dashboardu.
-- W odtwarzaniu podsumowanie dotyczy odtwarzanego fragmentu sesji.
+﻿Wersja 0.9.146 (Android — WERSJA TESTOWA):
+- W angielskim tłumaczeniu kokpit pokazuje „GEAR” zamiast „BIEG”.
+- Przycisk podsumowania to same poziome kreski (bez ramki).
+- Okno podsumowania jazdy mieści wszystkie wiersze na jednym ekranie,
+  przyspieszenie maksymalne jest zaraz pod obrotami (RPM).
 - Testy JVM: 148/148.

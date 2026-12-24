@@ -5,14 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,9 +53,8 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     // header: title left, close button right
                     Row(
@@ -68,16 +63,15 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                     ) {
                         Text(
                             L10n.tr("Podsumowanie jazdy"),
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = CYAN,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = onDismiss) {
-                            Text(L10n.tr("Zamknij"), color = LABEL_GRAY, fontSize = 14.sp)
+                            Text(L10n.tr("Zamknij"), color = LABEL_GRAY, fontSize = 13.sp)
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
 
                     if (s.sampleCount == 0) {
                         Text(
@@ -86,6 +80,8 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                             color = LABEL_GRAY,
                         )
                     } else {
+                        // compact rows so everything fits on one screen;
+                        // acceleration right below the RPM block
                         RideRow(L10n.tr("Prędkość średnia"), "%.1f km/h".format(s.avgSpeedKmh))
                         RideRow(L10n.tr("Prędkość maksymalna"), "${s.maxSpeedKmh} km/h")
                         RideRow(
@@ -95,6 +91,10 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                         RideRow(
                             L10n.tr("RPM maksymalne"),
                             "${s.maxRpm} ${L10n.tr("obr/min")}",
+                        )
+                        RideRow(
+                            L10n.tr("Przyspieszenie maksymalne"),
+                            "%.2f m/s²".format(s.maxAccelMs2),
                         )
                         RideRow(
                             L10n.tr("Średnie spalanie"),
@@ -110,10 +110,6 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                         RideRow(L10n.tr("TPS maksymalne"), "%.1f %%".format(s.maxTps))
                         RideRow(L10n.tr("Przejechany dystans"), "%.2f km".format(s.distanceKm))
                         RideRow(L10n.tr("Czas przejazdu"), formatRideDuration(s.durationSec))
-                        RideRow(
-                            L10n.tr("Przyspieszenie maksymalne"),
-                            "%.2f m/s²".format(s.maxAccelMs2),
-                        )
                     }
                 }
             }
@@ -127,19 +123,19 @@ private fun RideRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = LABEL_GRAY,
         )
         Text(
             value,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             color = VALUE_LIGHT,
         )

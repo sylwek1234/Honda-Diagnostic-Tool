@@ -432,7 +432,7 @@ private fun DrawScope.drawDashboard(
         GBOX_STROKE, Offset(690f * sx, 128f * sy), Size(140f * sx, 164f * sy),
         CornerRadius(22f * s, 22f * s), style = Stroke(width = 3f * s),
     )
-    drawAt("BIEG", 760f, 160f, 0.5f, style(15f, 8f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 3f))
+    drawAt(L10n.tr("BIEG"), 760f, 160f, 0.5f, style(15f, 8f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 3f))
     drawAt(
         GearPos.label(sample?.gear) ?: "—",
         760f, 258f, 0.5f,
@@ -507,17 +507,8 @@ private fun DrawScope.drawDashboard(
     drawAt(fuelValue, 705f, 412f, 0.5f, valueStyle)
 
     // ---- ride-summary button (bottom-right, right of ŚREDNIE SPALANIE) ------
-    // list icon in the dashboard style: dark box like the gear indicator,
-    // three gray lines (the last one shorter) — opens the ride summary
+    // just three horizontal gray lines (no frame) — opens the ride summary
     if (!thumbnail) {
-        drawRoundRect(
-            GBOX_BG, Offset(872f * sx, 362f * sy), Size(56f * sx, 56f * sy),
-            CornerRadius(14f * s, 14f * s),
-        )
-        drawRoundRect(
-            GBOX_STROKE, Offset(872f * sx, 362f * sy), Size(56f * sx, 56f * sy),
-            CornerRadius(14f * s, 14f * s), style = Stroke(width = 2f * s),
-        )
         for (i in 0..2) {
             val y = 376f + i * 12f
             val endX = if (i == 2) 906f else 916f
