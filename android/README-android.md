@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 129/129 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 4 `GaugeColorsTest` + 6 `DigitCellsTest` + 4 `AverageSpeedGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
+- Testy JVM: 133/133 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 4 `GaugeColorsTest` + 4 `TempBarTest` + 6 `DigitCellsTest` + 4 `AverageSpeedGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -348,6 +348,17 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  WSKAŹNIK TEMPERATURY PIONOWY, 11 SEGMENTÓW DO 110 °C (0.9.132):
+  w „Cyfrowym" prawa kolumna nad dolnym rzędem to pionowy słupek
+  temperatury płynu (`ui/TempBar.kt`): 11 segmentów po 10 °C (10..110 °C),
+  wypełnianych od dołu w górę kolorami płynnej skali (niebieski →
+  żółty 70 °C → czerwony 100 °C+), a **pod słupkiem** temperatura liczbowo
+  („+82°C", kolor wg skali). Usunięte pole „TEMP. ECT" z dolnego rzędu;
+  dolny rządek ma teraz 3 kolumny (DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE
+  SPALANIE, separator x=730 usunięty, średnie spalanie wyśrodkowane
+  w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
+  do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
+  razem 133/133.
   PRĘDKOŚĆ WYŚRODKOWANA LEWO-PRAWO (0.9.131): widoczne cyfry prędkości są
   wyśrodkowane na środku ekranu (x=480) — 1 cyfra na środku, 2 cyfry po obu
   stronach środka, 3 cyfry symetrycznie (`DigitCells.offsets`); puste wiodące

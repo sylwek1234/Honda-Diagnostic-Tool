@@ -52,11 +52,12 @@ import kotlin.math.min
  *          no numeric RPM readout — only the bar + scale 0..12 ×1000
  *  - x=480 huge speed (180 px black) + "KM/H"
  *  - x=790 gear box 720..860 × 128..292 — the REAL gear from table 0xD1
+ *  - right strip (x=888): TEMP. coolant — vertical 11-segment bar 10..110 °C
+ *          ([TempBar], fills from the bottom with the smooth temperature
+ *          colours) and the numeric value directly under the bar
  *  - y=340 divider + columns: DYSTANS (x=60) | ŚREDNIA PRĘDKOŚĆ (x=370) |
- *          ŚREDNIE SPALANIE (x=610) | TEMP. ECT (x=900) — the SVG had
- *          TRYB/SPORT there, the app has no riding modes; fuel is shown in
- *          L/100 km whenever the bike is moving (speed > 0) and in L/h at
- *          standstill ([TripStats.fuelReadout])
+ *          ŚREDNIE SPALANIE (x=705); fuel is shown in L/100 km whenever the
+ *          bike is moving (speed > 0) and in L/h at standstill ([TripStats.fuelReadout])
  *
  * Draw order follows the SVG document order: dividers first, then the gauge,
  * then the texts. Trip stats come from the recorded session samples
@@ -218,7 +219,7 @@ private fun DrawScope.drawDashboard(
     // ---- divider lines (y=340 + column separators at x=320/640) -----------
     val divStroke = 2f * s
     drawLine(DIVIDER, Offset(40f * sx, 340f * sy), Offset(920f * sx, 340f * sy), divStroke)
-    for (vx in listOf(250, 490, 730)) {
+    for (vx in listOf(250, 490)) {
         drawLine(DIVIDER, Offset(vx * sx, 340f * sy), Offset(vx * sx, 410f * sy), divStroke)
     }
 
@@ -295,7 +296,35 @@ private fun DrawScope.drawDashboard(
         ),
     )
 
-    // ---- bottom row: DYSTANS | ŚREDNIA PRĘDKOŚĆ | TEMP. ECT ----------------
+    // ---- coolant temperature: right strip — label, vertical 11-segment bar
+    //      (10..110 °C, fills from the bottom), numeric value under the bar --
+    val tempX = 888f
+    val segW = 32f
+    val segGap = 3f
+    val tempTop = 124f
+    val tempBottom = 286f
+    val segH = ((tempBottom - tempTop) - segGap * (TempBar.SEGMENTS - 1)) / TempBar.SEGMENTS
+    drawAt("TEMP.", tempX, 114f, 0.5f, style(12f, 7f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f))
+    val litSegments = TempBar.litCount(sample?.ect)
+    for (i in 0 until TempBar.SEGMENTS) {
+        // i = 0 is the bottom 10 °C segment, i = 10 the top 110 °C segment
+        val top = tempBottom - (i + 1) * segH - i * segGap
+        val color = if (i < litSegments) Color(TempBar.segmentArgb(i)) else Color(0xFF20252E)
+        drawRoundRect(
+            color,
+            Offset((tempX - segW / 2f) * sx, top * sy),
+            Size(segW * sx, segH * sy),
+            CornerRadius(3f * s, 3f * s),
+        )
+    }
+    val ectColor = sample?.let { Color(GaugeColors.tempArgb(it.ect)) } ?: VALUE_LIGHT
+    drawAt(
+        sample?.let { "%+.0f°C".format(it.ect) } ?: "—",
+        tempX, 326f, 0.5f,
+        style(28f, 10f, FontWeight.ExtraBold, ectColor, letterSpacingPx = 1f),
+    )
+
+    // ---- bottom row: DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE ----------
     val labelStyle = style(14f, 7.5f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f)
     val valueStyle = style(36f, 12f, FontWeight.ExtraBold, VALUE_LIGHT, FontFamily.Monospace)
 
@@ -324,15 +353,6 @@ private fun DrawScope.drawDashboard(
     val fuel = TripStats.fuelReadout(stats, sample?.speed ?: 0, sample?.fuel)
     val fuelValue: AnnotatedString = if (fuel != null) valueWithUnit(fuel.value, fuel.unit)
     else buildAnnotatedString { append("—") }
-    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 610f, 374f, 0.5f, labelStyle)
-    drawAt(fuelValue, 610f, 412f, 0.5f, valueStyle)
-
-    drawAt(L10n.tr("TEMP. ECT"), 900f, 374f, 1f, labelStyle)
-    // coolant temperature colour: blue (cold) → yellow → red at 100 °C
-    val ectColor = sample?.let { Color(GaugeColors.tempArgb(it.ect)) } ?: VALUE_LIGHT
-    drawAt(
-        sample?.let { "%+.0f°C".format(it.ect) } ?: "—",
-        900f, 412f, 1f,
-        style(32f, 11f, FontWeight.ExtraBold, ectColor, letterSpacingPx = 2f),
-    )
+    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 705f, 374f, 0.5f, labelStyle)
+    drawAt(fuelValue, 705f, 412f, 0.5f, valueStyle)
 }
