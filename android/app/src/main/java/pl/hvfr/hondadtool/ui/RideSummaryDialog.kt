@@ -25,20 +25,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import pl.hvfr.hondadtool.L10n
-import pl.hvfr.hondadtool.session.MetricSpread
 import pl.hvfr.hondadtool.session.RideSummary
-import pl.hvfr.hondadtool.session.formatMetricValue
 import pl.hvfr.hondadtool.session.formatRideDuration
 
 /**
  * Ride summary of the CURRENT session (live, or the replayed portion during
  * replay), opened from the lines icon in the bottom-right of the "Cyfrowy"
- * dashboard. **Every parameter of the session-history summary** as a compact
- * 3-column grid of narrow tiles on one screen: per metric (speed, RPM, fuel,
- * TPS, acceleration) the average, min, Q1, median, Q3 and max — the same
- * numbers the history dialog shows in its rows and chart headers/distribution
- * lines — plus distance and ride time. Dashboard styling: dark gradient card,
- * cyan title, gray labels, light values, gear-box-like tiles.
+ * dashboard. Exactly the values the session-history summary shows — average,
+ * median (chart header) and maximum per metric, **no minimums/quartiles** —
+ * in a compact 3-column grid that fits on one screen: speed | RPM | fuel,
+ * then TPS | acceleration (right below the RPM tile) | distance, then ride
+ * time. Dashboard styling: dark gradient card, cyan title, gray labels,
+ * light values, gear-box-like tiles.
  */
 @Composable
 fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
@@ -90,37 +88,57 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                     } else {
                         val rpmUnit = L10n.tr("obr/min")
                         val fuelL100 = s.medianFuelL100 != null
-                        val fuelUnit = if (fuelL100) "L/100 km" else "L/h"
-                        // row 1 — speed | RPM | fuel (each: avg, min, Q1, median, Q3, max)
+                        // row 1 — speed | RPM | fuel (avg / median / max, like history)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MetricTile(
-                                L10n.tr("Prędkość"), "km/h", 1, s.charts.speedKmh,
-                                avg = "%.1f km/h".format(s.avgSpeedKmh),
-                                modifier = Modifier.weight(1f),
+                            SummaryTile(
+                                L10n.tr("Prędkość"),
+                                listOf(
+                                    L10n.tr("ŚR.") to "%.1f km/h".format(s.avgSpeedKmh),
+                                    L10n.tr("MED.") to "%.1f km/h".format(s.medianSpeedKmh),
+                                    L10n.tr("MAKS.") to "${s.maxSpeedKmh} km/h",
+                                ),
+                                Modifier.weight(1f),
                             )
-                            MetricTile(
-                                "RPM", rpmUnit, 0, s.charts.rpm,
-                                avg = "%.0f $rpmUnit".format(s.avgRpm),
-                                modifier = Modifier.weight(1f),
+                            SummaryTile(
+                                "RPM",
+                                listOf(
+                                    L10n.tr("ŚR.") to "%.0f $rpmUnit".format(s.avgRpm),
+                                    L10n.tr("MED.") to "%.0f $rpmUnit".format(s.medianRpm),
+                                    L10n.tr("MAKS.") to "${s.maxRpm} $rpmUnit",
+                                ),
+                                Modifier.weight(1f),
                             )
-                            MetricTile(
-                                L10n.tr("Spalanie"), fuelUnit, 1, s.charts.fuel,
-                                avg = s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
-                                    ?: "%.1f L/h".format(s.avgFuelLh),
-                                modifier = Modifier.weight(1f),
+                            SummaryTile(
+                                L10n.tr("Spalanie"),
+                                listOf(
+                                    L10n.tr("ŚR.") to (s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
+                                        ?: "%.1f L/h".format(s.avgFuelLh)),
+                                    L10n.tr("MED.") to (s.medianFuelL100?.let { "%.1f L/100 km".format(it) }
+                                        ?: "%.1f L/h".format(s.medianFuelLh)),
+                                    L10n.tr("MAKS.") to (s.maxFuelL100?.let { "%.1f L/100 km".format(it) }
+                                        ?: "%.1f L/h".format(s.maxFuelLh)),
+                                ),
+                                Modifier.weight(1f),
                             )
                         }
                         // row 2 — TPS | acceleration (right below the RPM tile) | distance
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MetricTile(
-                                "TPS", "%", 1, s.charts.tps,
-                                avg = "%.1f %%".format(s.avgTps),
-                                modifier = Modifier.weight(1f),
+                            SummaryTile(
+                                "TPS",
+                                listOf(
+                                    L10n.tr("ŚR.") to "%.1f %%".format(s.avgTps),
+                                    L10n.tr("MED.") to "%.1f %%".format(s.medianTps),
+                                    L10n.tr("MAKS.") to "%.1f %%".format(s.maxTps),
+                                ),
+                                Modifier.weight(1f),
                             )
-                            MetricTile(
-                                L10n.tr("Przyspieszenie"), "m/s²", 2, s.charts.accelMs2,
-                                avg = "%.2f m/s²".format(s.charts.accelMs2.avg),
-                                modifier = Modifier.weight(1f),
+                            SummaryTile(
+                                L10n.tr("Przyspieszenie"),
+                                listOf(
+                                    L10n.tr("MED.") to "%.2f m/s²".format(s.medianAccelMs2),
+                                    L10n.tr("MAKS.") to "%.2f m/s²".format(s.maxAccelMs2),
+                                ),
+                                Modifier.weight(1f),
                             )
                             SummaryTile(
                                 L10n.tr("DYSTANS"),
@@ -145,37 +163,8 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
 }
 
 /**
- * One summary tile: gray label on top, then sub-label (ŚR./MIN./Q1/MED./Q3/
- * MAKS.) + light bold value per line — the gear-box look (dark fill, subtle
- * stroke). [avg] is the history-dialog row value (for speed the
- * distance-based average, for fuel the ratio-based one); the remaining
- * numbers come from [spread], exactly like the chart distribution line.
- */
-@Composable
-private fun MetricTile(
-    label: String,
-    unit: String,
-    decimals: Int,
-    spread: MetricSpread,
-    avg: String,
-    modifier: Modifier = Modifier,
-) {
-    SummaryTile(
-        label,
-        listOf(
-            L10n.tr("ŚR.") to avg,
-            "MIN." to formatMetricValue(spread.min, decimals, unit),
-            "Q1" to formatMetricValue(spread.q1, decimals, unit),
-            L10n.tr("MED.") to formatMetricValue(spread.median, decimals, unit),
-            "Q3" to formatMetricValue(spread.q3, decimals, unit),
-            L10n.tr("MAKS.") to formatMetricValue(spread.max, decimals, unit),
-        ),
-        modifier,
-    )
-}
-
-/**
- * One summary tile: gray label on top, then sub-label + light bold value per
+ * One summary tile: gray label on top, then sub-label (ŚR./MED./MAKS. —
+ * exactly the values the history summary shows) + light bold value per
  * line — the gear-box look (dark fill, subtle stroke).
  */
 @Composable
