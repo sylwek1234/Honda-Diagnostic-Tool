@@ -27,6 +27,7 @@ class TripStatsTest {
         val r = TripStats.compute(s)!!
         assertEquals(0.1, r.distanceKm, 1e-9)   // 36 km/h × 10 s
         assertEquals(36.0, r.avgSpeedKmh, 1e-9)
+        assertEquals(0.0, r.avgFuelLh, 1e-9)
         assertNull(r.fuelL100)                  // < 1 km: L/100 not meaningful
     }
 
@@ -42,6 +43,7 @@ class TripStatsTest {
         // fuel: 60 s × 6 L/h + transition (6+1)/2 L/h + 59 s × 1 L/h
         val litres = 0.1 + 3.5 / 3600.0 + 59 / 3600.0
         assertEquals(100.0 * litres / 1.21, r.fuelL100!!, 1e-9)
+        assertEquals(litres / (120.0 / 3600.0), r.avgFuelLh, 1e-9)
     }
 
     @Test

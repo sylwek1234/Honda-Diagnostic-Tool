@@ -52,9 +52,9 @@ import kotlin.math.min
  *  - x=165 "RPM" / big monospace rpm (cyan) / "OBR / MIN"
  *  - x=480 huge speed (180 px black) + "KM/H"
  *  - x=790 gear box 720..860 × 128..292 — the REAL gear from table 0xD1
- *  - y=340 divider + columns: DYSTANS (x=60) | ŚREDNIA PRĘDKOŚĆ (x=480) |
- *          TEMP. ECT (x=900) — the SVG had TRYB/SPORT there, the app has no
- *          riding modes
+ *  - y=340 divider + columns: DYSTANS (x=60) | ŚREDNIA PRĘDKOŚĆ (x=370) |
+ *          ŚREDNIE SPALANIE (x=610) | TEMP. ECT (x=900) — the SVG had
+ *          TRYB/SPORT there, the app has no riding modes
  *
  * Draw order follows the SVG document order: dividers first, then the gauge,
  * then the texts. Trip stats come from the recorded session samples
@@ -89,7 +89,7 @@ private val PREVIEW_SAMPLE = LiveSample(
     rpm = 6850, ect = 82.0, tps = 0.0, map = 0, bat = 12.0, speed = 128,
     inj = 0.0, ign = 0.0, gear = 5,   // byte[2]=05 → 4th gear on the RC79
 )
-private val PREVIEW_STATS = TripStats.Result(142.8, 84.2, null)
+private val PREVIEW_STATS = TripStats.Result(142.8, 84.2, 5.4, 5.4)
 
 @Composable
 fun DigitalScreen(
@@ -192,8 +192,9 @@ private fun DrawScope.drawDashboard(
     // ---- divider lines (y=340 + column separators at x=320/640) -----------
     val divStroke = 2f * s
     drawLine(DIVIDER, Offset(40f * sx, 340f * sy), Offset(920f * sx, 340f * sy), divStroke)
-    drawLine(DIVIDER, Offset(320f * sx, 340f * sy), Offset(320f * sx, 410f * sy), divStroke)
-    drawLine(DIVIDER, Offset(640f * sx, 340f * sy), Offset(640f * sx, 410f * sy), divStroke)
+    for (vx in listOf(250, 490, 730)) {
+        drawLine(DIVIDER, Offset(vx * sx, 340f * sy), Offset(vx * sx, 410f * sy), divStroke)
+    }
 
     // ---- segmented RPM bar (track dashes 16 px, gap 6 px) ------------------
     val barY = BAR_Y * sy
@@ -295,11 +296,21 @@ private fun DrawScope.drawDashboard(
         60f, 412f, 0f, valueStyle,
     )
 
-    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 480f, 374f, 0.5f, labelStyle)
+    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 370f, 374f, 0.5f, labelStyle)
     drawAt(
         valueWithUnit(stats?.let { "%.1f".format(it.avgSpeedKmh) } ?: "—", "km/h"),
-        480f, 412f, 0.5f, valueStyle,
+        370f, 412f, 0.5f, valueStyle,
     )
+
+    // average fuel consumption: L/100 km once the trip exceeds 1 km, L/h before that
+    val l100 = stats?.fuelL100
+    val fuelValue: AnnotatedString = when {
+        stats == null -> buildAnnotatedString { append("—") }
+        l100 != null -> valueWithUnit("%.1f".format(l100), "L/100")
+        else -> valueWithUnit("%.1f".format(stats.avgFuelLh), "L/h")
+    }
+    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 610f, 374f, 0.5f, labelStyle)
+    drawAt(fuelValue, 610f, 412f, 0.5f, valueStyle)
 
     drawAt(L10n.tr("TEMP. ECT"), 900f, 374f, 1f, labelStyle)
     drawAt(

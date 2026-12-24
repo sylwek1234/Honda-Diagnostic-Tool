@@ -650,6 +650,7 @@ object L10n {
         "TEMP." to "TEMP.",
         "TEMP. ECT" to "TEMP. ECT",
         "BIEG" to "GEAR",
+        "ŚREDNIE SPALANIE" to "AVG. FUEL",
         "Duże paski RPM, prędkości, TPS i MAP." to "Big bars for RPM, speed, TPS and MAP.",
         "Kompakt" to "Compact",
         "Łuk RPM + wielka prędkość + paski ECT i paliwa." to "RPM arc + big speed + ECT and fuel bars.",

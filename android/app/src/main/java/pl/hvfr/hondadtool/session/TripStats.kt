@@ -4,9 +4,10 @@ package pl.hvfr.hondadtool.session
  * Trip-computer statistics derived from the timestamped session samples
  * (used by the "Cyfrowy" cockpit: DYSTANS / ŚREDNIA PRĘDKOŚĆ).
  *
- *  - distance  = Σ speed·dt (trapezoidal, km/h × hours -> km)
- *  - avg speed = distance / elapsed time (moving + stops)
- *  - L/100 km  = 100 · Σ fuel·dt / distance (null when the trip is too short)
+ *  - distance   = Σ speed·dt (trapezoidal, km/h × hours -> km)
+ *  - avg speed  = distance / elapsed time (moving + stops)
+ *  - avg flow   = Σ fuel·dt / elapsed time (L/h, shown when the trip is too short for L/100)
+ *  - L/100 km   = 100 · Σ fuel·dt / distance (null when the trip is too short)
  *
  * Gaps between samples are clamped to [MAX_DT] seconds so a pause between
  * checkpoints or a replay seek never inflates the counters; out-of-order
@@ -20,6 +21,7 @@ object TripStats {
         val distanceKm: Double,
         val avgSpeedKmh: Double,
         val fuelL100: Double?,
+        val avgFuelLh: Double,
     )
 
     fun compute(samples: List<SampleRecord>): Result? {
@@ -38,8 +40,9 @@ object TripStats {
             durS += dt
         }
         if (durS <= 0.0) return null
-        val avg = dist / (durS / 3600.0)
+        val durH = durS / 3600.0
+        val avg = dist / durH
         val l100 = if (dist > 1.0) 100.0 * litres / dist else null
-        return Result(dist, avg, l100)
+        return Result(dist, avg, l100, litres / durH)
     }
 }

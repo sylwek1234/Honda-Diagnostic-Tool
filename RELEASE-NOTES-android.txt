@@ -1,21 +1,15 @@
-Wersja 0.9.124 (Android):
-- KOKPIT „CYFROWY" 1:1 wg grafiki SVG (gdzie szukać: zakładka Kokpit
-  → przycisk „Zmień" w prawym górnym rogu → karta „Cyfrowy" z miniaturą
-  dashboardu): segmentowany pasek RPM 0-12 (×1000) z gradientem
-  cyan→żółty→czerwony i poświatą, cyfrowy odczyt RPM, gigantyczna
-  prędkość na środku, boks „BIEG" po prawej (realny bieg z ECU), dolny
-  rządek: DYSTANS / ŚREDNIA PRĘDKOŚĆ / TEMP. ECT.
-- Poprawki układu dashboardu: wszystko rysowane w układzie SVG 960×440
-  (dolny rządek na swoim miejscu — w 0.9.123 był u góry, na pasku RPM);
-  karta „Cyfrowy" w wyborze kokpitu pokazuje miniaturę dashboardu.
-- Statystyki dystansu i średniej prędkości z próbek sesji (także w live,
-  gdy zapis sesji jest wyłączony).
-- KOKPIT „TACHOMETR" 1:1: szeroki łuk 195-360°, 12 segmentów, czerwona
-  strefa 10-12 tys. obr/min, prędkość w środku, boks biegu i średnie
-  spalanie.
-- REALNY BIEG z ECU (tabela 0xD1): komórka „Bieg" w LIVE obok „Próbki",
-  boks w kokpicie, zapis w nagraniach sesji (.hvfr, klucz "gear");
-  odtwarzanie sesji pokazuje bieg z nagrania.
-- SKANER TABEL w menu: pełnoekranowe okno, skan działa w tle po
-  zamknięciu, etykieta skanu, przycisk „Wyślij na serwer" (raport TXT).
-- LIVE: powrót do klasycznych wierszy (wszystkie wybrane wartości).
+Wersja 0.9.125 (Android):
+- KOKPIT PEŁNOEKRANOWY: gdy w zakładce Kokpit wybrany jest dashboard,
+  górny pasek (połączenie/status) i dolne zakładki są ukryte, a dashboard
+  zajmuje cały ekran. Powrót do wyboru stylu: „Zmień" (prawy górny róg)
+  albo systemowy Back — paski wracają.
+- WYGŁADZANIE PRĘDKOŚCI w kokpitach: licznik nie skacze już 61/62/61/62
+  (średnia ruchoma z histerezą — reakcja na realne przyspieszanie jest
+  nadal szybka, ok. 1 s). Dotyczy wszystkich stylów kokpitu (także replay).
+- ŚREDNIE SPALANIE w kokpicie „Cyfrowy": dolny rządek ma 4 kolumny:
+  DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE | TEMP. ECT
+  (L/100 km po przekroczeniu 1 km, inaczej średnie L/h).
+- Kokpit „Tachometr" liczy średnie spalanie z tego samego źródła.
+- KOKPIT „CYFROWY" 1:1 wg grafiki SVG (przycisk „Zmień" → karta
+  „Cyfrowy" z miniaturą): segmentowany pasek RPM, prędkość, boks „BIEG"
+  z realnym biegiem z ECU, dolne statystyki sesji.

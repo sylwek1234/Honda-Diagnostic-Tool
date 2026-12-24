@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -207,7 +208,7 @@ data class ReplayState(
 )
 
 private fun SampleRecord.toLiveSample() =
-    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel, gear)
+    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel, gear, ts)
 
 private fun LiveSample.toRecord(ts: Double) =
     SampleRecord(ts, rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel, gear)
@@ -362,6 +363,8 @@ fun App() {
     var cockpitStyle by remember {
         mutableStateOf(CockpitStyle.fromKey(prefs.getString("cockpit_style", null)))
     }
+    // smoothed speed readout for the cockpit dashboards (calms 61/62/61 jitter)
+    val speedSmoother = remember { SpeedSmoother() }
     // real gear position: raw byte[2] of table 0xD1 (null = not read yet)
     var liveGear by remember { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -1712,12 +1715,18 @@ fun App() {
         LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
 
+    // Full-screen cockpit: while a dashboard is picked on the Kokpit tab the
+    // connection/status top bar and the bottom tabs are hidden and the dashboard
+    // takes the whole area (Back or "Zmień" returns to the picker, bars come back).
+    val cockpitMode = tab == 1 && cockpitStyle != null
+    BackHandler(enabled = cockpitMode) { clearCockpitStyle() }
+
     MaterialTheme(
         colorScheme = if (darkTheme) DarkGreyScheme else LightGreyScheme,
     ) {
     Scaffold(
         topBar = {
-            Surface(color = topBarColor, contentColor = Color.White, tonalElevation = 0.dp, shadowElevation = 4.dp) {
+            if (!cockpitMode) Surface(color = topBarColor, contentColor = Color.White, tonalElevation = 0.dp, shadowElevation = 4.dp) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -1871,7 +1880,7 @@ fun App() {
             }
         },
         bottomBar = {
-            Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+            if (!cockpitMode) Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -1917,6 +1926,18 @@ fun App() {
         },
     ) { pad ->
         val rp = replay
+        // smoothed speed for the cockpit dashboards (live and replay alike)
+        val rawCockpitSample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull()
+        val cockpitSample = remember(rawCockpitSample, rp?.session?.meta?.id) {
+            if (rawCockpitSample == null) {
+                speedSmoother.reset()
+                null
+            } else {
+                rawCockpitSample.copy(
+                    speed = speedSmoother.push(rawCockpitSample.speed, rawCockpitSample.ts),
+                )
+            }
+        }
         val chartSamples = rp?.samples ?: samples
         val chartTotal = rp?.samples?.size ?: sampleTotal
         val chartEnd = rp?.index ?: chartEndAbs
@@ -1933,10 +1954,13 @@ fun App() {
         // confirmation dialogs, DTC confirm dialog).
         Box(
             Modifier
-                .padding(pad)
-                .fillMaxSize()
                 .then(
-                    if (landscape) Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    if (cockpitMode) Modifier.fillMaxSize()
+                    else Modifier.padding(pad).fillMaxSize()
+                )
+                .then(
+                    if (cockpitMode) Modifier
+                    else if (landscape) Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     else Modifier.padding(12.dp)
                 )
         ) {
@@ -1965,7 +1989,7 @@ fun App() {
                     style = cockpitStyle,
                     onPick = { updateCockpitStyle(it) },
                     onClear = { clearCockpitStyle() },
-                    sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
+                    sample = cockpitSample,
                     sessionSamples = if (rp != null) rp.session.samples.take(rp.index)
                                      else (recorder?.samples
                                          ?: samples.map { it.toRecord(it.ts) }),

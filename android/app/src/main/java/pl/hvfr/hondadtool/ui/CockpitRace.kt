@@ -40,6 +40,7 @@ import kotlinx.coroutines.delay
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.core.GearPos
 import pl.hvfr.hondadtool.session.SampleRecord
+import pl.hvfr.hondadtool.session.TripStats
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -93,13 +94,10 @@ fun RaceScreen(sample: LiveSample?, sessionSamples: List<SampleRecord>,
     }
 }
 
-/** Average fuel over the recorded samples: L/100 while moving (Σfuel/Σdist), L/h at standstill. */
+/** Average fuel over the recorded samples: L/100 km once the trip exceeds 1 km, L/h before that. */
 private fun avgFuelText(sessionSamples: List<SampleRecord>): String {
-    if (sessionSamples.isEmpty()) return ""
-    val litres = sessionSamples.sumOf { it.fuel }
-    val distance = sessionSamples.sumOf { it.speed.toDouble() }
-    return if (distance > 30.0) "%.1f L/100".format(100 * litres / distance)
-    else "%.1f L/h".format(sessionSamples.map { it.fuel }.average())
+    val r = TripStats.compute(sessionSamples) ?: return ""
+    return r.fuelL100?.let { "%.1f L/100".format(it) } ?: "%.1f L/h".format(r.avgFuelLh)
 }
 
 @Composable
