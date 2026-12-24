@@ -1,8 +1,4 @@
-Wersja 0.9.133 (Android — WERSJA TESTOWA):
-- Dotknij pola DYSTANS, ŚREDNIA PRĘDKOŚĆ lub ŚREDNIE SPALANIE w dolnym
-  rzędzie „Cyfrowego” — otworzy się okienko z możliwością wyzerowania tego
-  licznika od tego momentu. Po potwierdzeniu licznik startuje od 0.0 i liczy
-  od nowa z kolejnych próbek; pozostałe liczniki pozostają bez zmian.
-- W odtwarzaniu (replay) zerowanie liczy od aktualnie pokazanej próbki;
-  w jeździe na żywo — od bieżącej chwili. Nowa sesja czyści wyzerowania.
+Wersja 0.9.134 (Android — WERSJA TESTOWA):
+- Skrzynka „BIEG” odsunięta trochę w lewo od wskaźnika temperatury
+  (30 px w lewo — większy odstęp między biegami a słupkiem temperatury).
 - Testy JVM: 140/140.

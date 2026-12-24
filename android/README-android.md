@@ -348,6 +348,10 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  BIEG ODSUNIĘTY OD WSKAŹNIKA TEMPERATURY (0.9.134): skrzynka „BIEG"
+  przesunięta 30 px w lewo (rect 690..830 zamiast 720..860, środek x=760) —
+  odstęp od pionowego słupka temperatury (lewa krawędź 872) rośnie z 12 do
+  42 px. Zmiana wyłącznie pozycyjna (brak nowych testów; 140/140 bez zmian).
   ZEROWANIE LICZNIKÓW PRZEZ DOTKNIĘCIE (0.9.133): na „Cyfrowym" dotknięcie
   dowolnego z trzech pól dolnego rzędu (DYSTANS, ŚREDNIA PRĘDKOŚĆ, ŚREDNIE
   SPALANIE) otwiera okienko potwierdzenia „Wyzeruj / Anuluj"; po

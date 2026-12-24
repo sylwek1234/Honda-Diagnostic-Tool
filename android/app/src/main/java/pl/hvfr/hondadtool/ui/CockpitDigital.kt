@@ -59,7 +59,8 @@ import kotlin.math.min
  *          (~10000 rpm)→dark red (12000) + glow ([GaugeColors.rpmArgb]);
  *          no numeric RPM readout — only the bar + scale 0..12 ×1000
  *  - x=480 huge speed (180 px black) + "KM/H"
- *  - x=790 gear box 720..860 × 128..292 — the REAL gear from table 0xD1
+ *  - x=760 gear box 690..830 × 128..292 — the REAL gear from table 0xD1
+ *          (30 px left of the temp strip so the two indicators do not touch)
  *  - right strip (x=888): TEMP. coolant — vertical 11-segment bar 10..110 °C
  *          ([TempBar], fills from the bottom with the smooth temperature
  *          colours) and the numeric value directly under the bar
@@ -352,19 +353,19 @@ private fun DrawScope.drawDashboard(
     )
     drawAt("KM/H", 480f, 308f, 0.5f, style(22f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 6f))
 
-    // ---- gear box: rect 720,128 140×164 rx=22 ------------------------------
+    // ---- gear box: rect 690,128 140×164 rx=22 (30 px left of the TEMP bar) --
     drawRoundRect(
-        GBOX_BG, Offset(720f * sx, 128f * sy), Size(140f * sx, 164f * sy),
+        GBOX_BG, Offset(690f * sx, 128f * sy), Size(140f * sx, 164f * sy),
         CornerRadius(22f * s, 22f * s),
     )
     drawRoundRect(
-        GBOX_STROKE, Offset(720f * sx, 128f * sy), Size(140f * sx, 164f * sy),
+        GBOX_STROKE, Offset(690f * sx, 128f * sy), Size(140f * sx, 164f * sy),
         CornerRadius(22f * s, 22f * s), style = Stroke(width = 3f * s),
     )
-    drawAt("BIEG", 790f, 160f, 0.5f, style(15f, 8f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 3f))
+    drawAt("BIEG", 760f, 160f, 0.5f, style(15f, 8f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 3f))
     drawAt(
         GearPos.label(sample?.gear) ?: "—",
-        790f, 258f, 0.5f,
+        760f, 258f, 0.5f,
         style(
             108f, 30f, FontWeight.Black, CYAN,
             shadow = Shadow(CYAN, Offset.Zero, blurRadius = 5f * s),
