@@ -1,4 +1,5 @@
-Wersja 0.9.134 (Android — WERSJA TESTOWA):
-- Skrzynka „BIEG” odsunięta trochę w lewo od wskaźnika temperatury
-  (30 px w lewo — większy odstęp między biegami a słupkiem temperatury).
-- Testy JVM: 140/140.
+Wersja 0.9.135 (Android — WERSJA TESTOWA):
+- Cyfry temperatury pod słupkiem mają kolor aktualnie najwyższego zapalonego
+  segmentu wskaźnika — zmieniają się skokowo co 10 °C razem ze słupkiem
+  (np. 82 °C = kolor segmentu 80 °C), zamiast płynnej skali.
+- Testy JVM: 141/141.

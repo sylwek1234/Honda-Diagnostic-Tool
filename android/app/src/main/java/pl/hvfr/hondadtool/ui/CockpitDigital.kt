@@ -393,7 +393,11 @@ private fun DrawScope.drawDashboard(
             CornerRadius(3f * s, 3f * s),
         )
     }
-    val ectColor = sample?.let { Color(GaugeColors.tempArgb(it.ect)) } ?: VALUE_LIGHT
+    // digits under the bar share the colour of the topmost lit segment
+    // (10 °C steps like the bar, not the smooth scale)
+    val ectColor = sample
+        ?.let { Color(TempBar.topSegmentArgb(it.ect) ?: GaugeColors.tempArgb(it.ect)) }
+        ?: VALUE_LIGHT
     drawAt(
         sample?.let { "%+.0f°C".format(it.ect) } ?: "—",
         tempX, 326f, 0.5f,

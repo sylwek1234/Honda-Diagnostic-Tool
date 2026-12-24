@@ -1,6 +1,7 @@
 package pl.hvfr.hondadtool
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import pl.hvfr.hondadtool.ui.GaugeColors
 import pl.hvfr.hondadtool.ui.TempBar
@@ -44,5 +45,20 @@ class TempBarTest {
         assertEquals(GaugeColors.ARGB_YELLOW, TempBar.segmentArgb(6)) // 70 °C
         assertEquals(GaugeColors.ARGB_RED, TempBar.segmentArgb(9))    // 100 °C red
         assertEquals(GaugeColors.ARGB_RED, TempBar.segmentArgb(10))   // 110 °C red
+    }
+
+    @Test
+    fun `numeric value colour matches the topmost lit segment`() {
+        assertNull(TempBar.topSegmentArgb(null))
+        assertNull(TempBar.topSegmentArgb(Double.NaN))
+        // nothing lit yet (< 10 °C) → the cold blue of the first segment
+        assertEquals(TempBar.segmentArgb(0), TempBar.topSegmentArgb(5.0)!!)
+        assertEquals(TempBar.segmentArgb(0), TempBar.topSegmentArgb(-20.0)!!)
+        // 82 °C: eight segments lit, digits use the 80 °C segment colour
+        assertEquals(TempBar.segmentArgb(7), TempBar.topSegmentArgb(82.0)!!)
+        // steps at the 10 °C boundaries (like the bar), not the smooth scale
+        assertEquals(TempBar.segmentArgb(6), TempBar.topSegmentArgb(79.9)!!)
+        assertEquals(TempBar.segmentArgb(9), TempBar.topSegmentArgb(100.0)!!)
+        assertEquals(TempBar.segmentArgb(10), TempBar.topSegmentArgb(115.0)!!)
     }
 }

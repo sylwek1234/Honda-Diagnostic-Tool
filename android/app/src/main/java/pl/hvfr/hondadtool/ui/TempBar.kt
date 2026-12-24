@@ -24,4 +24,14 @@ object TempBar {
 
     /** Colour (ARGB) of the lit segment [index]. */
     fun segmentArgb(index: Int): Int = GaugeColors.tempArgb(segmentTempC(index))
+
+    /**
+     * Colour (ARGB) of the currently **topmost lit segment** for a coolant
+     * temperature [ectC] — the numeric value under the bar uses it, so the
+     * readout matches the bar exactly (changes in 10 °C steps, not on the
+     * smooth scale). Null only when no sample is known; below 10 °C (nothing
+     * lit yet) it is the cold blue of segment 0.
+     */
+    fun topSegmentArgb(ectC: Double?): Int? =
+        if (ectC == null || ectC.isNaN()) null else segmentArgb(maxOf(litCount(ectC) - 1, 0))
 }
