@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.hvfr.hondadtool.L10n
+import pl.hvfr.hondadtool.session.SampleRecord
 
 /**
  * The "Kokpit" (dashboard) tab: the user picks one of the full-screen
@@ -52,7 +53,7 @@ enum class CockpitStyle(
 ) {
     SPORT("sport", "Sport", "Dwa wielkie łuki: obrotomierz i prędkościomierz."),
     RACE("race", "Tachometr", "Segmentowy łuk 0-12 ×1000 obr/min z czerwoną strefą, wielka prędkość, zegar i średnie spalanie."),
-    DIGITAL("digital", "Cyfrowy", "Wielkie liczby RPM i prędkości na środku ekranu."),
+    DIGITAL("digital", "Cyfrowy", "Pasek RPM z gradientem, wielki prędkościomierz, bieg z ECU, dystans i średnie."),
     BARS("bars", "Paski", "Duże paski RPM, prędkości, TPS i MAP."),
     COMPACT("compact", "Kompakt", "Łuk RPM + wielka prędkość + paski ECT i paliwa.");
 
@@ -76,15 +77,14 @@ fun CockpitTab(
     onPick: (CockpitStyle) -> Unit,
     onClear: () -> Unit,
     sample: LiveSample?,
-    samples: List<LiveSample>,
-    gear: Int? = null,
+    sessionSamples: List<SampleRecord>,
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (style == null) {
         CockpitPicker(onPick, sample, landscape, modifier)
     } else {
-        CockpitScreen(style, onClear, sample, samples, gear, landscape, modifier)
+        CockpitScreen(style, onClear, sample, sessionSamples, landscape, modifier)
     }
 }
 
@@ -162,9 +162,10 @@ private fun CockpitCard(
                 MiniArc("×1000", GaugeMath.rpmFraction(sample?.rpm ?: 0), 60, color = Color(0xFFFFB300))
                 MiniArc("km/h", GaugeMath.speedFraction(sample?.speed ?: 0), 60)
             }
-            CockpitStyle.DIGITAL -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("12 450", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = RPM_COLOR)
-                Text("128", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            CockpitStyle.DIGITAL -> Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("128", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                MiniBar(0.57f, Color(0xFF00E5FF))
+                MiniBar(0.78f, Color(0xFFFFD600))
             }
             CockpitStyle.BARS -> Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                 MiniBar(GaugeMath.rpmFraction(sample?.rpm ?: 0), RPM_COLOR)
@@ -247,16 +248,15 @@ private fun CockpitScreen(
     style: CockpitStyle,
     onChange: () -> Unit,
     sample: LiveSample?,
-    samples: List<LiveSample>,
-    gear: Int?,
+    sessionSamples: List<SampleRecord>,
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize().background(Color.Black)) {
         when (style) {
             CockpitStyle.SPORT -> SportScreen(sample, landscape, Modifier.align(Alignment.Center))
-            CockpitStyle.RACE -> RaceScreen(sample, samples, gear, landscape, Modifier.align(Alignment.Center))
-            CockpitStyle.DIGITAL -> DigitalScreen(sample, landscape, Modifier.align(Alignment.Center))
+            CockpitStyle.RACE -> RaceScreen(sample, sessionSamples, landscape, Modifier.align(Alignment.Center))
+            CockpitStyle.DIGITAL -> DigitalScreen(sample, sessionSamples, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.BARS -> BarsScreen(sample, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.COMPACT -> CompactScreen(sample, landscape, Modifier.align(Alignment.Center))
         }
@@ -344,37 +344,6 @@ private fun SportScreen(sample: LiveSample?, landscape: Boolean, modifier: Modif
                 valueSp = if (landscape) 30 else 38,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        SecondaryStrip(sample, landscape)
-    }
-}
-
-@Composable
-private fun DigitalScreen(sample: LiveSample?, landscape: Boolean, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text("RPM", fontSize = if (landscape) 13.sp else 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            sample?.let { GaugeMath.rpmText(it.rpm) } ?: "—",
-            fontSize = if (landscape) 72.sp else 96.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (sample != null) rpmZoneColor(GaugeMath.rpmFraction(sample.rpm)) else Color(0xFF3A3B42),
-            softWrap = false,
-        )
-        Text("obr/min", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Text(L10n.tr("Prędkość"), fontSize = if (landscape) 13.sp else 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
-            fontSize = if (landscape) 72.sp else 96.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            softWrap = false,
-        )
-        Text("km/h", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         SecondaryStrip(sample, landscape)
     }

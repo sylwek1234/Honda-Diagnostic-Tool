@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.core.GearPos
+import pl.hvfr.hondadtool.session.SampleRecord
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -68,7 +69,7 @@ private const val TICKS = 12
 private const val RED_FROM = 10        // redline: 10-12 ×1000
 
 @Composable
-fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, gear: Int?,
+fun RaceScreen(sample: LiveSample?, sessionSamples: List<SampleRecord>,
                landscape: Boolean, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(Color.Black),
            verticalArrangement = Arrangement.SpaceBetween) {
@@ -82,8 +83,8 @@ fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, gear: Int?,
                 rpm = sample?.rpm ?: 0,
                 speedText = sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
                 engineOn = (sample?.rpm ?: 0) > 0,
-                avgFuel = avgFuelText(samples),
-                gearLabel = GearPos.label(gear),
+                avgFuel = avgFuelText(sessionSamples),
+                gearLabel = GearPos.label(sample?.gear),
                 sizeDp = d,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -92,13 +93,13 @@ fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, gear: Int?,
     }
 }
 
-/** Average fuel over the current buffer: L/100 while moving (Σfuel/Σdist), L/h at standstill. */
-private fun avgFuelText(samples: List<LiveSample>): String {
-    if (samples.isEmpty()) return ""
-    val litres = samples.sumOf { it.fuel }
-    val distance = samples.sumOf { it.speed.toDouble() }
+/** Average fuel over the recorded samples: L/100 while moving (Σfuel/Σdist), L/h at standstill. */
+private fun avgFuelText(sessionSamples: List<SampleRecord>): String {
+    if (sessionSamples.isEmpty()) return ""
+    val litres = sessionSamples.sumOf { it.fuel }
+    val distance = sessionSamples.sumOf { it.speed.toDouble() }
     return if (distance > 30.0) "%.1f L/100".format(100 * litres / distance)
-    else "%.1f L/h".format(samples.map { it.fuel }.average())
+    else "%.1f L/h".format(sessionSamples.map { it.fuel }.average())
 }
 
 @Composable

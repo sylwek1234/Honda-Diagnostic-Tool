@@ -163,6 +163,7 @@ data class LiveSample(
     val map: Int, val bat: Double, val speed: Int, val inj: Double, val ign: Double,
     val iat: Double = 0.0, val fuel: Double = 0.0,
     val gear: Int? = null,   // raw byte[2] of table 0xD1 (real gear position)
+    val ts: Double = 0.0,    // wall-clock seconds (set by the live loop)
 )
 
 /** Chart series: both the left (red) and right (blue) value are selectable by the user. */
@@ -600,6 +601,7 @@ fun App() {
                             }
                             readErrors = 0
                             lastOkMs = System.currentTimeMillis()
+                            val ts = System.currentTimeMillis() / 1000.0
                             val s = LiveSample(
                                 rpm = (d["rpm"] ?: 0.0).toInt(),
                                 ect = d["ect_c"] ?: 0.0,
@@ -612,8 +614,8 @@ fun App() {
                                 iat = d["iat_c"] ?: 0.0,
                                 fuel = d["fuel_lh"] ?: 0.0,
                                 gear = gearUpdate ?: liveGear,
+                                ts = ts,
                             )
-                            val ts = System.currentTimeMillis() / 1000.0
                             withContext(Dispatchers.Main) {
                                 gearUpdate?.let { liveGear = it }
                                 gearUpdate = null
@@ -1964,8 +1966,8 @@ fun App() {
                     onPick = { updateCockpitStyle(it) },
                     onClear = { clearCockpitStyle() },
                     sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
-                    samples = if (rp != null) rp.samples.take(rp.index) else samples,
-                    gear = rp?.let { it.samples.getOrNull(it.index - 1)?.gear } ?: liveGear,
+                    sessionSamples = if (rp != null) rp.session.samples.take(rp.index)
+                                     else (recorder?.samples ?: emptyList()),
                     landscape = landscape,
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

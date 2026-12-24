@@ -643,7 +643,11 @@ object L10n {
         "Sport" to "Sport",
         "Dwa wielkie łuki: obrotomierz i prędkościomierz." to "Two big arcs: tachometer and speedometer.",
         "Cyfrowy" to "Digital",
-        "Wielkie liczby RPM i prędkości na środku ekranu." to "Huge RPM and speed numbers in the screen centre.",
+        "Pasek RPM z gradientem, wielki prędkościomierz, bieg z ECU, dystans i średnie." to
+            "Gradient RPM bar, huge speedometer, ECU gear, distance and averages.",
+        "DYSTANS" to "DISTANCE",
+        "ŚREDNIA PRĘDKOŚĆ" to "AVG. SPEED",
+        "TEMP." to "TEMP.",
         "Duże paski RPM, prędkości, TPS i MAP." to "Big bars for RPM, speed, TPS and MAP.",
         "Kompakt" to "Compact",
         "Łuk RPM + wielka prędkość + paski ECT i paliwa." to "RPM arc + big speed + ECT and fuel bars.",

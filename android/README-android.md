@@ -262,6 +262,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   każda tabela co ~2,5 min) — po jeździe porównanie z poziomem paliwa
   i stanami rozszyfruje kolejne pola bez sesji skanera w garażu.
   Symulator odpowiada na 0xD1 (luz).
+  KOKPIT „CYFROWY” 1:1 (0.9.123): przepisany wg grafiki SVG od
+  użytkownika (gemini-svg) — szeroki segmentowany pasek RPM (0-12 ×1000)
+  z gradientem cyan→żółty→czerwony i poświatą, cyfrowy odczyt RPM
+  (monospace, cyan), gigantyczna prędkość na środku, boks „BIEG” z
+  realnym biegiem z 0xD1 (po prawej), dolny rządek: DYSTANS / ŚREDNIA
+  PRĘDKOŚĆ / TEMP. ECT (dystans i średnie liczone z próbek sesji —
+  replika pokazuje odtworzony fragment). Statystyki z próbek sesji
+  (SampleRecord.ts) zamiast bufora — także w Tachometrze (średnie
+  spalanie z pełnej sesji/replayu).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
