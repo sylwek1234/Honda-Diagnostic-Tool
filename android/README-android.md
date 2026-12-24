@@ -348,6 +348,10 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  PRĘDKOŚĆ ZERO POKAZYWANA JAKO „0" (0.9.130): na „Cyfrowym" prędkość
+  nigdy nie pokazuje się jako kreska — przy braku próbki / postoju wyświetla
+  się „0" (`GaugeMath.speedText(speed: Int?)`, 3 cyfrowe koła: 0 w polu
+  jedności). Testy: 128/128 (dopisany przypadek w `GaugeMathTest`).
   WYJŚCIE Z PEŁNEGO EKRANU KOKPITU PRZYCISKIEM WSTECZ (0.9.129): w trybie
   kokpitu systemowy Back wyłącza pełny ekran — wracają górny pasek menu
   i dolny pasek zakładek, dashboard „Cyfrowy" zostaje widoczny na zakładce

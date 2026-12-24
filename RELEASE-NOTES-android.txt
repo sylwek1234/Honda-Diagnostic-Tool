@@ -1,6 +1,4 @@
-Wersja 0.9.129 (Android — WERSJA TESTOWA):
-- W trybie kokpitu systemowy przycisk Wstecz (Back) wychodzi z pełnego
-  ekranu: pokazują się górny pasek menu i dolny pasek zakładek, a dashboard
-  „Cyfrowy” zostaje widoczny na zakładce Kokpit. Ponowne dotknięcie
-  zakładki Kokpit włącza pełny ekran z powrotem.
+Wersja 0.9.130 (Android — WERSJA TESTOWA):
+- Prędkość zero pokazywana jako „0” (nie kreska) — także gdy nie ma jeszcze
+  próbki / po zatrzymaniu.
 - Testy JVM: 128/128.

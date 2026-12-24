@@ -270,7 +270,7 @@ private fun DrawScope.drawDashboard(
 
     // ---- speed: x=480, baselines 265 / 308 (fixed digit wheels: no sliding) --
     drawFixedDigits(
-        sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
+        GaugeMath.speedText(sample?.speed),
         480f, 265f, 180f, 3,
         style(180f, 44f, FontWeight.Black, Color.White),
     )

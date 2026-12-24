@@ -26,5 +26,7 @@ class GaugeMathTest {
         assertEquals("128", GaugeMath.speedText(128))
         assertEquals("240", GaugeMath.speedText(240))
         assertEquals("0", GaugeMath.speedText(-1))
+        assertEquals("0", GaugeMath.speedText(0))
+        assertEquals("0", GaugeMath.speedText(null as Int?)) // stopped / no sample → 0, never a dash
     }
 }

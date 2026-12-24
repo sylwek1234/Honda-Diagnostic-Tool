@@ -17,4 +17,6 @@ object GaugeMath {
 
     fun rpmText(rpm: Int): String = rpm.coerceAtLeast(0).toString()
     fun speedText(speed: Int): String = speed.coerceAtLeast(0).toString()
+    /** Dashboard speed: zero / no sample is shown as "0", never as a dash. */
+    fun speedText(speed: Int?): String = speed?.let { speedText(it) } ?: "0"
 }
