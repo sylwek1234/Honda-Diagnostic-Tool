@@ -417,6 +417,13 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY — WSZYSTKIE PARAMETRY (0.9.148): kafelki węższe,
+  3 w rzędzie; każdy metryk (PRĘDKOŚĆ | RPM | SPALANIE / TPS |
+  PRZYSPIESZENIE | — / DYSTANS, CZAS) pokazuje pełny zestaw z podsumowania
+  historii: **ŚR., MIN., Q1, MED., Q3, MAKS.** — te same liczby co wiersze
+  i linie rozkładu wykresów w historii (`MetricSpread` z `RideCharts`,
+  `formatMetricValue`). Przyspieszenie w środku drugiego rzędu — zaraz pod
+  RPM. Zmiana wyłącznie UI (bez nowych testów; 148/148).
   PODSUMOWANIE JAZDY — KAFELKI NA JEDNYM EKRANIE (0.9.147): wszystkie
   wartości z podsumowania sesji z historii są teraz jako **kafelki w siatce
   2 kolumny** (4 rzędy, wszystko mieści się na jednym ekranie bez

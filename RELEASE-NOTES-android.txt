@@ -1,6 +1,7 @@
-﻿Wersja 0.9.147 (Android — WERSJA TESTOWA):
-- Okno podsumowania jazdy: wszystkie wartości jako kafelki w siatce
-  2 kolumny — wszystko na jednym ekranie (prędkość śr./maks., RPM śr./maks.
-  z przyspieszeniem maks. zaraz pod nimi, spalanie śr./maks., TPS śr./maks.,
-  dystans, czas przejazdu). Kafelki w stylu skrzynki „BIEG”.
+﻿Wersja 0.9.148 (Android — WERSJA TESTOWA):
+- Okno podsumowania jazdy: węższe kafelki po 3 w rzędzie, każdy metryk
+  pokazuje pełny zestaw parametrów z historii sesji — średnia, min, Q1,
+  mediana, Q3, maks. (prędkość, RPM, spalanie, TPS, przyspieszenie)
+  oraz dystans i czas przejazdu. Wszystko na jednym ekranie, przyspieszenie
+  zaraz pod obrotami.
 - Testy JVM: 148/148.
