@@ -142,12 +142,21 @@ fun DigitalScreen(
         sessionKey = statsKey to resets.avgSpeedFromTs,
         value = avgValue,
     )
-    val fuelReadout = when {
+    val fuelNow = when {
         fuelStats != null -> TripStats.fuelReadout(fuelStats, shown?.speed ?: 0, shown?.fuel)
         resets.active(TripCounter.FUEL) ->
             TripStats.FuelReadout("0.0", if ((shown?.speed ?: 0) > 0) "L/100" else "L/h")
         else -> TripStats.fuelReadout(null, shown?.speed ?: 0, shown?.fuel)
     }
+    // average fuel refreshes at most once every 5 s (calm trip-computer readout);
+    // zeroing the counter or a L/100 ↔ L/h mode switch shows the new readout at once
+    val moving = (shown?.speed ?: 0) > 0
+    val fuelGate = remember { ReadoutGate<TripStats.FuelReadout>(5_000L) }
+    val fuelReadout = fuelGate.update(
+        nowMs = System.currentTimeMillis(),
+        sessionKey = Triple(statsKey, resets.fuelFromTs, moving),
+        value = fuelNow,
+    )
 
     // tapped bottom-row field → confirmation dialog for zeroing that counter
     var resetDialog by remember(statsKey) { mutableStateOf<TripCounter?>(null) }
