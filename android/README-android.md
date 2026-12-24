@@ -252,6 +252,16 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   = silnik pracuje; 0x20 bajt[0] bit0 = silnik on/off. Poziom paliwa
   nie występuje w K-Line (do potwierdzenia skanem przy niższym stanie
   baku).
+  REJESTRACJA BIEGU w sesjach (0.9.122): próbki zapisują bajt biegu
+  (klucz "gear" w samples.json — format .hvfr wstecznie zgodny; stare
+  sesje bez klucza = „—" w replay), replay pokazuje bieg z nagrania;
+  komórka LIVE/replay czyta bieg z oglądanej próbki.
+  REJESTRACJA NIEZNANYCH DANYCH (0.9.122): pętla live co 30. cykl
+  odczytuje rotacyjnie nierozkodowane tabele (0xD0, 0x60, 0x70, 0x20,
+  0xD1) i zapisuje surowy payload do logu aplikacji ([RAW] 0xNN: hex,
+  każda tabela co ~2,5 min) — po jeździe porównanie z poziomem paliwa
+  i stanami rozszyfruje kolejne pola bez sesji skanera w garażu.
+  Symulator odpowiada na 0xD1 (luz).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

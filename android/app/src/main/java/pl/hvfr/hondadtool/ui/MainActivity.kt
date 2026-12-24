@@ -162,6 +162,7 @@ data class LiveSample(
     val rpm: Int, val ect: Double, val tps: Double,
     val map: Int, val bat: Double, val speed: Int, val inj: Double, val ign: Double,
     val iat: Double = 0.0, val fuel: Double = 0.0,
+    val gear: Int? = null,   // raw byte[2] of table 0xD1 (real gear position)
 )
 
 /** Chart series: both the left (red) and right (blue) value are selectable by the user. */
@@ -205,10 +206,10 @@ data class ReplayState(
 )
 
 private fun SampleRecord.toLiveSample() =
-    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel)
+    LiveSample(rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel, gear)
 
 private fun LiveSample.toRecord(ts: Double) =
-    SampleRecord(ts, rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel)
+    SampleRecord(ts, rpm, ect, tps, map, bat, speed, inj, ign, iat, fuel, gear)
 
 /** Slice of history currently shown on the chart. */
 data class ChartWindow(
@@ -559,6 +560,11 @@ fun App() {
                     var lastOkMs = System.currentTimeMillis()
                     var cycle = 0
                     var gearUpdate: Int? = null
+                    var rawLine: String? = null
+                    // rotation of not-yet-fully-decoded tables: recorded to the
+                    // app log every 30th cycle so new fields (fuel level...)
+                    // can be reverse-engineered from ride logs later
+                    val rawRotation = listOf(0xD0, 0x60, 0x70, 0x20, 0xD1)
                     while (isActive) {
                         try {
                             val d = ioLock.withLock {
@@ -569,6 +575,17 @@ fun App() {
                                 if (cycle % 5 == 0) {
                                     val gp = ecu.readGearPayload()
                                     if (gp != null) gearUpdate = gp[2].toInt() and 0xFF
+                                }
+                                // raw payload of one rotating unknown table
+                                if (cycle % 30 == 0) {
+                                    val tid = rawRotation[(cycle / 30) % rawRotation.size]
+                                    val payload = runCatching { ecu.readTable(tid) }.getOrNull()
+                                    if (payload != null && payload.isNotEmpty()) {
+                                        rawLine = "0x%02X: %s".format(
+                                            tid,
+                                            payload.joinToString(" ") { "%02X".format(it) },
+                                        )
+                                    }
                                 }
                                 live
                             }
@@ -594,11 +611,14 @@ fun App() {
                                 ign = d["ignition_deg"] ?: 0.0,
                                 iat = d["iat_c"] ?: 0.0,
                                 fuel = d["fuel_lh"] ?: 0.0,
+                                gear = gearUpdate ?: liveGear,
                             )
                             val ts = System.currentTimeMillis() / 1000.0
                             withContext(Dispatchers.Main) {
                                 gearUpdate?.let { liveGear = it }
                                 gearUpdate = null
+                                rawLine?.let { AppLogger.log("RAW", it) }
+                                rawLine = null
                                 if (cycle % 30 == 0) {
                                     // ride-log validation: gear byte vs rpm/speed
                                     AppLogger.log(
@@ -1932,7 +1952,7 @@ fun App() {
                     onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
                     onMetricChange = { updateLiveRight(it) },
-                    gear = liveGear,
+                    gear = rp?.let { it.samples.getOrNull(it.index - 1)?.gear } ?: liveGear,
                     status = status,
                     landscape = landscape,
                     replayActive = rp != null,
@@ -1945,7 +1965,7 @@ fun App() {
                     onClear = { clearCockpitStyle() },
                     sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
                     samples = if (rp != null) rp.samples.take(rp.index) else samples,
-                    gear = liveGear,
+                    gear = rp?.let { it.samples.getOrNull(it.index - 1)?.gear } ?: liveGear,
                     landscape = landscape,
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

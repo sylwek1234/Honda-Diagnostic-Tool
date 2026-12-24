@@ -100,6 +100,7 @@ class SimTransport(private val context: Context? = null) : Transport {
             0x10 -> livePayload()
             0x11 -> livePayload() + byteArrayOf(0x00, 0x00, 0x00) // padded to 20 B
             0x20 -> byteArrayOf(0xFC.toByte(), 0x80.toByte(), 0x00)
+            0xD1 -> byteArrayOf(0x00, 0x00, 0x07, 0x00, 0x01, 0x00) // neutral
             else -> ByteArray(0)
         }
         val data = byteArrayOf(Frames.CMD_READ_TABLE.toByte(), tid.toByte()) + payload
