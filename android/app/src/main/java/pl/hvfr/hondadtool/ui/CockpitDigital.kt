@@ -373,16 +373,18 @@ private fun DrawScope.drawDashboard(
     )
     drawAt("KM/H", 480f, 308f, 0.5f, style(22f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 6f))
 
-    // ---- numeric RPM left of the speed: smaller than the speed, coloured
+    // ---- numeric RPM left of the speed: centred between the left screen
+    //      edge (x=0) and the speed (x=480), smaller than the speed, coloured
     //      like the RPM bar fill at the current rpm ---------------------------
     drawFixedDigits(
         sample?.let { GaugeMath.rpmText(it.rpm) } ?: "—",
-        250f, 265f, 64f, 5,
+        240f, 265f, 64f, 5,
         style(
             64f, 18f, FontWeight.ExtraBold,
             sample?.let { Color(GaugeColors.rpmArgb(it.rpm.toFloat())) } ?: VALUE_LIGHT,
         ),
     )
+    drawAt("RPM", 240f, 308f, 0.5f, style(20f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 4f))
 
     // ---- gear box: rect 690,128 140×164 rx=22 (30 px left of the TEMP bar) --
     drawRoundRect(

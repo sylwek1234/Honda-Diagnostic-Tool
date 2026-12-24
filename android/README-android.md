@@ -417,6 +417,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  RPM WYŚRODKOWANE + JEDNOSTKA (0.9.140): numeryczne obroty przesunięte
+  na środek między lewą krawędzią ekranu a prędkością (x=240), pod nimi
+  mała etykieta „RPM" (jak „KM/H" pod prędkością — KMH_GRAY, rozstrzelenie).
   PRĘDKOŚĆ WYŚRODKOWANA LEWO-PRAWO (0.9.131): widoczne cyfry prędkości są
   wyśrodkowane na środku ekranu (x=480) — 1 cyfra na środku, 2 cyfry po obu
   stronach środka, 3 cyfry symetrycznie (`DigitCells.offsets`); puste wiodące

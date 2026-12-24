@@ -1,6 +1,4 @@
-﻿Wersja 0.9.139 (Android — WERSJA TESTOWA):
-- Etykieta „TEMP.” z powrotem na górze paska temperatury, wartość liczbowa
-  pod słupkiem — czcionka nieco cieńsza (Bold zamiast ExtraBold).
-- Numeryczna wartość RPM na lewo od prędkości — mniejszą czcionką,
-  w kolorze aktualnego wypełnienia paska obrotów.
+﻿Wersja 0.9.140 (Android — WERSJA TESTOWA):
+- Obroty (RPM) wyśrodkowane między lewą krawędzią ekranu a prędkością,
+  pod nimi mała etykieta „RPM” (jak „KM/H” pod prędkością).
 - Testy JVM: 145/145.
