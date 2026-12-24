@@ -61,10 +61,10 @@ import kotlin.math.min
  *  - x=480 huge speed (180 px black) + "KM/H"
  *  - x=760 gear box 690..830 × 128..292 — the REAL gear from table 0xD1
  *          (30 px left of the temp strip so the two indicators do not touch)
- *  - right strip (x=888): TEMP. coolant — numeric value on top, vertical
- *          11-segment bar 10..110 °C below it ([TempBar], fills from the
- *          bottom with the RPM palette: cyan cold → yellow 70 °C → red
- *          100 °C → dark red 110 °C), TEMP. label under the bar
+ *  - right strip (x=888): TEMP. coolant — label on top, vertical 11-segment
+ *          bar 10..110 °C below it ([TempBar], fills from the bottom with the
+ *          RPM palette: cyan cold → yellow 70 °C → red 100 °C → dark red
+ *          110 °C), numeric value under the bar (Bold)
  *  - y=340 divider + columns: DYSTANS (x=60) | ŚREDNIA PRĘDKOŚĆ (x=370) |
  *          ŚREDNIE SPALANIE (x=705); fuel is shown in L/100 km whenever the
  *          bike is moving (speed > 0) and in L/h at standstill ([TripStats.fuelReadout])
@@ -373,6 +373,17 @@ private fun DrawScope.drawDashboard(
     )
     drawAt("KM/H", 480f, 308f, 0.5f, style(22f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 6f))
 
+    // ---- numeric RPM left of the speed: smaller than the speed, coloured
+    //      like the RPM bar fill at the current rpm ---------------------------
+    drawFixedDigits(
+        sample?.let { GaugeMath.rpmText(it.rpm) } ?: "—",
+        250f, 265f, 64f, 5,
+        style(
+            64f, 18f, FontWeight.ExtraBold,
+            sample?.let { Color(GaugeColors.rpmArgb(it.rpm.toFloat())) } ?: VALUE_LIGHT,
+        ),
+    )
+
     // ---- gear box: rect 690,128 140×164 rx=22 (30 px left of the TEMP bar) --
     drawRoundRect(
         GBOX_BG, Offset(690f * sx, 128f * sy), Size(140f * sx, 164f * sy),
@@ -392,24 +403,15 @@ private fun DrawScope.drawDashboard(
         ),
     )
 
-    // ---- coolant temperature: right strip — numeric value on top, vertical
-    //      11-segment bar (10..110 °C, fills from the bottom), label under it --
+    // ---- coolant temperature: right strip — label on top, vertical
+    //      11-segment bar (10..110 °C, fills from the bottom), value under it --
     val tempX = 888f
     val segW = 32f
     val segGap = 3f
     val tempTop = 124f
     val tempBottom = 286f
     val segH = ((tempBottom - tempTop) - segGap * (TempBar.SEGMENTS - 1)) / TempBar.SEGMENTS
-    // digits above the bar share the colour of the topmost lit segment
-    // (10 °C steps like the bar, not the smooth scale)
-    val ectColor = sample
-        ?.let { Color(TempBar.topSegmentArgb(it.ect) ?: GaugeColors.tempArgb(it.ect)) }
-        ?: VALUE_LIGHT
-    drawAt(
-        sample?.let { "%.0f°C".format(it.ect) } ?: "—",
-        tempX, 114f, 0.5f,
-        style(28f, 10f, FontWeight.ExtraBold, ectColor, letterSpacingPx = 1f),
-    )
+    drawAt("TEMP.", tempX, 114f, 0.5f, style(12f, 7f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f))
     val litSegments = TempBar.litCount(sample?.ect)
     for (i in 0 until TempBar.SEGMENTS) {
         // i = 0 is the bottom 10 °C segment, i = 10 the top 110 °C segment
@@ -422,7 +424,17 @@ private fun DrawScope.drawDashboard(
             CornerRadius(3f * s, 3f * s),
         )
     }
-    drawAt("TEMP.", tempX, 326f, 0.5f, style(12f, 7f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f))
+    // digits under the bar share the colour of the topmost lit segment
+    // (10 °C steps like the bar, not the smooth scale); Bold — slightly
+    // thinner than the other big values
+    val ectColor = sample
+        ?.let { Color(TempBar.topSegmentArgb(it.ect) ?: GaugeColors.tempArgb(it.ect)) }
+        ?: VALUE_LIGHT
+    drawAt(
+        sample?.let { "%.0f°C".format(it.ect) } ?: "—",
+        tempX, 326f, 0.5f,
+        style(28f, 10f, FontWeight.Bold, ectColor, letterSpacingPx = 1f),
+    )
 
     // ---- bottom row: DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE ----------
     val labelStyle = style(14f, 7.5f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f)

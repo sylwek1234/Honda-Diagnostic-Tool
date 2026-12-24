@@ -348,6 +348,14 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  TEMP. ZNOWU NA GÓRZE, WARTOŚĆ POD SŁUPKIEM (0.9.139): etykieta „TEMP."
+  wróciła na górę paska temperatury, wartość liczbowa (bez „+") pod słupkiem
+  — czcionka nieco cieńsza (Bold zamiast ExtraBold). Zmiana pozycyjna/tekstowa
+  (Canvas, bez nowych testów; 145/145). Dodatkowo **numeryczne RPM na lewo
+  od prędkości** (x=250, wspólna linia bazowa y=265): mniejsza czcionka
+  (64 px, `FontWeight.ExtraBold`, stałe cyfry `drawFixedDigits`) kolorowana
+  `GaugeColors.rpmArgb(rpm)` — tym samym kolorem co aktualne wypełnienie
+  paska obrotów (brak próbki → „—").
   TEMP. NUMERYCZNIE NA GÓRZE, ETYKIETA NA DOLE, BEZ „+" (0.9.138): w pasku
   temperatury wartość liczbowa („82°C", bez znaku „+" — format `%.0f°C`)
   jest nad słupkiem, a etykieta „TEMP." pod słupkiem (zamiana miejsc).

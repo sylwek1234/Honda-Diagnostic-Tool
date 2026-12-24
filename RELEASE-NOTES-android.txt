@@ -1,5 +1,6 @@
-Wersja 0.9.138 (Android — WERSJA TESTOWA):
-- Z numerycznego wskazania temperatury usunięto znak „+” (teraz „82°C”).
-- Wartość liczbowa jest nad słupkiem, etykieta „TEMP.” pod słupkiem
-  (zamiana miejsc).
+﻿Wersja 0.9.139 (Android — WERSJA TESTOWA):
+- Etykieta „TEMP.” z powrotem na górze paska temperatury, wartość liczbowa
+  pod słupkiem — czcionka nieco cieńsza (Bold zamiast ExtraBold).
+- Numeryczna wartość RPM na lewo od prędkości — mniejszą czcionką,
+  w kolorze aktualnego wypełnienia paska obrotów.
 - Testy JVM: 145/145.
