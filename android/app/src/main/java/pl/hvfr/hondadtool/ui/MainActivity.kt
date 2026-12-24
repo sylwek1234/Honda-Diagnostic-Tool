@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -361,6 +362,9 @@ fun App() {
     var scanUploadMsg by remember { mutableStateOf("") }
     // smoothed speed readout for the cockpit dashboard (calms 61/62/61 jitter)
     val speedSmoother = remember { SpeedSmoother() }
+    // Kokpit tab: full-screen dashboard (true) or normal view with top/bottom bars;
+    // system Back leaves full screen, tapping the Kokpit tab again re-enters it.
+    var cockpitFullscreen by remember { mutableStateOf(true) }
     // real gear position: raw byte[2] of table 0xD1 (null = not read yet)
     var liveGear by remember { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -1638,7 +1642,9 @@ fun App() {
 
     // Full-screen cockpit: the only dashboard ("Cyfrowy") fills the whole Kokpit
     // tab — the connection/status top bar and the bottom tabs are hidden.
-    val cockpitMode = tab == 1
+    // System Back leaves full screen: the top menu bar and bottom tabs return,
+    // with the dashboard still shown on the Kokpit tab (tap Kokpit to go full screen again).
+    val cockpitMode = tab == 1 && cockpitFullscreen
 
     // Keep the screen ON while a ROM/flash operation is running, during a live
     // ECU session AND in cockpit mode (full-screen dashboard — the screen must
@@ -1715,6 +1721,8 @@ fun App() {
         LinkIndicator.SIMULATOR -> Color(0xFFC96A00)
         LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
+
+    BackHandler(enabled = cockpitMode) { cockpitFullscreen = false }
 
     MaterialTheme(
         colorScheme = if (darkTheme) DarkGreyScheme else LightGreyScheme,
@@ -1895,6 +1903,8 @@ fun App() {
                                 .clickable {
                                     // replay keeps running across tab switches
                                     tab = i
+                                    // tapping the Kokpit tab (re)enters full-screen dashboard
+                                    if (i == 1) cockpitFullscreen = true
                                 },
                             contentAlignment = Alignment.Center,
                         ) {

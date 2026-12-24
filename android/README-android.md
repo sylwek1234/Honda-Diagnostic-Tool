@@ -348,6 +348,11 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  WYJŚCIE Z PEŁNEGO EKRANU KOKPITU PRZYCISKIEM WSTECZ (0.9.129): w trybie
+  kokpitu systemowy Back wyłącza pełny ekran — wracają górny pasek menu
+  i dolny pasek zakładek, dashboard „Cyfrowy" zostaje widoczny na zakładce
+  Kokpit (w obszarze między paskami). Ponowne dotknięcie zakładki Kokpit
+  włącza pełny ekran z powrotem. Testy: 128/128 (bez zmian).
   PŁYNNE KOLORY WSKAŹNIKÓW, STAŁE CYFRY, TYLKO „CYFROWY”, ZAKŁADKA „ROM”
   (0.9.128):
   - `ui/GaugeColors.kt` — płynne skale kolorów (interpolacja w HSV, żeby
