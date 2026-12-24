@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import pl.hvfr.hondadtool.L10n
+import pl.hvfr.hondadtool.core.GearPos
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -67,8 +68,8 @@ private const val TICKS = 12
 private const val RED_FROM = 10        // redline: 10-12 ×1000
 
 @Composable
-fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, landscape: Boolean,
-               modifier: Modifier = Modifier) {
+fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, gear: Int?,
+               landscape: Boolean, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(Color.Black),
            verticalArrangement = Arrangement.SpaceBetween) {
         BoxWithConstraints(
@@ -82,6 +83,7 @@ fun RaceScreen(sample: LiveSample?, samples: List<LiveSample>, landscape: Boolea
                 speedText = sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
                 engineOn = (sample?.rpm ?: 0) > 0,
                 avgFuel = avgFuelText(samples),
+                gearLabel = GearPos.label(gear),
                 sizeDp = d,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -101,7 +103,8 @@ private fun avgFuelText(samples: List<LiveSample>): String {
 
 @Composable
 private fun RaceGauge(rpm: Int, speedText: String, engineOn: Boolean,
-                      avgFuel: String, sizeDp: Dp, modifier: Modifier = Modifier) {
+                      avgFuel: String, gearLabel: String?,
+                      sizeDp: Dp, modifier: Modifier = Modifier) {
     val stroke = sizeDp * 0.085f
     val r = sizeDp / 2 - stroke / 2 - sizeDp * 0.045f   // side room for outside numbers
     val cx = sizeDp / 2
@@ -223,6 +226,28 @@ private fun RaceGauge(rpm: Int, speedText: String, engineOn: Boolean,
             )
             Text(
                 L10n.tr("Średnie spalanie"),
+                fontSize = 8.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // real gear position (0xD1) on the left — mirror of the fuel box
+        Column(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(x = cx - r * 0.52f - sizeDp * 0.185f, y = speedCenterY - sizeDp * 0.05f)
+                .background(Color(0xFF16181D), RoundedCornerShape(10.dp))
+                .border(1.dp, Color(0xFF3A3F47), RoundedCornerShape(10.dp))
+                .padding(horizontal = sizeDp * 0.035f, vertical = sizeDp * 0.018f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                gearLabel ?: "—",
+                fontSize = (sizeDp.value * 0.075f).coerceIn(16f, 34f).sp,
+                fontWeight = FontWeight.Black,
+                color = if (gearLabel == "N") Color.White else AMBER,
+            )
+            Text(
+                L10n.tr("Bieg"),
                 fontSize = 8.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

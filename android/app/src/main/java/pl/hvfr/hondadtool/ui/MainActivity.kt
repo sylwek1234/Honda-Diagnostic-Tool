@@ -61,6 +61,7 @@ import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
 import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.Flasher
+import pl.hvfr.hondadtool.core.GearPos
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
 import pl.hvfr.hondadtool.core.TableScan
@@ -359,6 +360,8 @@ fun App() {
     var cockpitStyle by remember {
         mutableStateOf(CockpitStyle.fromKey(prefs.getString("cockpit_style", null)))
     }
+    // real gear position: raw byte[2] of table 0xD1 (null = not read yet)
+    var liveGear by remember { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showAppLog by remember { mutableStateOf(false) }
     var appLogText by remember { mutableStateOf("") }
@@ -554,9 +557,21 @@ fun App() {
                     }
                     var readErrors = 0
                     var lastOkMs = System.currentTimeMillis()
+                    var cycle = 0
+                    var gearUpdate: Int? = null
                     while (isActive) {
                         try {
-                            val d = ioLock.withLock { ecu.readLive() }
+                            val d = ioLock.withLock {
+                                val live = ecu.readLive()
+                                cycle += 1
+                                // real gear position: table 0xD1 every 5th cycle
+                                // (byte[2] = drum position; mapping in GearPos)
+                                if (cycle % 5 == 0) {
+                                    val gp = ecu.readGearPayload()
+                                    if (gp != null) gearUpdate = gp[2].toInt() and 0xFF
+                                }
+                                live
+                            }
                             if (readErrors > 0) {
                                 // link came back (ignition on after a stop) — the same session continues
                                 withContext(Dispatchers.Main) {
@@ -582,6 +597,15 @@ fun App() {
                             )
                             val ts = System.currentTimeMillis() / 1000.0
                             withContext(Dispatchers.Main) {
+                                gearUpdate?.let { liveGear = it }
+                                gearUpdate = null
+                                if (cycle % 30 == 0) {
+                                    // ride-log validation: gear byte vs rpm/speed
+                                    AppLogger.log(
+                                        "GEAR",
+                                        "rpm=${s.rpm} speed=${s.speed} gearByte=${liveGear ?: "-"}",
+                                    )
+                                }
                                 if (saveSessions && rec != null && recorder === rec) {
                                     // data is ALWAYS recorded; the paused view is never touched here
                                     rec.samples.add(s.toRecord(ts))
@@ -1908,6 +1932,7 @@ fun App() {
                     onLiveLeftChange = { updateLiveLeft(it) },
                     liveMetric = liveMetric,
                     onMetricChange = { updateLiveRight(it) },
+                    gear = liveGear,
                     status = status,
                     landscape = landscape,
                     replayActive = rp != null,
@@ -1920,6 +1945,7 @@ fun App() {
                     onClear = { clearCockpitStyle() },
                     sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
                     samples = if (rp != null) rp.samples.take(rp.index) else samples,
+                    gear = liveGear,
                     landscape = landscape,
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -2402,6 +2428,7 @@ fun LiveTab(
     onLiveLeftChange: (LiveMetric) -> Unit,
     liveMetric: LiveMetric,
     onMetricChange: (LiveMetric) -> Unit,
+    gear: Int? = null,
     status: String,
     landscape: Boolean,
     replayActive: Boolean = false,
@@ -2427,7 +2454,10 @@ fun LiveTab(
         "fuel" to { L10n.tr("Spalanie") to (last?.let { fuelDisplay(it.fuel, it.speed) } ?: "—") },
     )
     val cells = LiveCells.enabled(liveCells).map { valueCells[it]!!() } +
-        listOf(L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}")
+        listOf(
+            L10n.tr("Bieg") to (GearPos.label(gear) ?: "—"),
+            L10n.tr("Próbki") to if (replayActive) "${view.curEnd}/${samples.size}" else "${samples.size}",
+        )
 
     if (landscape) {
         // Landscape: everything on one screen — parameters in a left column spread

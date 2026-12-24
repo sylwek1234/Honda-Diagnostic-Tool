@@ -239,6 +239,19 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   skanu” (np. N, 1, paliwo pełny) pozwala jednoznacznie oznaczyć zrzuty
   robione w garażu (inna sieć — bez Messengera); etykieta trafia też do
   znacznika START w logu aplikacji.
+  REALNY BIEG z ECU (0.9.121): analiza wysłanych skanów (9 raportów,
+  N/biegi 1-6) wykazała, że tabela 0xD1 (6 B) zawiera pozycję bębenka:
+  bajt[2] = 01/03/06/05/02/04 dla biegów 1-6 i 07 dla luzu (mapowanie
+  nieuporządkowane — czujnik 7-przewodowy; potwierdzone także przy
+  silniku off). Aplikacja dopytuje 0xD1 co 5. cykl pętli live
+  (`HondaEcu.readGearPayload`, dekodowanie `core/GearPos.kt`) i pokazuje
+  bieg: komórka „Bieg” w LIVE (zawsze widoczna, obok „Próbki”) oraz
+  boks po lewej w kokpicie Tachometr. Co ~30 cykli log [GEAR]
+  (rpm/prędkość/bajt) do walidacji mapowania na realnej jeździe.
+  Bonus ze skanów: 0xD1 bajt[0] = stan sprzęgła (01 wciśnięte), bajt[4]
+  = silnik pracuje; 0x20 bajt[0] bit0 = silnik on/off. Poziom paliwa
+  nie występuje w K-Line (do potwierdzenia skanem przy niższym stanie
+  baku).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

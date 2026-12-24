@@ -77,13 +77,14 @@ fun CockpitTab(
     onClear: () -> Unit,
     sample: LiveSample?,
     samples: List<LiveSample>,
+    gear: Int? = null,
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (style == null) {
         CockpitPicker(onPick, sample, landscape, modifier)
     } else {
-        CockpitScreen(style, onClear, sample, samples, landscape, modifier)
+        CockpitScreen(style, onClear, sample, samples, gear, landscape, modifier)
     }
 }
 
@@ -247,13 +248,14 @@ private fun CockpitScreen(
     onChange: () -> Unit,
     sample: LiveSample?,
     samples: List<LiveSample>,
+    gear: Int?,
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize().background(Color.Black)) {
         when (style) {
             CockpitStyle.SPORT -> SportScreen(sample, landscape, Modifier.align(Alignment.Center))
-            CockpitStyle.RACE -> RaceScreen(sample, samples, landscape, Modifier.align(Alignment.Center))
+            CockpitStyle.RACE -> RaceScreen(sample, samples, gear, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.DIGITAL -> DigitalScreen(sample, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.BARS -> BarsScreen(sample, landscape, Modifier.align(Alignment.Center))
             CockpitStyle.COMPACT -> CompactScreen(sample, landscape, Modifier.align(Alignment.Center))

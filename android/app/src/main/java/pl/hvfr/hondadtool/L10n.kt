@@ -652,6 +652,7 @@ object L10n {
             "Segmented 0-12 ×1000 rpm arc with red zone, huge speed, clock and average fuel use.",
         "Średnie spalanie" to "Avg. fuel",
         "zegar" to "clock",
+        "Bieg" to "Gear",
         // Table scanner tab
         "Skaner tabel" to "Table scanner",
         "Skaner tabel…" to "Table scanner…",

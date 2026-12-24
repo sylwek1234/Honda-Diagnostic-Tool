@@ -17,6 +17,9 @@ class HondaEcu(val link: KLineLink) {
         // Candidate "main" live tables, richest first (HondaECU auto-detects alike)
         val LIVE_TABLE_CANDIDATES = listOf(0x11, 0x17, 0x13, 0x10)
         val O2_TABLES = mapOf(1 to 0x20, 2 to 0x21)
+
+        /** Gear/shifter-drum table (discovered 2026-12-24, byte[2] = position). */
+        const val GEAR_TABLE = 0xD1
         private const val MAX_IDLE_MS = 1200L
 
         /** High time after a wake pulse (break or zero-byte), like HondaECU 130 ms. */
@@ -168,6 +171,20 @@ class HondaEcu(val link: KLineLink) {
             .filter { it != 0 }
     }
 
+    /**
+     * Gear/shifter-drum table (0xD1, 6 bytes) — discovered 2026-12-24 by
+     * A/B table scans on a real VFR800F (RC79). byte[2] = gear position:
+     * 01=1st, 03=2nd, 06=3rd, 05=4th, 02=5th, 04=6th, 07=neutral.
+     * byte[0]: 01 = clutch pulled (0x80 = engine off); byte[4]: 1 = engine
+     * running. Returns the raw payload, or null when the table does not
+     * exist / the read fails.
+     */
+    fun readGearPayload(): ByteArray? = try {
+        val payload = readTable(GEAR_TABLE)
+        if (payload.size == 6) payload else null
+    } catch (_: Exception) {
+        null
+    }
     /** Clear stored DTCs (experimental command). */
     fun clearDtcs() {
         ensureAwake()
