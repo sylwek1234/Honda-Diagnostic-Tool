@@ -1,13 +1,21 @@
-Wersja 0.9.114 (Ustawienia: wybór wartości live, max 8):
-- Ustawienia (menu ⋮ → Ustawienia…) mają nową sekcję „Wartości na żywo”
-  z polami wyboru: RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon, ECT, IAT,
-  Akumulator, Spalanie.
-- Maksymalnie 8 wartości jednocześnie — przy pełnej liczbie pozostałe
-  pola są wyłączone; nagłówek pokazuje licznik (np. „8/8”).
-- Licznik „Próbki” na dole listy jest zawsze widoczny (informuje o tym,
-  że odczyt działa) i nie wlicza się do limitu.
-- Wybór jest zapamiętywany; kolejność wartości na ekranie jest stała.
-- Domyślnie: RPM, Prędkość, TPS, MAP, Wtrysk, Zapłon, ECT, Spalanie
-  (IAT i Akumulator można włączyć w Ustawieniach).
-- Testy: 81/81 (nowy LiveCellsTest: 4 testy logiki wyboru — domyślny
-  zestaw, kolejność, limit 8, przełączanie).
+Wersja 0.9.124 (Android):
+- KOKPIT „CYFROWY" 1:1 wg grafiki SVG (gdzie szukać: zakładka Kokpit
+  → przycisk „Zmień" w prawym górnym rogu → karta „Cyfrowy" z miniaturą
+  dashboardu): segmentowany pasek RPM 0-12 (×1000) z gradientem
+  cyan→żółty→czerwony i poświatą, cyfrowy odczyt RPM, gigantyczna
+  prędkość na środku, boks „BIEG" po prawej (realny bieg z ECU), dolny
+  rządek: DYSTANS / ŚREDNIA PRĘDKOŚĆ / TEMP. ECT.
+- Poprawki układu dashboardu: wszystko rysowane w układzie SVG 960×440
+  (dolny rządek na swoim miejscu — w 0.9.123 był u góry, na pasku RPM);
+  karta „Cyfrowy" w wyborze kokpitu pokazuje miniaturę dashboardu.
+- Statystyki dystansu i średniej prędkości z próbek sesji (także w live,
+  gdy zapis sesji jest wyłączony).
+- KOKPIT „TACHOMETR" 1:1: szeroki łuk 195-360°, 12 segmentów, czerwona
+  strefa 10-12 tys. obr/min, prędkość w środku, boks biegu i średnie
+  spalanie.
+- REALNY BIEG z ECU (tabela 0xD1): komórka „Bieg" w LIVE obok „Próbki",
+  boks w kokpicie, zapis w nagraniach sesji (.hvfr, klucz "gear");
+  odtwarzanie sesji pokazuje bieg z nagrania.
+- SKANER TABEL w menu: pełnoekranowe okno, skan działa w tle po
+  zamknięciu, etykieta skanu, przycisk „Wyślij na serwer" (raport TXT).
+- LIVE: powrót do klasycznych wierszy (wszystkie wybrane wartości).

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -162,11 +164,11 @@ private fun CockpitCard(
                 MiniArc("×1000", GaugeMath.rpmFraction(sample?.rpm ?: 0), 60, color = Color(0xFFFFB300))
                 MiniArc("km/h", GaugeMath.speedFraction(sample?.speed ?: 0), 60)
             }
-            CockpitStyle.DIGITAL -> Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                Text("128", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                MiniBar(0.57f, Color(0xFF00E5FF))
-                MiniBar(0.78f, Color(0xFFFFD600))
-            }
+            CockpitStyle.DIGITAL -> DigitalScreen(
+                sample = null, sessionSamples = emptyList(), landscape = landscape,
+                modifier = Modifier.fillMaxWidth().aspectRatio(960f / 440f),
+                preview = true,
+            )
             CockpitStyle.BARS -> Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                 MiniBar(GaugeMath.rpmFraction(sample?.rpm ?: 0), RPM_COLOR)
                 MiniBar(GaugeMath.speedFraction(sample?.speed ?: 0), METRIC_COLOR)
@@ -263,8 +265,12 @@ private fun CockpitScreen(
         TextButton(
             onClick = onChange,
             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+            colors = ButtonDefaults.textButtonColors(
+                containerColor = Color(0xCC1B2028),
+                contentColor = Color(0xFFE2E8F0),
+            ),
         ) {
-            Text(L10n.tr("Zmień"), fontSize = if (landscape) 10.sp else 12.sp)
+            Text(L10n.tr("Zmień"), fontSize = if (landscape) 11.sp else 12.sp)
         }
         if (sample == null) {
             Text(

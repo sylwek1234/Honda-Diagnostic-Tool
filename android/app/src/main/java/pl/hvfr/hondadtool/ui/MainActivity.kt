@@ -1967,7 +1967,8 @@ fun App() {
                     onClear = { clearCockpitStyle() },
                     sample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull(),
                     sessionSamples = if (rp != null) rp.session.samples.take(rp.index)
-                                     else (recorder?.samples ?: emptyList()),
+                                     else (recorder?.samples
+                                         ?: samples.map { it.toRecord(it.ts) }),
                     landscape = landscape,
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

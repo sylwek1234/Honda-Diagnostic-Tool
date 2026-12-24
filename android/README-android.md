@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
-- Testy JVM: 89/89 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 2 `CockpitStyleTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 10 `UpdaterTest`)
+- Testy JVM: 97/97 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 2 `CockpitStyleTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 10 `UpdaterTest` + 3 `GearPosTest` + 5 `TripStatsTest`)
 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`
@@ -271,6 +271,17 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   replika pokazuje odtworzony fragment). Statystyki z próbek sesji
   (SampleRecord.ts) zamiast bufora — także w Tachometrze (średnie
   spalanie z pełnej sesji/replayu).
+  KOKPIT „CYFROWY” — poprawki 1:1 (0.9.124): cała grafika rysowana na
+  Canvas w układzie współrzędnych SVG 960×440 (teksty kotwiczone po
+  linii bazowej, więc nic się nie rozjeżdża); dolny rządek DYSTANS /
+  ŚREDNIA PRĘDKOŚĆ / TEMP. ECT trafił na swoje miejsce (w 0.9.123 był
+  rysowany na górze, na pasku RPM); karta „Cyfrowy” w wyborze kokpitu
+  pokazuje miniaturę prawdziwego dashboardu (zamiast ogólnych pasków);
+  przycisk „Zmień” widoczny jako ciemna pigułka; statystyki dystansu
+  i średniej prędkości w `session/TripStats.kt` (reguła trapezów, odstępy
+  próbek ograniczone do 10 s; L/100 dla dystansu > 1 km) z testami
+  `TripStatsTest` (5); w live statystyki liczone też z bufora, gdy zapis
+  sesji jest wyłączony. Testy: 97/97.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.
