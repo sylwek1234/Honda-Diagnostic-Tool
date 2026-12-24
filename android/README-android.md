@@ -417,6 +417,16 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY — KAFELKI NA JEDNYM EKRANIE (0.9.147): wszystkie
+  wartości z podsumowania sesji z historii są teraz jako **kafelki w siatce
+  2 kolumny** (4 rzędy, wszystko mieści się na jednym ekranie bez
+  przewijania): rząd 1 = PRĘDKOŚĆ (śr./maks.) | RPM (śr./maks.), rząd 2 =
+  SPALANIE (śr./maks.) | PRZYSPIESZENIE (maks. — **zaraz pod RPM**),
+  rząd 3 = TPS (śr./maks.) | DYSTANS (razem), rząd 4 = CZAS PRZEJAZDU.
+  Kafelki w stylu skrzynki „BIEG" (GBOX_BG + GBOX_STROKE, zaokrąglenie 14),
+  pod-etykiety „ŚR." / „MAKS." / „RAZEM" (PL/EN: AVG./MAX./TOTAL — nowe
+  klucze `L10n.EN` + `i18n.STRINGS` `cockpit.tile_*`). Zmiana wyłącznie UI
+  (bez nowych testów; 148/148).
   DROBNE POPRAWKI KOKPITU (0.9.146): (1) etykieta „BIEG" tłumaczona na
   angielski („GEAR") — była rysowana jako stały tekst bez `L10n.tr`;
   (2) przycisk podsumowania w dolnym rzędzie to teraz **same trzy poziome

@@ -1,6 +1,6 @@
-﻿Wersja 0.9.146 (Android — WERSJA TESTOWA):
-- W angielskim tłumaczeniu kokpit pokazuje „GEAR” zamiast „BIEG”.
-- Przycisk podsumowania to same poziome kreski (bez ramki).
-- Okno podsumowania jazdy mieści wszystkie wiersze na jednym ekranie,
-  przyspieszenie maksymalne jest zaraz pod obrotami (RPM).
+﻿Wersja 0.9.147 (Android — WERSJA TESTOWA):
+- Okno podsumowania jazdy: wszystkie wartości jako kafelki w siatce
+  2 kolumny — wszystko na jednym ekranie (prędkość śr./maks., RPM śr./maks.
+  z przyspieszeniem maks. zaraz pod nimi, spalanie śr./maks., TPS śr./maks.,
+  dystans, czas przejazdu). Kafelki w stylu skrzynki „BIEG”.
 - Testy JVM: 148/148.

@@ -977,6 +977,9 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "cockpit.reset_ok": {"pl": "Wyzeruj", "en": "Zero"},
     "cockpit.ride_summary": {"pl": "Podsumowanie jazdy", "en": "Ride summary"},
+    "cockpit.tile_avg": {"pl": "ŚR.", "en": "AVG."},
+    "cockpit.tile_max": {"pl": "MAKS.", "en": "MAX."},
+    "cockpit.tile_total": {"pl": "RAZEM", "en": "TOTAL"},
 }
 
 
