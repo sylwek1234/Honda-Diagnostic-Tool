@@ -1,11 +1,17 @@
-Wersja 0.9.127 (Android — WERSJA TESTOWA):
-- Aktualizacje z kanału roboczego działają: build testowy sprawdza
-  http://88.156.223.110/android/draft/manifest.json (oraz oficjalny, gdy
-  oficjalne wydanie jest nowsze). Oficjalna 0.9.114 jest starsza od 0.9.125,
-  dlatego stara wersja testowa nie widziała 0.9.126 — ten plik zainstaluj
-  raz ręcznie z http://88.156.223.110/android/draft/ (nadpisze 0.9.125/126
-  bez utraty sesji), a kolejne wersje testowe będą już proponowane w aplikacji.
-- Okno aktualizacji pokazuje „kanał testowy — draft”, a log wysyła
-  User-Agent z sufiksem -draft.
-- Publikacja pilnuje kanału: APK roboczy nie trafi na kanał oficjalny,
-  a oficjalny nie trafi na roboczy.
+Wersja 0.9.128 (Android — WERSJA TESTOWA):
+- Płynne kolory wskaźników: temperatura płynu (ECT) zmienia kolor od
+  niebieskiego (zimny silnik) przez zielono-żółty aż po czerwony przy 100 °C;
+  wskaźnik obrotów płynnie od cyjanu przez żółty w okolicach 5000 obr/min
+  do czerwonego w okolicach 10 000 obr/min (i ciemnoczerwony przy 12 000).
+- W „Cyfrowym” koloruje się wartość TEMP. ECT oraz pasek RPM (podziałka 10
+  czerwona, 12 ciemnoczerwona).
+- Cyfry prędkości stoją w miejscu jak w mechanicznym liczniku: stałe komórki
+  (prawostronne wyrównanie, 3 koła) — przy zmianie 9 / 42 / 142 km/h jedynki
+  i dziesiątki nie przesuwają się po ekranie.
+- Średnia prędkość odświeża się co 3 sekundy (pierwsza wartość od razu,
+  potem zmiany najwyżej raz na 3 s; nowa sesja liczy od nowa).
+- Został tylko dashboard „Cyfrowy” — pozostałe (Sport, Tachometr, Paski,
+  Kompakt) oraz wybór kokpitu i przycisk „Zmień” zostały usunięte.
+  Zakładka Kokpit od razu pokazuje pełnoekranowy „Cyfrowy”.
+- Zakładka „ROM / Flash” zmieniona na „ROM” (dolny pasek i nagłówek).
+- Testy JVM: 128/128.

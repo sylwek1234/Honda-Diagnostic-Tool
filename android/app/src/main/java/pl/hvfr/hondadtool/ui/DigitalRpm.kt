@@ -1,28 +1,26 @@
 package pl.hvfr.hondadtool.ui
 
 /**
- * Thresholds of the "Cyfrowy" RPM bar (0..12000 obr/min, 960×440 SVG layout).
+ * Anchors of the RPM colour scale (0..12000 obr/min, 960×440 SVG layout).
  *
- * The fill is cyan up to [COLOR_FROM_RPM] (5000 obr/min) and starts shifting
- * towards yellow right after it, so the rider already sees the colour change
- * from 5 thousand rpm up (not only close to the red zone).
+ * The coloured bar/indicator changes smoothly (see [GaugeColors.rpmArgb]):
+ * cyan at idle, green in between, **yellow around 5000 obr/min** ([YELLOW_RPM]),
+ * orange in between, **red around 10000 obr/min** ([RED_RPM]) and dark red at
+ * the 12000 redline. [stopFractions] are the same anchors as 0..1 positions
+ * for the horizontal gradient brush of the "Cyfrowy" RPM bar.
  */
 object DigitalRpm {
     const val MAX_RPM = 12000
-    const val COLOR_FROM_RPM = 5000
+    const val YELLOW_RPM = 5000
+    const val RED_RPM = 10000
 
     fun fraction(rpm: Int): Float = (rpm.toFloat() / MAX_RPM).coerceIn(0f, 1f)
 
-    /**
-     * Gradient stop fractions for the bar brush:
-     * 0 → CYAN, [COLOR_FROM_RPM] → CYAN, 0.60 (~7200) → YELLOW,
-     * 0.85 (~10200) → ORANGE_RED, 1.0 (12000) → DARK_RED.
-     */
+    /** Gradient stop fractions: 0 → cyan, 5000 → yellow, 10000 → red, 12000 → dark red. */
     val stopFractions: FloatArray = floatArrayOf(
         0f,
-        fraction(COLOR_FROM_RPM),
-        0.60f,
-        0.85f,
+        fraction(YELLOW_RPM),
+        fraction(RED_RPM),
         1f,
     )
 }

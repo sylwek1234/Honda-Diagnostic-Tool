@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 115/115 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
+- Testy JVM: 128/128 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `DigitCellsTest` + 4 `AverageSpeedGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -348,6 +348,41 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  PŁYNNE KOLORY WSKAŹNIKÓW, STAŁE CYFRY, TYLKO „CYFROWY”, ZAKŁADKA „ROM”
+  (0.9.128):
+  - `ui/GaugeColors.kt` — płynne skale kolorów (interpolacja w HSV, żeby
+    przejście było naturalne, a nie szare): temperatura płynu (ECT)
+    niebieski (≤40 °C) → zielono-cyjanowy → żółty (70 °C) → pomarańczowy
+    → **czerwony przy 100 °C**; obroty: cyan na luzie → zielony → **żółty
+    ~5000 obr/min** → pomarańczowy → **czerwony ~10000 obr/min** → ciemna
+    czerwień 12000 (stopnie paska w `DigitalRpm.stopFractions`:
+    0 / 5000/12000 / 10000/12000 / 1).
+  - „Cyfrowy": pasek RPM z nowymi punktami gradientu, cyfry podziałki
+    10 na czerwono, 12 ciemnoczerwono; wartość TEMP. ECT zmienia kolor
+    płynnie wraz z temperaturą.
+  - STAŁE POZYCJE CYFR PRĘDKOŚCI: `ui/DigitCells.kt` (czyste JVM) +
+    `ui/FixedDigits.kt` — liczba jest prawostronnie wyrównana w stałych,
+    równych komórkach (3 koła prędkości), jak w mechanicznym liczniku:
+    jedynki i dziesiątki zostają w tych samych miejscach przy 9 / 42 /
+    142 km/h (wiodące komórki puste, liczba nie przesuwa się lewo-prawo).
+    W „Cyfrowym" (Canvas) każda cyfra rysowana w środku swojej komórki
+    (`DigitCells.CELL_EM` = 0,64 em).
+  - ŚREDNIA PRĘDKOŚĆ ODŚWIEŻANA CO 3 s: `ui/AverageSpeedGate.kt` — pierwsza
+    wartość pojawia się od razu, kolejne zmiany najwyżej raz na 3000 ms
+    (nowa sesja live/replay zaczyna licznik od nowa); pozostałe pola
+    (dystans, spalanie) aktualizują się jak dotąd z każdą próbką.
+  - USUNIĘTE POZOSTAŁE DASHBOARDY: w zakładce Kokpit został tylko
+    „Cyfrowy" — usunięte Sport, Tachometr, Paski, Kompakt, wybór kokpitu
+    i przycisk „Zmień" (plik `CockpitRace.kt` usunięty, `Cockpit.kt`
+    zawiera tylko `DigitalScreen`); zakładka Kokpit od razu jest
+    pełnoekranowym „Cyfrowym", stary zapisany wybór w preferencjach jest
+    ignorowany (`fromPref` zawsze zwraca `DIGITAL`), systemowy Back działa
+    normalnie.
+  - ZAKŁADKA „ROM": dolna zakładka i nagłówek panelu „ROM / Flash"
+    zmienione na „ROM".
+  - Testy: `GaugeColorsTest` (4), `DigitCellsTest` (5),
+    `AverageSpeedGateTest` (4), zaktualizowane `DigitalRpmTest` (3)
+    i `CockpitStyleTest` (3); razem 128/128.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

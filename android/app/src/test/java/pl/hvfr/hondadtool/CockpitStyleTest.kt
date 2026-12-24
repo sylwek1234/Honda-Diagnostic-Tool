@@ -2,30 +2,34 @@ package pl.hvfr.hondadtool
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.hvfr.hondadtool.ui.CockpitStyle
 
-/** Cockpit tab dashboard selection (pure logic). */
+/** Cockpit tab: only the "Cyfrowy" dashboard remains (pure logic). */
 class CockpitStyleTest {
 
     @Test
-    fun `fromKey maps known keys and returns null for missing or unknown`() {
-        assertEquals(CockpitStyle.SPORT, CockpitStyle.fromKey("sport"))
-        assertEquals(CockpitStyle.RACE, CockpitStyle.fromKey("race"))
+    fun `only the digital dashboard exists and removed keys return null`() {
+        assertEquals(listOf(CockpitStyle.DIGITAL), CockpitStyle.entries)
         assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromKey("digital"))
-        assertEquals(CockpitStyle.BARS, CockpitStyle.fromKey("bars"))
-        assertEquals(CockpitStyle.COMPACT, CockpitStyle.fromKey("compact"))
-        assertNull(CockpitStyle.fromKey(null))      // no pick yet -> picker
-        assertNull(CockpitStyle.fromKey("bogus"))   // stale value -> picker
+        assertNull(CockpitStyle.fromKey("sport"))
+        assertNull(CockpitStyle.fromKey("race"))
+        assertNull(CockpitStyle.fromKey("bars"))
+        assertNull(CockpitStyle.fromKey("compact"))
+        assertNull(CockpitStyle.fromKey(null))
+        assertNull(CockpitStyle.fromKey("bogus"))
     }
 
     @Test
-    fun `fromPref defaults to 'Cyfrowy' (DIGITAL)`() {
+    fun `fromPref always resolves to 'Cyfrowy' (old saved layouts are ignored)`() {
         assertEquals(CockpitStyle.DIGITAL, CockpitStyle.DEFAULT)
-        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref(null))     // fresh install
-        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("bogus"))  // stale value
-        assertEquals(CockpitStyle.RACE, CockpitStyle.fromPref("race"))      // user's saved pick
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref(null))
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("bogus"))
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("sport"))
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("race"))
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("bars"))
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("compact"))
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("digital"))
     }
 
     @Test
@@ -34,7 +38,7 @@ class CockpitStyleTest {
         val labels = CockpitStyle.entries.map { it.label }
         assertEquals(keys.size, keys.toSet().size)
         assertEquals(labels.size, labels.toSet().size)
-        assertTrue(keys.all { it.isNotBlank() })
-        assertTrue(labels.all { it.isNotBlank() })
+        assertEquals(true, keys.all { it.isNotBlank() })
+        assertEquals(true, labels.all { it.isNotBlank() })
     }
 }

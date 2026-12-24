@@ -242,7 +242,7 @@ fun RomFlashTab(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "ROM / Flash",
+                    "ROM",
                     fontSize = if (landscape) 15.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                 )

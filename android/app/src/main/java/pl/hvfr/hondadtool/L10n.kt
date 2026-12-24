@@ -641,8 +641,8 @@ object L10n {
         // Kokpit tab
         "Kokpit" to "Cockpit",
         "Wybierz kokpit" to "Pick a dashboard",
-        "Pełnoekranowe wskaźniki; wybór zostaje zapamiętany (można zmienić przyciskiem Zmień)." to
-            "Full-screen gauges; the choice is remembered (change it with the Change button).",
+        "Pełnoekranowe wskaźniki; wybór zostaje zapamiętany (powrót do wyboru — przycisk Wstecz)." to
+            "Full-screen gauges; the choice is remembered (return to the picker with Back).",
         "Zmień" to "Change",
         "Połącz z ECU, aby zobaczyć wskaźniki." to "Connect to the ECU to see the gauges.",
         "Sport" to "Sport",

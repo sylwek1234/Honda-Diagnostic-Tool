@@ -47,8 +47,8 @@ import kotlin.math.min
  * coordinate and is scaled uniformly to the available space):
  *
  *  - y=68  segmented RPM bar x=60..900 (dash 16/gap 6, 34 px thick),
- *          gradient fill cyan→yellow→red up to the current rpm + glow,
- *          the fill starts changing colour from 5000 rpm ([DigitalRpm]);
+ *          smooth gradient fill cyan→green→yellow (~5000 rpm)→orange→red
+ *          (~10000 rpm)→dark red (12000) + glow ([GaugeColors.rpmArgb]);
  *          no numeric RPM readout — only the bar + scale 0..12 ×1000
  *  - x=480 huge speed (180 px black) + "KM/H"
  *  - x=790 gear box 720..860 × 128..292 — the REAL gear from table 0xD1
@@ -69,10 +69,10 @@ private const val ASPECT = DESIGN_H / DESIGN_W
 
 private val BG_TOP = Color(0xFF111317)
 private val BG_BOTTOM = Color(0xFF050608)
-private val CYAN = Color(0xFF00E5FF)
-private val YELLOW = Color(0xFFFFD600)
-private val ORANGE_RED = Color(0xFFFF3D00)
-private val DARK_RED = Color(0xFFD50000)
+private val CYAN = Color(GaugeColors.ARGB_CYAN)
+private val YELLOW = Color(GaugeColors.ARGB_YELLOW)
+private val RED = Color(GaugeColors.ARGB_RED)
+private val DARK_RED = Color(GaugeColors.ARGB_DARK_RED)
 private val BAR_TRACK = Color(0xFF1B1F27)
 private val BAR_Y = 68f
 private val BAR_X0 = 60f
@@ -99,6 +99,7 @@ fun DigitalScreen(
     sessionSamples: List<SampleRecord>,
     landscape: Boolean,
     modifier: Modifier = Modifier,
+    statsKey: Any? = null,
     preview: Boolean = false,
 ) {
     val shown = if (preview) PREVIEW_SAMPLE else sample
@@ -106,6 +107,13 @@ fun DigitalScreen(
     val stats = remember(sessionSamples, sessionSamples.size, preview) {
         if (preview) PREVIEW_STATS else TripStats.compute(sessionSamples)
     }
+    // average speed refreshes at most once every 3 s (calm trip-computer readout)
+    val avgSpeedGate = remember { AverageSpeedGate(3_000L) }
+    val shownAvgSpeed = avgSpeedGate.update(
+        nowMs = System.currentTimeMillis(),
+        sessionKey = statsKey,
+        value = stats?.avgSpeedKmh,
+    )
     val measurer = rememberTextMeasurer(cacheSize = 64)
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val w = maxWidth.coerceAtMost(maxHeight / ASPECT)
@@ -119,7 +127,7 @@ fun DigitalScreen(
                 .background(Brush.verticalGradient(0f to BG_TOP, 1f to BG_BOTTOM)),
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawDashboard(measurer, shown, stats, thumbnail = preview)
+                drawDashboard(measurer, shown, stats, shownAvgSpeed, thumbnail = preview)
             }
         }
     }
@@ -128,11 +136,10 @@ fun DigitalScreen(
 private fun rpmBrush(x0: Float, x1: Float, alpha: Float): Brush {
     val stops = DigitalRpm.stopFractions
     return Brush.horizontalGradient(
-        0f to CYAN.copy(alpha = alpha),
-        stops[1] to CYAN.copy(alpha = alpha),          // 5000 rpm — colour starts changing here
-        stops[2] to YELLOW.copy(alpha = alpha),        // ~7200 rpm
-        stops[3] to ORANGE_RED.copy(alpha = alpha),    // ~10200 rpm
-        stops[4] to DARK_RED.copy(alpha = alpha),      // 12000 rpm
+        0f to CYAN.copy(alpha = alpha),                                  // 0 rpm
+        stops[1] to YELLOW.copy(alpha = alpha),                          // 5000 rpm — yellow
+        stops[2] to RED.copy(alpha = alpha),                             // 10000 rpm — red
+        stops[3] to DARK_RED.copy(alpha = alpha),                        // 12000 rpm
         startX = x0,
         endX = x1,
     )
@@ -142,6 +149,7 @@ private fun DrawScope.drawDashboard(
     measurer: TextMeasurer,
     sample: LiveSample?,
     stats: TripStats.Result?,
+    shownAvgSpeed: Double?,
     thumbnail: Boolean,
 ) {
     val sx = size.width / DESIGN_W
@@ -193,6 +201,20 @@ private fun DrawScope.drawDashboard(
         )
     }
 
+    /**
+     * Fixed digit wheels (like a mechanical odometer): each digit sits in its
+     * own equal cell, right-aligned in [slots] cells centred on [x], so the
+     * ones/tens digit stays at the same screen position for 9 / 42 / 142.
+     */
+    fun drawFixedDigits(text: String, x: Float, baseline: Float, sizePx: Float, slots: Int, st: TextStyle) {
+        val cells = DigitCells.cells(text, slots)
+        val pitch = sizePx * DigitCells.CELL_EM
+        val mid = (cells.size - 1) / 2f
+        cells.forEachIndexed { i, cell ->
+            if (cell != null) drawAt(cell, x + (i - mid) * pitch, baseline, 0.5f, st)
+        }
+    }
+
     // ---- divider lines (y=340 + column separators at x=320/640) -----------
     val divStroke = 2f * s
     drawLine(DIVIDER, Offset(40f * sx, 340f * sy), Offset(920f * sx, 340f * sy), divStroke)
@@ -236,8 +258,8 @@ private fun DrawScope.drawDashboard(
     for (i in 0..6) {
         val v = i * 2
         val color = when (v) {
-            12 -> ORANGE_RED
-            10 -> YELLOW
+            12 -> DARK_RED
+            10 -> RED
             else -> SCALE_GRAY
         }
         drawAt(
@@ -246,11 +268,11 @@ private fun DrawScope.drawDashboard(
         )
     }
 
-    // ---- speed: x=480, baselines 265 / 308 ---------------------------------
-    drawAt(
+    // ---- speed: x=480, baselines 265 / 308 (fixed digit wheels: no sliding) --
+    drawFixedDigits(
         sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
-        480f, 265f, 0.5f,
-        style(180f, 44f, FontWeight.Black, Color.White, letterSpacingPx = -6f),
+        480f, 265f, 180f, 3,
+        style(180f, 44f, FontWeight.Black, Color.White),
     )
     drawAt("KM/H", 480f, 308f, 0.5f, style(22f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 6f))
 
@@ -293,7 +315,7 @@ private fun DrawScope.drawDashboard(
 
     drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 370f, 374f, 0.5f, labelStyle)
     drawAt(
-        valueWithUnit(stats?.let { "%.1f".format(it.avgSpeedKmh) } ?: "—", "km/h"),
+        valueWithUnit(shownAvgSpeed?.let { "%.1f".format(it) } ?: "—", "km/h"),
         370f, 412f, 0.5f, valueStyle,
     )
 
@@ -306,9 +328,11 @@ private fun DrawScope.drawDashboard(
     drawAt(fuelValue, 610f, 412f, 0.5f, valueStyle)
 
     drawAt(L10n.tr("TEMP. ECT"), 900f, 374f, 1f, labelStyle)
+    // coolant temperature colour: blue (cold) → yellow → red at 100 °C
+    val ectColor = sample?.let { Color(GaugeColors.tempArgb(it.ect)) } ?: VALUE_LIGHT
     drawAt(
         sample?.let { "%+.0f°C".format(it.ect) } ?: "—",
         900f, 412f, 1f,
-        style(32f, 11f, FontWeight.ExtraBold, YELLOW, letterSpacingPx = 2f),
+        style(32f, 11f, FontWeight.ExtraBold, ectColor, letterSpacingPx = 2f),
     )
 }

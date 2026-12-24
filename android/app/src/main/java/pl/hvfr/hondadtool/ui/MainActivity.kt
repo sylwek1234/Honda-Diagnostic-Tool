@@ -13,7 +13,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -360,11 +359,7 @@ fun App() {
     var scanLabel by remember { mutableStateOf("") }
     var scanUploading by remember { mutableStateOf(false) }
     var scanUploadMsg by remember { mutableStateOf("") }
-    // Kokpit tab: chosen full-screen dashboard (null = picker shown), persisted
-    var cockpitStyle by remember {
-        mutableStateOf<CockpitStyle?>(CockpitStyle.fromPref(prefs.getString("cockpit_style", null)))
-    }
-    // smoothed speed readout for the cockpit dashboards (calms 61/62/61 jitter)
+    // smoothed speed readout for the cockpit dashboard (calms 61/62/61 jitter)
     val speedSmoother = remember { SpeedSmoother() }
     // real gear position: raw byte[2] of table 0xD1 (null = not read yet)
     var liveGear by remember { mutableStateOf<Int?>(null) }
@@ -772,16 +767,6 @@ fun App() {
     fun updateLiveCells(value: Set<String>) {
         liveCells = LiveCells.enabled(value).toSet()
         prefs.edit().putStringSet("live_cells", HashSet(liveCells)).apply()
-    }
-
-    fun updateCockpitStyle(value: CockpitStyle) {
-        cockpitStyle = value
-        prefs.edit().putString("cockpit_style", value.key).apply()
-    }
-
-    fun clearCockpitStyle() {
-        cockpitStyle = null
-        prefs.edit().remove("cockpit_style").apply()
     }
 
     /** Full table scan 0x00-0xFF (port of the Windows "Skaner tabel").
@@ -1651,10 +1636,9 @@ fun App() {
         onDispose { ctx.unregisterReceiver(usbReceiver) }
     }
 
-    // Full-screen cockpit: while a dashboard is picked on the Kokpit tab the
-    // connection/status top bar and the bottom tabs are hidden and the dashboard
-    // takes the whole area (Back or "Zmień" returns to the picker, bars come back).
-    val cockpitMode = tab == 1 && cockpitStyle != null
+    // Full-screen cockpit: the only dashboard ("Cyfrowy") fills the whole Kokpit
+    // tab — the connection/status top bar and the bottom tabs are hidden.
+    val cockpitMode = tab == 1
 
     // Keep the screen ON while a ROM/flash operation is running, during a live
     // ECU session AND in cockpit mode (full-screen dashboard — the screen must
@@ -1731,8 +1715,6 @@ fun App() {
         LinkIndicator.SIMULATOR -> Color(0xFFC96A00)
         LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
-
-    BackHandler(enabled = cockpitMode) { clearCockpitStyle() }
 
     MaterialTheme(
         colorScheme = if (darkTheme) DarkGreyScheme else LightGreyScheme,
@@ -1900,7 +1882,7 @@ fun App() {
                         .height(if (landscape) 30.dp else 38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM / Flash").forEachIndexed { i, (icon, label) ->
+                    listOf("📈" to "LIVE", "🏍" to "Kokpit", "⚠" to "DTC", "💾" to "ROM").forEachIndexed { i, (icon, label) ->
                         val selected = tab == i
                         Box(
                             Modifier
@@ -1999,14 +1981,14 @@ fun App() {
                     onReplayStop = onReplayStopUi,
                 )
                 1 -> CockpitTab(
-                    style = cockpitStyle,
-                    onPick = { updateCockpitStyle(it) },
-                    onClear = { clearCockpitStyle() },
                     sample = cockpitSample,
                     sessionSamples = if (rp != null) rp.session.samples.take(rp.index)
                                      else (recorder?.samples
                                          ?: samples.map { it.toRecord(it.ts) }),
                     landscape = landscape,
+                    // new ride / replay session → average-speed throttle starts fresh
+                    statsKey = rp?.session?.meta?.id ?: recorder?.id
+                        ?: liveSession?.let { System.identityHashCode(it) } ?: 0,
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     DtcTab(
