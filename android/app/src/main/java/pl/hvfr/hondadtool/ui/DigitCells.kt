@@ -32,4 +32,14 @@ object DigitCells {
         if (digits.size >= slots) return digits
         return List(slots - digits.size) { null } + digits
     }
+
+    /**
+     * Horizontal offsets (relative to the screen centre) for [count] visible
+     * digits so the whole shown number is centred left-right — e.g. 1 digit
+     * at 0, 2 digits at ±pitch/2, 3 digits at -pitch / 0 / +pitch. Leading
+     * empty cells are not drawn, so a 2-digit speed sits in the middle of the
+     * screen instead of being pushed to the right.
+     */
+    fun offsets(count: Int, pitch: Float): FloatArray =
+        FloatArray(count) { (it - (count - 1) / 2f) * pitch }
 }

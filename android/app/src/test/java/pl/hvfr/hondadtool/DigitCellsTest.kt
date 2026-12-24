@@ -48,4 +48,16 @@ class DigitCellsTest {
         assertTrue(DigitCells.CELL_EM > 0.5f)
         assertTrue(DigitCells.CELL_EM < 1f)
     }
+
+    @Test
+    fun `visible digits are centred around the screen centre left-right`() {
+        val p = 100f
+        assertEquals(listOf(0f), DigitCells.offsets(1, p).toList())
+        assertEquals(listOf(-50f, 50f), DigitCells.offsets(2, p).toList())
+        assertEquals(listOf(-100f, 0f, 100f), DigitCells.offsets(3, p).toList())
+        // 9 → 1 digit at centre, 42 → 2 digits around centre, 142 → 3 digits around centre
+        assertEquals(1, DigitCells.cells("9", 3).filterNotNull().size)
+        assertEquals(listOf("4", "2"), DigitCells.cells("42", 3).filterNotNull())
+        assertEquals(listOf("1", "4", "2"), DigitCells.cells("142", 3).filterNotNull())
+    }
 }

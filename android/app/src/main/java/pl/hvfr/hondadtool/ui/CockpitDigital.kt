@@ -203,15 +203,15 @@ private fun DrawScope.drawDashboard(
 
     /**
      * Fixed digit wheels (like a mechanical odometer): each digit sits in its
-     * own equal cell, right-aligned in [slots] cells centred on [x], so the
-     * ones/tens digit stays at the same screen position for 9 / 42 / 142.
+     * own equal cell, and the visible digits are centred on [x] left-right
+     * (1 digit at x, 2 digits around x, 3 digits around x), so the number is
+     * always horizontally centred while its digits keep the same spacing.
      */
     fun drawFixedDigits(text: String, x: Float, baseline: Float, sizePx: Float, slots: Int, st: TextStyle) {
-        val cells = DigitCells.cells(text, slots)
-        val pitch = sizePx * DigitCells.CELL_EM
-        val mid = (cells.size - 1) / 2f
-        cells.forEachIndexed { i, cell ->
-            if (cell != null) drawAt(cell, x + (i - mid) * pitch, baseline, 0.5f, st)
+        val visible = DigitCells.cells(text, slots).filterNotNull()
+        val dx = DigitCells.offsets(visible.size, sizePx * DigitCells.CELL_EM)
+        visible.forEachIndexed { i, cell ->
+            drawAt(cell, x + dx[i], baseline, 0.5f, st)
         }
     }
 

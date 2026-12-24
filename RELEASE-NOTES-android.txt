@@ -1,4 +1,5 @@
-Wersja 0.9.130 (Android — WERSJA TESTOWA):
-- Prędkość zero pokazywana jako „0” (nie kreska) — także gdy nie ma jeszcze
-  próbki / po zatrzymaniu.
-- Testy JVM: 128/128.
+Wersja 0.9.131 (Android — WERSJA TESTOWA):
+- Prędkość na „Cyfrowym” wyśrodkowana lewo-prawo: 1 cyfra na środku,
+  2 cyfry po obu stronach środka, 3 cyfry symetrycznie — liczba nie jest
+  już przesunięta w prawo przy 0-99 km/h; odstępy między cyframi stałe.
+- Testy JVM: 129/129.
