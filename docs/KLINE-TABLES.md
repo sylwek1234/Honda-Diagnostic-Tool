@@ -1,0 +1,193 @@
+# Honda VFR800F (RC79) — tabele diagnostyczne K-Line (Keihin PEP/SPC)
+
+**Dokumentacja reverse-engineering protokołu diagnostycznego Honda K-Line**
+dla ECU Keihin 38770-MJM (rodzina PEP/SPC, 512 kB) montowanego w VFR800F RC79 (2014–2017).
+
+- **Wersja dokumentu:** 2026-12-24
+- **Aplikacja źródłowa:** [Honda Diagnostic Tool](https://github.com/sylwek1234/Honda-Diagnostic-Tool) (GPL-3.0-or-later)
+- **Weryfikacja:** realne ECU VFR800F — logi jazdy, zrzuty A/B skanerem tabel (2026-12-24), sesje garażowe
+- **Referencje:** [HondaECU](https://github.com/roccofz1/HondaECU) (GPL-3.0), [Honda Data Tables (gonzos.net, PDF)](https://gonzos.net/projects/wp-content/uploads/2015/09/Honda-data-tables.pdf)
+- **Status pól:** ✅ zweryfikowane na realnym ECU · ◐ częściowo (skala niepewna) · ❓ nieznane
+
+> **Jak czytać:** kolumna „bajt” = offset w **payloadzie** odpowiedzi (bez nagłówka ramki).
+> Wszystkie wartości wielobajtowe są **big-endian**. Znaki ✓/⚠ oznaczają weryfikację pola.
+
+---
+
+## 1. Protokół (warstwa ramek)
+
+| Element | Wartość |
+|---|---|
+| Warstwa fizyczna | K-Line (ISO 9141-1/2 single-wire), **10400 bps**, 8N1 |
+| Wake | break 70 ms (K-Line low) → high 130 ms → `FE 04 72 8C` |
+| Odpowiedź na wake | `0E 04 72 7C` |
+| Init | `72 05 00 F0 99` → `02 04 00 FA` (tryb diagnostyczny) |
+| Keep-alive | każde poprawne zapytanie podtrzymuje sesję; bez ruchu ECU zasypia (~1,2 s) |
+| Zapytanie o tabelę | `72 05 71 TT CS` (TT = id tabeli) |
+| Odpowiedź | `02 LEN 71 TT <payload> CS` (LEN = 3 + długość payloadu) |
+| Checksum | `CS = (0x100 − (Σ bajtów ramki bez CS)) & 0xFF` |
+| Tabela nie istnieje | odpowiedź `02 05 71 TT CS` (payload pusty) |
+| Błędy ramek | ~1–3% w jeździe (pojedyncze przekłamania bajtów; sumy kontrolne łapią — patrz „0x14/0x90” w §7) |
+
+Formaty liczbowe: `u16` = big-endian 16 bit; wartości „raw” wymagają przelicznika z tabeli poniżej.
+
+---
+
+## 2. Lista tabel odpowiedzi (VFR800F RC79, skan pełny 0x00–0xFF)
+
+| Tabela | Rozmiar | Zawartość |
+|---|---|---|
+| **0x00** | 10 B | identyfikacja ECU (ECM ID) |
+| **0x10** | 17 B | **dane live** — w pełni zdekodowana (§3) |
+| **0x20** | 3 B | statusy (bit „silnik on/off” potwierdzony) (§4) |
+| **0x60** | 17 B | odpowiada; zawartość stała w testowanych stanach — ❓ |
+| **0x70** | 3 B | odpowiada; zawartość stała w testowanych stanach — ❓ |
+| **0xD0** | 21 B | rozszerzone dane live — częściowo (§5) |
+| **0xD1** | 6 B | **pozycja bębenka zmiany biegów / sprzęgło** (§6) — odkryte 2026-12-24 |
+| 0x01–0x0F (poza 0x00) | — | puste |
+| 0x11, 0x13, 0x17 | — | puste na tym ECU (na innych Hondach = tabele live wg HondaECU) |
+| 0x12, 0x14–0x16, 0x18–0x1F, 0x22–0x5F, 0x61–0x6F, 0x71–0xCF, 0xD2–0xFF | — | puste |
+| 0x90 | — | odpowiedzi widziane w logach = **uszkodzone ramki 0x10** (błąd 1 bitu w bajcie TT) |
+
+> ⚠️ Ramka z błędnym bajtem TT przechodzi jako „inna tabela”, ale **suma kontrolna ją łapie** — patrz sekcja „Fałszywe tabele” w dalszej części (przykład: `02 16 71 14 …` = uszkodzone `02 16 71 10 …`).
+
+---
+
+## 3. Tabela 0x10 — dane live (17 B) ✅ w pełni zdekodowana
+
+| Bajt | Pole | Przelicznik | Jednostka | Uwagi |
+|---|---|---|---|---|
+| 0–1 | RPM | u16 BE, raw = obr/min | obr/min | ✅ zgodne 1:1 z rewolucjami |
+| 2 | TPS voltage | raw × 5/255 | V | ✅ |
+| 3 | TPS (przepustnica) | raw ÷ 1,6 | % | ✅ raw może dać ~159% przy 0xFF — aplikacja przycina do 100% (pełne otwarcie = raw 162–164 = 101–102,5%) |
+| 4 | ECT voltage | raw × 5/255 | V | ✅ |
+| 5 | ECT (temp. cieczy) | raw − 40 | °C | ✅ (raw 0xFF → 215°C poza skalą czujnika) |
+| 6 | IAT voltage | raw × 5/255 | V | ✅ |
+| 7 | IAT (temp. dolotu) | raw − 40 | °C | ✅ |
+| 8 | MAP voltage | raw × 5/255 | V | ✅ |
+| 9 | MAP | raw × 10 | mBar | ✅ (jałowy ~250–300, pełny otwarty przepustnica ~900+) |
+| 10 | ❓ unknown | — | — | stały/nieznany |
+| 11 | ❓ unknown | — | — | stały/nieznany |
+| 12 | Napięcie akumulatora | raw ÷ 10 | V | ✅ 12,2 V silnik off → 13,8–14,5 V przy pracującym (ładowanie) |
+| 13 | Prędkość | raw | km/h | ✅ zgodna z jazdą (max obserwowane 187) |
+| 14–15 | Czas wtrysku | u16 BE, raw ÷ 65535 × 265,5 | ms | ✅ jałowy ~2,5–3 ms; DFCO (wybieg) ≈ 0 |
+| 16 | Kąt wyprzedzenia zapłonu | −64 + raw ÷ 255 × 127,5 | ° | ✅ |
+
+**Wyliczane (aplikacja, nie z ECU):**
+- spalanie chwilowe: `L/h = RPM × PW_ms × 2,78e-4` (stała K skalibrowana: 6000 obr ≈ 140 km/h ≈ 6 L/100 km),
+- `L/100 = L/h ÷ prędkość × 100` (przy prędkości > 1 km/h),
+- **bieg** — patrz tabela 0xD1 (§6).
+
+**Uwaga o prędkości:** odczyt ECU jest o ~8–11% niższy niż prędkość wyliczona z nominalnych przełożeń skrzyni i opony 180/55-ZR17 — różnica nie wpływa na rozpoznanie biegu (wykorzystuje ten sam kanał prędkości); przed użyciem do dystansu zweryfikuj z GPS.
+
+---
+
+## 4. Tabela 0x20 — statusy (3 B) ◐
+
+| Bajt | Pole | Wartości | Uwagi |
+|---|---|---|---|
+| 0 | statusy | **bit 0 = 1: silnik pracuje** (FC = off, FD = on — potwierdzone skanami) | ◐ pozostałe bity ❓; wg [Honda Data Tables] na innych modelach bajt statusu zawiera też „1=Neut/clutch, 0=gear, 3=kickstand” — **do weryfikacji na RC79** |
+| 1 | ❓ (na innych modelach: STFT) | — | ❓ |
+| 2 | ❓ (na innych modelach: heater O2) | — | ❓ |
+
+---
+
+## 5. Tabela 0xD0 — rozszerzone dane live (21 B) ◐ (mało zbadana)
+
+| Bajt | Pole | Uwagi |
+|---|---|---|
+| 0–10 | ❓ | stałe/nieznane w testowanych stanach |
+| 11 | flaga | 00 = silnik off, 01 = silnik pracuje (potwierdzone skanami) |
+| 12–13 | ❓ u16 | zmienia się z pracującym silnikiem i zależnie od biegu (N=D5CB, 1=B3C2, 3=D4C0, 4=C3B8, 5=B4CE, 6=A3B0 przy jałowym) — ❓ możliwe parametry mapowania/trim |
+| 14–19 | ❓ | ❓ |
+| 20 | ❓ | 54 (jałowy N) / 4E–53 (jałowy w biegu) — lekko zależy od obrotów ❓ |
+
+---
+
+## 6. Tabela 0xD1 — bieg i sprzęgło (6 B) ✅ ODKRYCIE 2026-12-24
+
+> **Znaczenie:** pozycja bębenka zmiany biegów z czujnika — ten sam sygnał,
+> na którym opiera się fabryczny wskaźnik biegu w cyfrowych zegarach RC79.
+> Rozpoznane metodą A/B: pełny skan 0x00–0xFF w kolejnych stanach (luz → 1…6,
+> sprzęgło wciśnięte/puszczone, silnik jałowy i off) — bajt[2] przyjmuje
+> dokładnie 7 stabilnych wartości.
+
+| Bajt | Pole | Uwagi |
+|---|---|---|
+| 0 | statusy | **0x01 = sprzęgło wciśnięte**; 0x80 obserwowane przy silniku off (stan zapłonu?) ✅ |
+| 1 | ❓ | stały (0x00 w skanach) |
+| 2 | **POZYCJA BIEGÓW** | patrz mapa niżej ✅✅ |
+| 3 | ❓ | stały |
+| 4 | flaga silnika | **0x01 = silnik pracuje**, 0x00 = off ✅ |
+| 5 | ❓ | stały |
+
+**Mapa biegu (bajt 2 → bieg):**
+
+| bajt[2] | 0x01 | 0x03 | 0x06 | 0x05 | 0x02 | 0x04 | 0x07 |
+|---|---|---|---|---|---|---|---|
+| **bieg** | 1 | 2 | 3 | 4 | 5 | 6 | **N (luz)** |
+
+- Wartości **nie są kolejne** — czujnik biegu ma 7 osobnych linii (po jednej na pozycję),
+  więc mapowanie zależy od kolejności przewodów na złączu ECU (por. VFR1200: 7 przewodów
+  czujnika biegu do ECU, bieg do zegarów idzie osobną linią szeregową).
+- Bajt jest aktualny **niezależnie od pracy silnika** (rozpoznany także przy silniku off)
+  i od sprzęgła (bajt[0] śledzi sprzęgło osobno).
+- **Kalibracja potwierdzona przez właściciela motocykla** (etykiety skanów = rzeczywiste biegi).
+- Dowód (zrzuty A/B, bajt[2]):
+
+| stan | RPM | bajt[2] |
+|---|---|---|
+| luz, silnik off | 0 | 07 |
+| 2 bieg, silnik off | 0 | 03 |
+| luz, silnik jałowy | 1730 | 07 |
+| 1 bieg | 1866 | 01 |
+| 3 bieg | 1851 | 06 |
+| 4 bieg | 1843 | 05 |
+| 5 bieg | 1934 | 02 |
+| 6 bieg | 1697 | 04 |
+
+---
+
+## 7. Tabela 0x00 — identyfikacja ECU (10 B) ✅
+
+Przykład (VFR800F RC79): `01 01 7A 01 03 00 00 00 00 00`
+- bajty 0–4 = `01 01 7A 01 03` — identyfikator wersji oprogramowania ECU („soft 01017A”),
+- bajty 5–6 = liczba kodów DTC zapisanych w ECU + pierwsze kody (patrz `readDtcs` w aplikacji),
+- pozostałe = 0.
+
+---
+
+## 8. Tabele 0x11 / 0x13 / 0x17 — puste na RC79 ◐
+
+Na innych Hondach (HondaECU) to główne tabele live (0x11 = 20 B z IACV, 0x13 = 14 B,
+0x17 = 19 B). **RC79 odpowiada na nie pustym payloadem** (`02 05 71 TT CS`) — ECU tej
+wersji eksponuje dane live wyłącznie przez 0x10. Układy bajtów dla tych tabel (gdyby
+inny model ich potrzebował) są w `core/protocol/decode.py` / `core/Decode.kt`.
+
+---
+
+## 9. Metodologia odkrywania pól (jak szukać kolejnych)
+
+1. **Pełny skan 0x00–0xFF** (aplikacja: menu ⋮ → „Skaner tabel…” / zakładka „Skaner tabel”)
+   w ustalonym stanie motocykla; raport (JSON/TXT) + etykieta stanu; wysyłka na serwer.
+2. Powtórzyć skan dla każdego stanu A/B (np. bieg N vs 1…6, sprzęgło out/in, paliwo pełne vs niskie, stojan z/albo bez podnóżka).
+3. **Diff bajt po bajcie**: szukamy bajtów, które zmieniają się **dokładnie** wraz ze stanem
+   (bieg: 7 stabilnych wartości; paliwo: monotonicznie z poziomem), a nie z obrotami/temperaturą.
+4. Kontrola fałszywych trafień: powtórka stanu (N vs N2) musi być identyczna; ramki z błędną
+   sumą kontrolną nie są danymi (przekłamania 1 bitu na K-Line imitowały „tabele” 0x14/0x90).
+5. Znaleziony bajt → dekoder + walidacja na jeździe (log `[GEAR]`: obroty/prędkość/bajt).
+
+**Otwarte pytania / TODO:**
+- [ ] poziom paliwa — brak zmiany w dotychczasowych zrzutach (pełny bak); powtórzyć A/B przy niskim stanie,
+- [ ] 0x20 bajt 1–2 (STFT/heater?), 0x60, 0x70, 0xD0 (bajty 12–13 u16) — rozkodować,
+- [ ] 0xD1 bajt 0 — 0x80 przy silniku off: stan zapłonu czy inna flaga?
+
+---
+
+## 10. Licencja i wykorzystanie
+
+Dokumentacja powstaje w projekcie **Honda Diagnostic Tool** (GPL-3.0-or-later).
+Wykorzystanie w kodzie: `core/protocol/decode.py` + `core/Decode.kt` (tabela 0x10),
+`core/GearPos.kt` + `HondaEcu.readGearPayload()` (0xD1).
+Referencje: HondaECU (GPL-3.0), Honda Data Tables (gonzos.net). Wszystkie pomiary
+na własnym egzemplarzu VFR800F RC79.

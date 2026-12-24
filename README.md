@@ -5,6 +5,12 @@ przez protokol **Honda K-Line** (10400 bps, wlasnosciowy - NIE OBD2).
 
 GPL-3.0-or-later. Czesciowa referencja protokolu: HondaECU (GPL-3.0).
 
+## Dokumentacja protokołu K-Line
+
+- **[Tabele diagnostyczne ECU (RC79)](docs/KLINE-TABLES.md)** — pełne mapowanie bajtów tabel
+  0x00/0x10/0x20/0x60/0x70/0xD0/**0xD1 (bieg + sprzęgło — odkryte 2026-12-24)**, metodologia A/B
+  skanerem, licencja GPL-3.0-or-later.
+
 ## Pobieranie / Releases
 
 Projekt ma **dwie niezalezne linie wersji** (osobne numery, wspolne repo):
