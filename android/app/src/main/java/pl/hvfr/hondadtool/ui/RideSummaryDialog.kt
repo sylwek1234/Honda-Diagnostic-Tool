@@ -5,10 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,15 +34,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.RideSummary
+import pl.hvfr.hondadtool.session.formatRideDuration
+import kotlin.math.abs
 
 /**
  * Ride summary of the CURRENT session (live, or the replayed portion during
  * replay), opened from the lines icon in the bottom-right of the "Cyfrowy"
- * dashboard. Four columns of paired tiles — average over maximum, one under
- * the other: SPEED | RPM | TPS | FUEL (the unit lives in the tile header, so
- * the numbers can be big) — then maximum acceleration and maximum
- * deceleration side by side. Dashboard styling: dark gradient card, cyan
- * title, gear-box-like tiles.
+ * dashboard. **Full-screen** dialog in dashboard styling (dark gradient, cyan
+ * title, gear-box-like tiles): row 1 — four paired tiles SPEED | RPM | TPS |
+ * FUEL with the average over the maximum (unit in the tile header, values
+ * big); row 2 — four single-value tiles: maximum acceleration, maximum
+ * deceleration (always positive), distance and ride time. Tile content is
+ * centred, labels are bright and legible.
  */
 @Composable
 fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
@@ -53,20 +56,19 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.94f),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxSize(),
             color = Color.Transparent,
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .background(Brush.verticalGradient(0f to BG_TOP, 1f to BG_BOTTOM)),
             ) {
                 Column(
                     Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     // header: title left, close button right
                     Row(
@@ -75,27 +77,30 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                     ) {
                         Text(
                             L10n.tr("Podsumowanie jazdy"),
-                            fontSize = 16.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = CYAN,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = onDismiss) {
-                            Text(L10n.tr("Zamknij"), color = LABEL_GRAY, fontSize = 13.sp)
+                            Text(L10n.tr("Zamknij"), color = KMH_GRAY, fontSize = 14.sp)
                         }
                     }
 
                     if (s.sampleCount == 0) {
                         Text(
                             L10n.tr("Brak próbek w tej sesji."),
-                            fontSize = 14.sp,
-                            color = LABEL_GRAY,
+                            fontSize = 15.sp,
+                            color = KMH_GRAY,
                         )
                     } else {
-                        val rpmUnit = L10n.tr("obr/min")
-                        val fuelUnit = if (s.medianFuelL100 != null) "L/100" else "L/h"
-                        // row 1 — four paired columns: avg over max
-                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // row 1 — four paired tiles: average over maximum
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             PairTile(
                                 "${L10n.tr("Prędkość")} (km/h)",
                                 avg = "%.1f".format(s.avgSpeedKmh),
@@ -103,7 +108,7 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                             PairTile(
-                                "RPM ($rpmUnit)",
+                                "RPM (${L10n.tr("obr/min")})",
                                 avg = "%.0f".format(s.avgRpm),
                                 max = "${s.maxRpm}",
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -115,15 +120,21 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                             PairTile(
-                                "${L10n.tr("Spalanie")} ($fuelUnit)",
+                                "${L10n.tr("Spalanie")} (${if (s.medianFuelL100 != null) "L/100" else "L/h"})",
                                 avg = s.avgFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.avgFuelLh),
                                 max = s.maxFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.maxFuelLh),
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
-                        // row 2 — maximum acceleration | maximum deceleration
-                        val maxDecel = maxOf(0.0, -s.charts.accelMs2.min)
-                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // row 2 — acceleration, deceleration (always positive),
+                        // distance and ride time
+                        val maxDecel = if (s.charts.accelMs2.min < 0) -s.charts.accelMs2.min else 0.0
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             SingleTile(
                                 L10n.tr("Przyspieszenie maksymalne"),
                                 value = "%.2f".format(s.maxAccelMs2),
@@ -132,8 +143,20 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                             )
                             SingleTile(
                                 L10n.tr("Opóźnienie maksymalne"),
-                                value = "%.2f".format(maxDecel),
+                                value = "%.2f".format(abs(maxDecel)),
                                 unit = "m/s²",
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                            SingleTile(
+                                L10n.tr("Przejechany dystans"),
+                                value = "%.2f".format(s.distanceKm),
+                                unit = "km",
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                            SingleTile(
+                                L10n.tr("Czas przejazdu"),
+                                value = formatRideDuration(s.durationSec),
+                                unit = "",
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
@@ -144,18 +167,19 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
     }
 }
 
-/** A value line inside a tile: small sub-label left, big light number right. */
+/** A value line inside a paired tile: sub-label and number centred together. */
 @Composable
 private fun PairRow(sub: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(sub, fontSize = 9.sp, color = LABEL_GRAY)
+        Text(sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LABEL_GRAY)
+        Spacer(Modifier.padding(horizontal = 5.dp))
         Text(
             value,
-            fontSize = 16.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
             color = VALUE_LIGHT,
         )
@@ -163,8 +187,8 @@ private fun PairRow(sub: String, value: String) {
 }
 
 /**
- * A paired tile: gray header with the unit, then ŚR. (average) over
- * MAKS. (maximum) — the gear-box look (dark fill, subtle stroke).
+ * A paired tile: bright header with the unit, then ŚR. (average) over
+ * MAKS. (maximum), centred — the gear-box look (dark fill, subtle stroke).
  */
 @Composable
 private fun PairTile(
@@ -175,30 +199,31 @@ private fun PairTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(GBOX_BG)
-            .border(1.dp, GBOX_STROKE, RoundedCornerShape(12.dp))
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .border(1.dp, GBOX_STROKE, RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             header,
-            fontSize = 10.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = LABEL_GRAY,
+            color = KMH_GRAY,
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         PairRow(L10n.tr("ŚR."), avg)
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(8.dp))
         PairRow(L10n.tr("MAKS."), max)
     }
 }
 
 /**
- * A single-value tile: gray label above a large number with a small unit
- * (e.g. maximum acceleration / deceleration).
+ * A single-value tile: bright label above a large number with a small unit
+ * (maximum acceleration / deceleration, distance, ride time).
  */
 @Composable
 private fun SingleTile(
@@ -209,29 +234,31 @@ private fun SingleTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(GBOX_BG)
-            .border(1.dp, GBOX_STROKE, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .border(1.dp, GBOX_STROKE, RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             label,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = LABEL_GRAY,
+            color = KMH_GRAY,
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
+                withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
                     append(value)
                 }
-                withStyle(SpanStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LABEL_GRAY)) {
-                    append(" $unit")
+                if (unit.isNotEmpty()) {
+                    withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LABEL_GRAY)) {
+                        append(" $unit")
+                    }
                 }
             },
             textAlign = TextAlign.Center,

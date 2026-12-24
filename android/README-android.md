@@ -417,6 +417,14 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY — PEŁNY EKRAN (0.9.152): dialog na **całym ekranie**
+  (rzędy kafli rozciągnięte równomiernie, treść wyśrodkowana w kaflu —
+  wartości bliżej środka, nie przy krawędziach); etykiety wyraźniejsze
+  (jasniejszy szary 0xFF8B95A5, 12–13 sp); **wróciły DYSTANS i CZAS
+  PRZEJAZDU** — rząd 2 ma teraz 4 kafle: Przyspieszenie maks. |
+  Opóźnienie maks. | Przejechany dystans | Czas przejazdu. Opóźnienie
+  liczone jako `|min(przyspieszeń)|` — **zawsze bez minusa** (formatowana
+  wartość dodatnia). Zmiana wyłącznie UI (bez nowych testów; 148/148).
   PODSUMOWANIE JAZDY — 4 KOLUMNY + OPÓŹNIENIE (0.9.151): cztery kolumny
   kafli parami (śr. nad maks.): PRĘDKOŚĆ (km/h) | RPM (obr/min) | TPS (%)
   | SPALANIE (L/100 lub L/h — jednostka w nagłówku kafla, liczby większą

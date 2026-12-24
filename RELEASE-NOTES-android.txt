@@ -1,6 +1,8 @@
-﻿Wersja 0.9.151 (Android — WERSJA TESTOWA):
-- Podsumowanie jazdy: 4 kolumny kafli — prędkość, RPM, TPS i spalanie
-  (średnia nad maksimum, jednostka w nagłówku kafla, większe liczby);
-  poniżej przyspieszenie maksymalne i opóźnienie maksymalne. Usunięte
-  kafle dystansu i czasu.
+﻿Wersja 0.9.152 (Android — WERSJA TESTOWA):
+- Podsumowanie jazdy na pełnym ekranie, kafle rozłożone równomiernie,
+  wartości przy środku kafli.
+- Etykiety wyraźniejsze (jaśniejsze i większe).
+- Wróciły przejechany dystans i czas przejazdu (rząd 2 ma 4 kafle:
+  przyspieszenie maks., opóźnienie maks., dystans, czas).
+- Opóźnienie maksymalne zawsze bez minusa.
 - Testy JVM: 148/148.
