@@ -2142,7 +2142,13 @@ fun App() {
                 }
             },
             confirmButton = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // all buttons stacked vertically inside ONE slot: M3 lays the
+                // confirm and dismiss slots out side by side, so the wide
+                // "Sprawdź/Pobierz/Pomiń" column made "Zamknij" overlap them
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
                     OutlinedButton(
                         onClick = { checkUpdates(silent = false) },
                         enabled = !updateChecking,
@@ -2178,11 +2184,9 @@ fun App() {
                             Text(L10n.tr("Pomiń tę wersję"))
                         }
                     }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showUpdates = false }, shape = BUTTON_SHAPE) {
-                    Text(L10n.tr("Zamknij"))
+                    TextButton(onClick = { showUpdates = false }, shape = BUTTON_SHAPE) {
+                        Text(L10n.tr("Zamknij"))
+                    }
                 }
             },
         )

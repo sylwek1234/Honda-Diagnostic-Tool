@@ -417,6 +417,16 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  OKNO AKTUALIZACJI — „ZAMKNIJ" NIE NACHODZI (0.9.141): wszystkie przyciski
+  okna (Sprawdź aktualizacje / Pobierz-Zainstaluj / Pomiń tę wersję /
+  Zamknij) są teraz ułożone **pionowo w jednym slocie** `confirmButton`
+  (wyrównane do prawej) — M3 układa sloty `confirmButton` i `dismissButton`
+  obok siebie, więc szeroka kolumna sprawiała, że „Zamknij" nachodziło na
+  pozostałe przyciski. Zmiana wyłącznie układu (bez nowych testów; 145/145).
+  RPM JESZCZE BARDZIEJ W LEWO (0.9.142): numeryczne obroty i etykieta „RPM"
+  przesunięte z x=240 na **x=140** — bliżej lewej krawędzi (lewa krawędź
+  typowych 4 cyfr ~x=59, 5 cyfr ~x=38; prawa krawędź ~x=242, prędkość od
+  ~x=363 — bez kolizji). Razem z 0.9.141 w jednej wersji 0.9.142 (145/145).
   RPM WYŚRODKOWANE + JEDNOSTKA (0.9.140): numeryczne obroty przesunięte
   na środek między lewą krawędzią ekranu a prędkością (x=240), pod nimi
   mała etykieta „RPM" (jak „KM/H" pod prędkością — KMH_GRAY, rozstrzelenie).
