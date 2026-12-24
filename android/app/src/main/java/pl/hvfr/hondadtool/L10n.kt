@@ -654,6 +654,12 @@ object L10n {
         "ŚREDNIA PRĘDKOŚĆ" to "AVG. SPEED",
         "TEMP." to "TEMP.",
         "TEMP. ECT" to "TEMP. ECT",
+        "Zerowanie dystansu" to "Reset distance",
+        "Zerowanie średniej prędkości" to "Reset average speed",
+        "Zerowanie średniego spalania" to "Reset average fuel",
+        "Wyzerować od tego momentu i liczyć od nowa?" to
+            "Zero this counter from this moment and count it again?",
+        "Wyzeruj" to "Zero",
         "BIEG" to "GEAR",
         "ŚREDNIE SPALANIE" to "AVG. FUEL",
         "Duże paski RPM, prędkości, TPS i MAP." to "Big bars for RPM, speed, TPS and MAP.",

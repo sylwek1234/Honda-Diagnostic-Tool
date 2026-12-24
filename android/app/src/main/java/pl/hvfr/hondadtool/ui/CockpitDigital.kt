@@ -2,17 +2,25 @@ package pl.hvfr.hondadtool.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -101,20 +109,47 @@ fun DigitalScreen(
     landscape: Boolean,
     modifier: Modifier = Modifier,
     statsKey: Any? = null,
+    resets: TripResets = TripResets.NONE,
+    onReset: (TripCounter) -> Unit = {},
     preview: Boolean = false,
 ) {
     val shown = if (preview) PREVIEW_SAMPLE else sample
     // sessionSamples is the recorder's mutable list in live mode → key on size too
-    val stats = remember(sessionSamples, sessionSamples.size, preview) {
+    val baseStats = remember(sessionSamples, sessionSamples.size, preview) {
         if (preview) PREVIEW_STATS else TripStats.compute(sessionSamples)
     }
-    // average speed refreshes at most once every 3 s (calm trip-computer readout)
+    // each bottom-row counter can be zeroed separately (tapped field → dialog):
+    // compute its statistics only from samples at/after the zeroing timestamp
+    val distanceStats = if (preview || resets.distanceFromTs == null) baseStats
+        else TripStats.compute(sessionSamples.since(resets.distanceFromTs))
+    val avgStats = if (preview || resets.avgSpeedFromTs == null) baseStats
+        else TripStats.compute(sessionSamples.since(resets.avgSpeedFromTs))
+    val fuelStats = if (preview || resets.fuelFromTs == null) baseStats
+        else TripStats.compute(sessionSamples.since(resets.fuelFromTs))
+
+    val distanceText = when {
+        distanceStats != null -> "%.1f".format(distanceStats.distanceKm)
+        resets.active(TripCounter.DISTANCE) -> "0.0"
+        else -> "—"
+    }
+    // average speed refreshes at most once every 3 s (calm trip-computer readout);
+    // zeroing the counter resets the throttle so 0.0 appears at once
     val avgSpeedGate = remember { AverageSpeedGate(3_000L) }
+    val avgValue = avgStats?.avgSpeedKmh ?: if (resets.active(TripCounter.AVG_SPEED)) 0.0 else null
     val shownAvgSpeed = avgSpeedGate.update(
         nowMs = System.currentTimeMillis(),
-        sessionKey = statsKey,
-        value = stats?.avgSpeedKmh,
+        sessionKey = statsKey to resets.avgSpeedFromTs,
+        value = avgValue,
     )
+    val fuelReadout = when {
+        fuelStats != null -> TripStats.fuelReadout(fuelStats, shown?.speed ?: 0, shown?.fuel)
+        resets.active(TripCounter.FUEL) ->
+            TripStats.FuelReadout("0.0", if ((shown?.speed ?: 0) > 0) "L/100" else "L/h")
+        else -> TripStats.fuelReadout(null, shown?.speed ?: 0, shown?.fuel)
+    }
+
+    // tapped bottom-row field → confirmation dialog for zeroing that counter
+    var resetDialog by remember(statsKey) { mutableStateOf<TripCounter?>(null) }
     val measurer = rememberTextMeasurer(cacheSize = 64)
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val w = maxWidth.coerceAtMost(maxHeight / ASPECT)
@@ -127,10 +162,49 @@ fun DigitalScreen(
                 .clip(RoundedCornerShape(corner))
                 .background(Brush.verticalGradient(0f to BG_TOP, 1f to BG_BOTTOM)),
         ) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawDashboard(measurer, shown, stats, shownAvgSpeed, thumbnail = preview)
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(preview) {
+                        if (!preview) {
+                            detectTapGestures { tap ->
+                                val sx = size.width / DESIGN_W
+                                val sy = size.height / DESIGN_H
+                                if (sx > 0f && sy > 0f) {
+                                    tripCounterAt(tap.x / sx, tap.y / sy)?.let { resetDialog = it }
+                                }
+                            }
+                        }
+                    },
+            ) {
+                drawDashboard(
+                    measurer, shown, distanceText, shownAvgSpeed, fuelReadout,
+                    thumbnail = preview,
+                )
             }
         }
+    }
+
+    resetDialog?.let { counter ->
+        val title = when (counter) {
+            TripCounter.DISTANCE -> "Zerowanie dystansu"
+            TripCounter.AVG_SPEED -> "Zerowanie średniej prędkości"
+            TripCounter.FUEL -> "Zerowanie średniego spalania"
+        }
+        AlertDialog(
+            onDismissRequest = { resetDialog = null },
+            title = { Text(L10n.tr(title)) },
+            text = { Text(L10n.tr("Wyzerować od tego momentu i liczyć od nowa?")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onReset(counter)
+                    resetDialog = null
+                }) { Text(L10n.tr("Wyzeruj")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetDialog = null }) { Text(L10n.tr("Anuluj")) }
+            },
+        )
     }
 }
 
@@ -149,8 +223,9 @@ private fun rpmBrush(x0: Float, x1: Float, alpha: Float): Brush {
 private fun DrawScope.drawDashboard(
     measurer: TextMeasurer,
     sample: LiveSample?,
-    stats: TripStats.Result?,
+    distanceText: String,
     shownAvgSpeed: Double?,
+    fuelReadout: TripStats.FuelReadout?,
     thumbnail: Boolean,
 ) {
     val sx = size.width / DESIGN_W
@@ -338,7 +413,7 @@ private fun DrawScope.drawDashboard(
 
     drawAt(L10n.tr("DYSTANS"), 60f, 374f, 0f, labelStyle)
     drawAt(
-        valueWithUnit(stats?.let { "%.1f".format(it.distanceKm) } ?: "—", "km"),
+        valueWithUnit(distanceText, "km"),
         60f, 412f, 0f, valueStyle,
     )
 
@@ -349,9 +424,8 @@ private fun DrawScope.drawDashboard(
     )
 
     // average fuel consumption: L/100 km whenever the bike is moving (speed > 0),
-    // L/h at standstill — see TripStats.fuelReadout
-    val fuel = TripStats.fuelReadout(stats, sample?.speed ?: 0, sample?.fuel)
-    val fuelValue: AnnotatedString = if (fuel != null) valueWithUnit(fuel.value, fuel.unit)
+    // L/h at standstill — see TripStats.fuelReadout (computed from the zeroing point)
+    val fuelValue: AnnotatedString = if (fuelReadout != null) valueWithUnit(fuelReadout.value, fuelReadout.unit)
     else buildAnnotatedString { append("—") }
     drawAt(L10n.tr("ŚREDNIE SPALANIE"), 705f, 374f, 0.5f, labelStyle)
     drawAt(fuelValue, 705f, 412f, 0.5f, valueStyle)

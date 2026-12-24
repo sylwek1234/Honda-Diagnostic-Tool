@@ -49,6 +49,8 @@ fun CockpitTab(
     landscape: Boolean,
     modifier: Modifier = Modifier,
     statsKey: Any? = null,
+    resets: TripResets = TripResets.NONE,
+    onReset: (TripCounter) -> Unit = {},
 ) {
     Box(modifier.fillMaxSize().background(Color.Black)) {
         DigitalScreen(
@@ -56,6 +58,8 @@ fun CockpitTab(
             sessionSamples = sessionSamples,
             landscape = landscape,
             statsKey = statsKey,
+            resets = resets,
+            onReset = onReset,
             modifier = Modifier.align(Alignment.Center),
         )
         if (sample == null) {

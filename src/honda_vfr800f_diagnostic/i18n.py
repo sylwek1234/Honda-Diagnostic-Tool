@@ -967,6 +967,15 @@ STRINGS: dict[str, dict[str, str]] = {
     "chart.step_prev_tip": {"pl": "Krok wstecz (pauza)", "en": "Step back (pauses)"},
     "chart.step_next_tip": {"pl": "Krok naprzód (pauza)", "en": "Step forward (pauses)"},
     "chart.buffer_label": {"pl": "Bufor:", "en": "Buffer:"},
+    # -- Android cockpit trip-counter zeroing (0.9.133) ----------------------
+    "cockpit.reset_distance": {"pl": "Zerowanie dystansu", "en": "Reset distance"},
+    "cockpit.reset_avg_speed": {"pl": "Zerowanie średniej prędkości", "en": "Reset average speed"},
+    "cockpit.reset_avg_fuel": {"pl": "Zerowanie średniego spalania", "en": "Reset average fuel"},
+    "cockpit.reset_confirm": {
+        "pl": "Wyzerować od tego momentu i liczyć od nowa?",
+        "en": "Zero this counter from this moment and count it again?",
+    },
+    "cockpit.reset_ok": {"pl": "Wyzeruj", "en": "Zero"},
 }
 
 

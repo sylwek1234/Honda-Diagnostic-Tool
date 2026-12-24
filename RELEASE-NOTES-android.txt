@@ -1,8 +1,8 @@
-Wersja 0.9.132 (Android — WERSJA TESTOWA):
-- Wskaźnik temperatury płynu w „Cyfrowym” to teraz pionowy słupek z 11
-  segmentów do 110 °C (każdy segment = 10 °C, zapala się od dołu; kolory
-  niebieski → żółty → czerwony przy 100 °C i wyżej). Pod słupkiem
-  temperatura liczbowo („+82°C”), kolorowana tą samą skalą.
-- Pole TEMP. ECT zniknęło z dolnego rzędu — dolny rządek ma 3 kolumny
-  (dystans, średnia prędkość, średnie spalanie).
-- Testy JVM: 133/133.
+Wersja 0.9.133 (Android — WERSJA TESTOWA):
+- Dotknij pola DYSTANS, ŚREDNIA PRĘDKOŚĆ lub ŚREDNIE SPALANIE w dolnym
+  rzędzie „Cyfrowego” — otworzy się okienko z możliwością wyzerowania tego
+  licznika od tego momentu. Po potwierdzeniu licznik startuje od 0.0 i liczy
+  od nowa z kolejnych próbek; pozostałe liczniki pozostają bez zmian.
+- W odtwarzaniu (replay) zerowanie liczy od aktualnie pokazanej próbki;
+  w jeździe na żywo — od bieżącej chwili. Nowa sesja czyści wyzerowania.
+- Testy JVM: 140/140.

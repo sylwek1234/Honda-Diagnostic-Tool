@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 133/133 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 4 `GaugeColorsTest` + 4 `TempBarTest` + 6 `DigitCellsTest` + 4 `AverageSpeedGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
+- Testy JVM: 140/140 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 4 `GaugeColorsTest` + 4 `TempBarTest` + 6 `DigitCellsTest` + 7 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -348,6 +348,21 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
   aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
   `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
+  ZEROWANIE LICZNIKÓW PRZEZ DOTKNIĘCIE (0.9.133): na „Cyfrowym" dotknięcie
+  dowolnego z trzech pól dolnego rzędu (DYSTANS, ŚREDNIA PRĘDKOŚĆ, ŚREDNIE
+  SPALANIE) otwiera okienko potwierdzenia „Wyzeruj / Anuluj"; po
+  potwierdzeniu ten licznik liczy się od nowa od tego momentu (od razu
+  „0.0", potem narastająco z nowych próbek), pozostałe pola bez zmian.
+  `ui/TripCounters.kt`: `TripCounter` (DISTANCE / AVG_SPEED / FUEL),
+  `TripResets` (niezmiennicze znaczniki czasu `ts` per licznik), `since`
+  (próbki od znacznika), `tripCounterAt` (trafienie w kolumny: x 40..250 /
+  250..490 / 490..920, y 340..440). Live zeruje od bieżącego czasu, replay
+  od próbki aktualnie pokazanej; nowa sesja live/replay czyści znaczniki
+  (`remember(cockpitStatsKey)`). Średnia prędkość po wyzerowaniu pokazuje
+  „0.0" od razu (klucz bramki 3 s = sesja + znacznik zerowania), spalanie
+  startuje od „0.0" z jednostką L/100 (w ruchu) lub L/h (na postoju).
+  Teksty PL/EN w `L10n.EN` i `i18n.STRINGS`; testy `TripCountersTest` (7);
+  razem 140/140.
   WSKAŹNIK TEMPERATURY PIONOWY, 11 SEGMENTÓW DO 110 °C (0.9.132):
   w „Cyfrowym" prawa kolumna nad dolnym rzędem to pionowy słupek
   temperatury płynu (`ui/TempBar.kt`): 11 segmentów po 10 °C (10..110 °C),

@@ -1931,6 +1931,11 @@ fun App() {
         },
     ) { pad ->
         val rp = replay
+        // one key per live ride / replay session: resets the average-speed
+        // throttle and the per-counter zeroing marks on a new session
+        val cockpitStatsKey = rp?.session?.meta?.id ?: recorder?.id
+            ?: liveSession?.let { System.identityHashCode(it) } ?: 0
+        var tripResets by remember(cockpitStatsKey) { mutableStateOf(TripResets.NONE) }
         // smoothed speed for the cockpit dashboards (live and replay alike)
         val rawCockpitSample = rp?.let { it.samples.getOrNull(it.index - 1) } ?: samples.lastOrNull()
         val cockpitSample = remember(rawCockpitSample, rp?.session?.meta?.id) {
@@ -1997,8 +2002,14 @@ fun App() {
                                          ?: samples.map { it.toRecord(it.ts) }),
                     landscape = landscape,
                     // new ride / replay session → average-speed throttle starts fresh
-                    statsKey = rp?.session?.meta?.id ?: recorder?.id
-                        ?: liveSession?.let { System.identityHashCode(it) } ?: 0,
+                    statsKey = cockpitStatsKey,
+                    resets = tripResets,
+                    onReset = { counter ->
+                        // replay: zero from the sample currently shown; live: from now
+                        val atTs = rp?.samples?.getOrNull(rp.index - 1)?.ts
+                            ?: (System.currentTimeMillis() / 1000.0)
+                        tripResets = tripResets.reset(counter, atTs)
+                    },
                 )
                 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     DtcTab(
