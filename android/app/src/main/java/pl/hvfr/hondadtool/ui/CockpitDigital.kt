@@ -62,8 +62,9 @@ import kotlin.math.min
  *  - x=760 gear box 690..830 × 128..292 — the REAL gear from table 0xD1
  *          (30 px left of the temp strip so the two indicators do not touch)
  *  - right strip (x=888): TEMP. coolant — vertical 11-segment bar 10..110 °C
- *          ([TempBar], fills from the bottom with the smooth temperature
- *          colours) and the numeric value directly under the bar
+ *          ([TempBar], fills from the bottom with the RPM palette: cyan cold →
+ *          yellow 70 °C → red 100 °C → dark red 110 °C) and the numeric value
+ *          directly under the bar
  *  - y=340 divider + columns: DYSTANS (x=60) | ŚREDNIA PRĘDKOŚĆ (x=370) |
  *          ŚREDNIE SPALANIE (x=705); fuel is shown in L/100 km whenever the
  *          bike is moving (speed > 0) and in L/h at standstill ([TripStats.fuelReadout])
@@ -327,17 +328,27 @@ private fun DrawScope.drawDashboard(
         val x0 = BAR_X0 * sx
         val x1 = BAR_X1 * sx
         val fillEnd = (BAR_X0 + (BAR_X1 - BAR_X0) * frac) * sx
-        // feGaussianBlur stdDeviation 5 → wide translucent stroke under the crisp one
-        drawLine(
-            rpmBrush(x0, x1, 0.32f),
-            Offset(x0, barY), Offset(fillEnd, barY),
-            strokeWidth = barStroke * 1.7f, cap = StrokeCap.Butt,
-        )
-        drawLine(
-            rpmBrush(x0, x1, 1f),
-            Offset(x0, barY), Offset(fillEnd, barY),
-            strokeWidth = barStroke, cap = StrokeCap.Butt,
-        )
+        // fill the same 16/22 dash pattern as the track, so the lit part has
+        // the same gaps as its background (no continuous bar over the dashes)
+        var fillX = BAR_X0
+        while (fillX < BAR_X1) {
+            val segEnd = min(min(fillX + 16f, BAR_X1) * sx, fillEnd)
+            val segStart = fillX * sx
+            if (segEnd > segStart) {
+                // feGaussianBlur stdDeviation 5 → wide translucent stroke under the crisp one
+                drawLine(
+                    rpmBrush(x0, x1, 0.32f),
+                    Offset(segStart, barY), Offset(segEnd, barY),
+                    strokeWidth = barStroke * 1.7f, cap = StrokeCap.Butt,
+                )
+                drawLine(
+                    rpmBrush(x0, x1, 1f),
+                    Offset(segStart, barY), Offset(segEnd, barY),
+                    strokeWidth = barStroke, cap = StrokeCap.Butt,
+                )
+            }
+            fillX += 22f
+        }
     }
 
     // ---- scale numbers: x = 60 + i·140, baseline y=34 ----------------------

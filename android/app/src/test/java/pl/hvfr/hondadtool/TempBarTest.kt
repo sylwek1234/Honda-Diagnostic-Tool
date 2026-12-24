@@ -40,11 +40,11 @@ class TempBarTest {
     }
 
     @Test
-    fun `segment colours follow the smooth scale blue to red`() {
-        assertEquals(GaugeColors.ARGB_BLUE, TempBar.segmentArgb(0))   // 10 °C cold
-        assertEquals(GaugeColors.ARGB_YELLOW, TempBar.segmentArgb(6)) // 70 °C
-        assertEquals(GaugeColors.ARGB_RED, TempBar.segmentArgb(9))    // 100 °C red
-        assertEquals(GaugeColors.ARGB_RED, TempBar.segmentArgb(10))   // 110 °C red
+    fun `segment colours follow the rpm palette cyan to dark red`() {
+        assertEquals(GaugeColors.ARGB_CYAN, TempBar.segmentArgb(0))       // 10 °C cold
+        assertEquals(GaugeColors.ARGB_YELLOW, TempBar.segmentArgb(6))     // 70 °C
+        assertEquals(GaugeColors.ARGB_RED, TempBar.segmentArgb(9))        // 100 °C red
+        assertEquals(GaugeColors.ARGB_DARK_RED, TempBar.segmentArgb(10))  // 110 °C bar top
     }
 
     @Test

@@ -85,4 +85,18 @@ class SpeedSmootherTest {
         s.reset()
         assertEquals(80, s.push(80, 0.1))
     }
+
+    @Test
+    fun `raw zero snaps the gauge to zero at once`() {
+        val s = SpeedSmoother()
+        s.push(45, 0.0)
+        s.push(45, 0.15)
+        // stop (end of a replay / standstill): no EMA + hysteresis tail → 0 now
+        assertEquals(0, s.push(0, 0.30))
+        assertEquals(0, s.shown)
+        assertEquals(0.0, s.smoothed!!, 0.0)
+        // riding resumes and the filter climbs from 0 again
+        val resume = s.push(50, 0.45)
+        assertTrue("climbing from zero: $resume", resume in 10..35)
+    }
 }

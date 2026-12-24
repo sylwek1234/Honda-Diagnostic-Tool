@@ -1,5 +1,10 @@
-Wersja 0.9.136 (Android — WERSJA TESTOWA):
-- Średnie spalanie odświeża się co 5 sekund (pierwsza wartość po starcie
-  sesji / wyzerowaniu / zmianie trybu od razu, potem zmiany najwyżej raz
-  na 5 s). Przełączenie jednostki L/100 ↔ L/h (ruch ↔ postój) widać od razu.
-- Testy JVM: 144/144.
+Wersja 0.9.137 (Android — WERSJA TESTOWA):
+- Prędkość zero natychmiast: koniec odtwarzanej sesji / zatrzymanie nie
+  zostawia już „1 km/h” na wskaźniku — 0 pokazuje się od razu.
+- Wypełnienie paska obrotów ma teraz takie same przerwy jak jego tło
+  (zapalona część rysowana w tym samym wzorze kresek co ciemne tło).
+- Słupek temperatury używa tej samej palety kolorów co wskaźnik obrotów:
+  cyan (zimny) → zielony → żółty (70 °C) → pomarańczowy → czerwony
+  (100 °C) → ciemna czerwień (110 °C, góra słupka); dotyczy też cyfr pod
+  słupkiem.
+- Testy JVM: 145/145.

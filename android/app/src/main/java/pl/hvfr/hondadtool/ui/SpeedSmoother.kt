@@ -45,6 +45,14 @@ class SpeedSmoother(
         val prev = smoothed
         val prevShown = shown
         lastTs = tsSec
+        if (raw <= 0.0) {
+            // Standstill is a hard fact: 0 km/h shows immediately — the EMA +
+            // hysteresis tail would otherwise leave 1 km/h on the gauge after
+            // stopping (seen at the end of a replayed session).
+            smoothed = 0.0
+            shown = 0
+            return 0
+        }
         if (prev == null || prevShown == null || last == null) {
             smoothed = raw
             shown = raw.roundToInt()

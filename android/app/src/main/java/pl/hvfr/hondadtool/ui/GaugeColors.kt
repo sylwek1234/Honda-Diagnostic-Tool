@@ -9,8 +9,9 @@ import kotlin.math.roundToInt
  * Anchors are interpolated in HSV (hue) instead of RGB, so the transition is
  * a continuous instrument-style sweep instead of greyish RGB midpoints:
  *
- *  - coolant temperature (ECT °C): blue when cold (≤ 40 °C) → green/cyan →
- *    yellow (70 °C) → orange → **red at 100 °C** (stays red above);
+ *  - coolant temperature (ECT °C): cyan when cold (≤ 10 °C) → green →
+ *    yellow (70 °C) → orange → **red at 100 °C** → dark red (110 °C, the
+ *    top of the temp bar) — the same palette as the RPM scale;
  *  - RPM: cyan at idle (0) → green → **yellow around 5000 rpm** → orange →
  *    **red around 10 000 rpm** → dark red at 12 000 (redline end).
  */
@@ -21,17 +22,19 @@ object GaugeColors {
     val ARGB_RED: Int = 0xFFFF3B30.toInt()
     val ARGB_DARK_RED: Int = 0xFFD50000.toInt()
 
-    const val ECT_BLUE_C = 40.0
+    const val ECT_CYAN_C = 10.0     // cold engine — bottom of the temp bar
     const val ECT_YELLOW_C = 70.0
     const val ECT_RED_C = 100.0
+    const val ECT_DARK_RED_C = 110.0 // top of the temp bar
 
     /** A colour at a position on a scale (`at` sorted ascending). */
     data class Stop(val at: Double, val argb: Int)
 
     private val TEMP_STOPS = listOf(
-        Stop(ECT_BLUE_C, ARGB_BLUE),
+        Stop(ECT_CYAN_C, ARGB_CYAN),
         Stop(ECT_YELLOW_C, ARGB_YELLOW),
         Stop(ECT_RED_C, ARGB_RED),
+        Stop(ECT_DARK_RED_C, ARGB_DARK_RED),
     )
 
     private val RPM_STOPS = listOf(
@@ -41,7 +44,7 @@ object GaugeColors {
         Stop(DigitalRpm.MAX_RPM.toDouble(), ARGB_DARK_RED),
     )
 
-    /** Coolant temperature colour: blue → yellow → red at 100 °C (clamped at both ends). */
+    /** Coolant temperature colour: cyan → yellow 70 °C → red 100 °C → dark red 110 °C (clamped). */
     fun tempArgb(ectC: Double): Int = ramp(TEMP_STOPS, ectC)
 
     /** RPM colour: cyan → yellow ~5000 → red ~10000 → dark red 12000 (clamped). */

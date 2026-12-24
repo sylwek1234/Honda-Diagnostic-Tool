@@ -9,12 +9,13 @@ import pl.hvfr.hondadtool.ui.GaugeColors
 class GaugeColorsTest {
 
     @Test
-    fun `coolant is blue when cold, yellow midway and red at 100 degrees`() {
-        assertEquals(GaugeColors.ARGB_BLUE, GaugeColors.tempArgb(20.0))
-        assertEquals(GaugeColors.ARGB_BLUE, GaugeColors.tempArgb(40.0))
+    fun `coolant uses the rpm palette, cyan cold, yellow at 70, red at 100, dark red at 110`() {
+        assertEquals(GaugeColors.ARGB_CYAN, GaugeColors.tempArgb(10.0))
+        assertEquals(GaugeColors.ARGB_CYAN, GaugeColors.tempArgb(5.0))
         assertEquals(GaugeColors.ARGB_YELLOW, GaugeColors.tempArgb(70.0))
         assertEquals(GaugeColors.ARGB_RED, GaugeColors.tempArgb(100.0))
-        assertEquals(GaugeColors.ARGB_RED, GaugeColors.tempArgb(115.0))
+        assertEquals(GaugeColors.ARGB_DARK_RED, GaugeColors.tempArgb(110.0))
+        assertEquals(GaugeColors.ARGB_DARK_RED, GaugeColors.tempArgb(115.0))
     }
 
     @Test
@@ -22,7 +23,7 @@ class GaugeColorsTest {
         val ramp = (40..100 step 5).map { GaugeColors.tempArgb(it.toDouble()) }
         assertEquals(ramp.size, ramp.distinct().size)
         assertTrue(ramp.all { (it ushr 24) == 0xFF })
-        // blue -> yellow is interpolated in hue, so the 55 °C midpoint is green, not grey
+        // cyan -> yellow is interpolated in hue, so the 55 °C midpoint is green, not grey
         val mid = GaugeColors.tempArgb(55.0)
         val r = (mid shr 16) and 0xFF
         val g = (mid shr 8) and 0xFF

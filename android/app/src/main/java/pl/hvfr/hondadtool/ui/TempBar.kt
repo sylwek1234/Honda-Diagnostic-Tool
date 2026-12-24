@@ -6,7 +6,8 @@ import kotlin.math.floor
  * Vertical coolant-temperature bar of the "Cyfrowy" dashboard: 11 segments
  * from 10 °C up to 110 °C (each segment = 10 °C, filled from the bottom).
  * Pure logic (JVM-testable); colours reuse the smooth [GaugeColors.tempArgb]
- * scale (blue cold → yellow 70 °C → red 100 °C and above).
+ * scale — the same palette as the RPM bar (cyan cold → yellow 70 °C →
+ * red 100 °C → dark red 110 °C).
  */
 object TempBar {
     const val SEGMENTS = 11
