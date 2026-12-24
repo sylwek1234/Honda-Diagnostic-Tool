@@ -976,6 +976,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "Zero this counter from this moment and count it again?",
     },
     "cockpit.reset_ok": {"pl": "Wyzeruj", "en": "Zero"},
+    "cockpit.ride_summary": {"pl": "Podsumowanie jazdy", "en": "Ride summary"},
 }
 
 

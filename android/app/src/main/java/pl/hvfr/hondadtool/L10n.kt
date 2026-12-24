@@ -615,6 +615,7 @@ object L10n {
         // session history: ride summary
         "Podsumowanie" to "Summary",
         "Podsumowanie sesji" to "Session summary",
+        "Podsumowanie jazdy" to "Ride summary",
         "Brak próbek w tej sesji." to "No samples in this session.",
         "Prędkość średnia" to "Average speed",
         "Prędkość maksymalna" to "Maximum speed",

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.core.GearPos
+import pl.hvfr.hondadtool.session.RideSummaryCalc
 import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.TripStats
 import kotlin.math.min
@@ -78,9 +79,9 @@ private const val DESIGN_W = 960f
 private const val DESIGN_H = 440f
 private const val ASPECT = DESIGN_H / DESIGN_W
 
-private val BG_TOP = Color(0xFF111317)
-private val BG_BOTTOM = Color(0xFF050608)
-private val CYAN = Color(GaugeColors.ARGB_CYAN)
+internal val BG_TOP = Color(0xFF111317)
+internal val BG_BOTTOM = Color(0xFF050608)
+internal val CYAN = Color(GaugeColors.ARGB_CYAN)
 private val YELLOW = Color(GaugeColors.ARGB_YELLOW)
 private val RED = Color(GaugeColors.ARGB_RED)
 private val DARK_RED = Color(GaugeColors.ARGB_DARK_RED)
@@ -88,14 +89,14 @@ private val BAR_TRACK = Color(0xFF1B1F27)
 private val BAR_Y = 68f
 private val BAR_X0 = 60f
 private val BAR_X1 = 900f
-private val DIVIDER = Color(0xFF1E222B)
 private val SCALE_GRAY = Color(0xFF5E6778)
-private val LABEL_GRAY = Color(0xFF6B7280)
+internal val LABEL_GRAY = Color(0xFF6B7280)
 private val UNIT_GRAY = Color(0xFF4B5563)
-private val VALUE_LIGHT = Color(0xFFE2E8F0)
+internal val VALUE_LIGHT = Color(0xFFE2E8F0)
 private val KMH_GRAY = Color(0xFF8B95A5)
-private val GBOX_BG = Color(0xFF14171D)
-private val GBOX_STROKE = Color(0xFF2C3340)
+internal val GBOX_BG = Color(0xFF14171D)
+internal val GBOX_STROKE = Color(0xFF2C3340)
+internal val DIVIDER = Color(0xFF1E222B)
 
 /** Sample for the picker thumbnail — values from the user's SVG mockup. */
 private val PREVIEW_SAMPLE = LiveSample(
@@ -166,6 +167,12 @@ fun DigitalScreen(
     }
     // tapped bottom-row field → confirmation dialog for zeroing that counter
     var resetDialog by remember(statsKey) { mutableStateOf<TripCounter?>(null) }
+    // list icon (bottom-right) → ride summary of the current session (no charts);
+    // computed once per open — a snapshot of the ride so far
+    var showSummary by remember(statsKey) { mutableStateOf(false) }
+    val rideSummary = remember(showSummary) {
+        if (showSummary) RideSummaryCalc.compute(sessionSamples.toList()) else null
+    }
     val measurer = rememberTextMeasurer(cacheSize = 64)
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val w = maxWidth.coerceAtMost(maxHeight / ASPECT)
@@ -187,7 +194,10 @@ fun DigitalScreen(
                                 val sx = size.width / DESIGN_W
                                 val sy = size.height / DESIGN_H
                                 if (sx > 0f && sy > 0f) {
-                                    tripCounterAt(tap.x / sx, tap.y / sy)?.let { resetDialog = it }
+                                    val dx = tap.x / sx
+                                    val dy = tap.y / sy
+                                    if (summaryButtonAt(dx, dy)) showSummary = true
+                                    else tripCounterAt(dx, dy)?.let { resetDialog = it }
                                 }
                             }
                         }
@@ -221,6 +231,10 @@ fun DigitalScreen(
                 TextButton(onClick = { resetDialog = null }) { Text(L10n.tr("Anuluj")) }
             },
         )
+    }
+
+    if (showSummary) {
+        RideSummaryDialog(summary = rideSummary, onDismiss = { showSummary = false })
     }
 }
 
@@ -491,4 +505,27 @@ private fun DrawScope.drawDashboard(
     else buildAnnotatedString { append("—") }
     drawAt(L10n.tr("ŚREDNIE SPALANIE"), 705f, 374f, 0.5f, labelStyle)
     drawAt(fuelValue, 705f, 412f, 0.5f, valueStyle)
+
+    // ---- ride-summary button (bottom-right, right of ŚREDNIE SPALANIE) ------
+    // list icon in the dashboard style: dark box like the gear indicator,
+    // three gray lines (the last one shorter) — opens the ride summary
+    if (!thumbnail) {
+        drawRoundRect(
+            GBOX_BG, Offset(872f * sx, 362f * sy), Size(56f * sx, 56f * sy),
+            CornerRadius(14f * s, 14f * s),
+        )
+        drawRoundRect(
+            GBOX_STROKE, Offset(872f * sx, 362f * sy), Size(56f * sx, 56f * sy),
+            CornerRadius(14f * s, 14f * s), style = Stroke(width = 2f * s),
+        )
+        for (i in 0..2) {
+            val y = 376f + i * 12f
+            val endX = if (i == 2) 906f else 916f
+            drawLine(
+                KMH_GRAY,
+                Offset(884f * sx, y * sy), Offset(endX * sx, y * sy),
+                strokeWidth = 5f * s, cap = StrokeCap.Round,
+            )
+        }
+    }
 }

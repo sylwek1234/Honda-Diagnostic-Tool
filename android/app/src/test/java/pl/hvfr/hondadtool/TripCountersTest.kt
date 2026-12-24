@@ -11,6 +11,7 @@ import pl.hvfr.hondadtool.ui.AverageSpeedGate
 import pl.hvfr.hondadtool.ui.TripCounter
 import pl.hvfr.hondadtool.ui.TripResets
 import pl.hvfr.hondadtool.ui.since
+import pl.hvfr.hondadtool.ui.summaryButtonAt
 import pl.hvfr.hondadtool.ui.tripCounterAt
 
 /** Zeroing the "Cyfrowy" trip counters (DYSTANS / ŚREDNIA PRĘDKOŚĆ / SPALANIE). */
@@ -100,11 +101,28 @@ class TripCountersTest {
         assertEquals(TripCounter.AVG_SPEED, tripCounterAt(250f, 340f))
         assertEquals(TripCounter.AVG_SPEED, tripCounterAt(489.9f, 400f))
         assertEquals(TripCounter.FUEL, tripCounterAt(490f, 400f))
-        assertEquals(TripCounter.FUEL, tripCounterAt(920f, 400f))
+        assertEquals(TripCounter.FUEL, tripCounterAt(850f, 400f))
         assertNull(tripCounterAt(39.9f, 380f))
+        assertNull(tripCounterAt(850.1f, 380f))  // right of fuel: the summary button
         assertNull(tripCounterAt(920.1f, 380f))
         assertNull(tripCounterAt(370f, 339.9f)) // divider / dashboard above
         assertNull(tripCounterAt(370f, 440.1f)) // below the card
+    }
+
+    @Test
+    fun `summary button zone sits right of the fuel counter`() {
+        assertTrue(summaryButtonAt(900f, 390f))
+        assertTrue(summaryButtonAt(858f, 350f))
+        assertTrue(summaryButtonAt(940f, 430f))
+        // icon is drawn at x 872..928 / y 362..418 — inside the zone
+        assertTrue(summaryButtonAt(872f, 362f))
+        assertTrue(summaryButtonAt(928f, 418f))
+        // outside the zone: fuel column, above the strip, beyond the card
+        assertFalse(summaryButtonAt(850f, 390f))
+        assertFalse(summaryButtonAt(300f, 390f))
+        assertFalse(summaryButtonAt(900f, 344.9f))
+        assertFalse(summaryButtonAt(900f, 438.1f))
+        assertFalse(summaryButtonAt(945.1f, 390f))
     }
 
     @Test

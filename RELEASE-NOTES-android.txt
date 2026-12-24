@@ -1,4 +1,9 @@
-﻿Wersja 0.9.144 (Android — WERSJA TESTOWA):
-- Przyspieszenie nad obrotami: nieco większa czcionka (38 px) i większy
-  odstęp od cyfr RPM.
-- Testy JVM: 147/147.
+﻿Wersja 0.9.145 (Android — WERSJA TESTOWA):
+- W dolnym rzędzie „Cyfrowego”, po prawej od średniego spalania, jest teraz
+  ikona podsumowania (w stylu liczników). Dotknięcie otwiera okno
+  podsumowania aktualnej jazdy: te same parametry co w podsumowaniu sesji
+  z historii (prędkość śr./maks., RPM śr./maks., spalanie śr./maks., TPS
+  śr./maks., dystans, czas przejazdu, przyspieszenie maksymalne) — bez
+  wykresów, w ciemnym stylu pasującym do dashboardu.
+- W odtwarzaniu podsumowanie dotyczy odtwarzanego fragmentu sesji.
+- Testy JVM: 148/148.

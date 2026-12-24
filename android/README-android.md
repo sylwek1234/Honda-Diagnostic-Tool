@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 147/147 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 7 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest`)
+- Testy JVM: 148/148 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -417,6 +417,22 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY Z DASHBOARDU (0.9.145): w dolnym rzędzie „Cyfrowego"
+  po prawej od ŚREDNIEGO SPALANIA jest teraz ikona podsumowania (ciemna
+  ramka jak przy „BIEG", trzy szare linie — styl liczników); dotknięcie
+  otwiera `RideSummaryDialog` (nowy plik `ui/RideSummaryDialog.kt`) —
+  podsumowanie **aktualnej jazdy** (live albo odtwarzany fragment w replay,
+  zliczone `RideSummaryCalc.compute` raz na otwarcie): te same parametry co
+  podsumowanie sesji z historii (prędkość śr./maks., RPM śr./maks., spalanie
+  śr./maks. L/100 km lub L/h, TPS śr./maks., dystans, czas przejazdu,
+  przyspieszenie maksymalne) — **bez wykresów**, w stylu dashboardu
+  (ciemny gradient BG_TOP→BG_BOTTOM, cyanowy tytuł „Podsumowanie jazdy",
+  szare etykiety, jasne wartości, cienkie separatory, przycisk „Zamknij").
+  Strefa dotyku `summaryButtonAt` (x 855..945, y 345..438), kolumna
+  ŚREDNIE SPALANIE skrócona do x≤850 (dotknięcie ikony nie zeruje spalania).
+  PL/EN: nowe klucze „Podsumowanie jazdy" w `L10n.EN` + `i18n.STRINGS`
+  (`cockpit.ride_summary`). Testy `TripCountersTest` (8: strefy);
+  razem 148/148.
   PRZYSPIESZENIE WIĘKSZE + WIĘKSZY ODSTĘP (0.9.144): wartość przyspieszenia
   nad obrotami większą czcionką (38 px zamiast 30, jednostka 19 px zamiast
   16) i wyżej — większy odstęp od cyfr RPM (linia bazowa y=184 zamiast 198).
