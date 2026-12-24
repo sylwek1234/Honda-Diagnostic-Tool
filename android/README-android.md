@@ -417,6 +417,18 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY — PION/POZIOM + POPRAWKI (0.9.153): **opóźnienie
+  maksymalne pokazywane z minusem** (wartość = min przyspieszeń, np.
+  „-3.42 m/s²"); nagłówek kafla spalania skrócony do jednej linii
+  („SPAL. L/100" / „SPAL. L/h" — nowy klucz „SPAL." → EN „FUEL");
+  rozmieszczenie zależne od orientacji: **pion = 2 kolumny × 4 rzędy**
+  (prędkość | RPM, TPS | spalanie, przyspieszenie | opóźnienie, dystans |
+  czas — szersze kafle), **poziom = 4 kolumny × 2 rzędy**; kafle mają
+  stałą wysokość rzędu (fillMaxHeight), treść wyśrodkowana. Angielskie
+  tłumaczenia: „Consumption" zastąpione „Fuel" (live.fuel,
+  summary.avg_fuel, summary.max_fuel, summary.chart_fuel, L10n „Spalanie",
+  „Średnie spalanie", „Spalanie maksymalne"). Zmiany UI/i18n (bez nowych
+  testów; 148/148).
   PODSUMOWANIE JAZDY — PEŁNY EKRAN (0.9.152): dialog na **całym ekranie**
   (rzędy kafli rozciągnięte równomiernie, treść wyśrodkowana w kaflu —
   wartości bliżej środka, nie przy krawędziach); etykiety wyraźniejsze

@@ -1,5 +1,6 @@
 package pl.hvfr.hondadtool.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,11 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,22 +38,27 @@ import androidx.compose.ui.window.DialogProperties
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.session.RideSummary
 import pl.hvfr.hondadtool.session.formatRideDuration
-import kotlin.math.abs
 
 /**
  * Ride summary of the CURRENT session (live, or the replayed portion during
  * replay), opened from the lines icon in the bottom-right of the "Cyfrowy"
  * dashboard. **Full-screen** dialog in dashboard styling (dark gradient, cyan
- * title, gear-box-like tiles): row 1 — four paired tiles SPEED | RPM | TPS |
- * FUEL with the average over the maximum (unit in the tile header, values
- * big); row 2 — four single-value tiles: maximum acceleration, maximum
- * deceleration (always positive), distance and ride time. Tile content is
- * centred, labels are bright and legible.
+ * title, gear-box-like tiles). Layout follows the orientation:
+ *
+ *  - portrait: 2 columns × 4 rows — SPEED | RPM, TPS | FUEL (average over
+ *    maximum, one under the other), acceleration | deceleration (the
+ *    deceleration keeps its minus sign), distance | ride time;
+ *  - landscape: 4 columns × 2 rows — SPEED | RPM | TPS | FUEL, then
+ *    acceleration | deceleration | distance | time.
+ *
+ * Fuel header uses the abbreviation ("SPAL."), so every tile keeps a
+ * single-line header. Tile content is centred, labels bright and legible.
  */
 @Composable
 fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
     if (summary == null) return
     val s = summary
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -94,71 +102,72 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                             color = KMH_GRAY,
                         )
                     } else {
-                        // row 1 — four paired tiles: average over maximum
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            PairTile(
-                                "${L10n.tr("Prędkość")} (km/h)",
-                                avg = "%.1f".format(s.avgSpeedKmh),
-                                max = "${s.maxSpeedKmh}",
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                            PairTile(
-                                "RPM (${L10n.tr("obr/min")})",
-                                avg = "%.0f".format(s.avgRpm),
-                                max = "${s.maxRpm}",
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                            PairTile(
-                                "TPS (%)",
-                                avg = "%.1f".format(s.avgTps),
-                                max = "%.1f".format(s.maxTps),
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                            PairTile(
-                                "${L10n.tr("Spalanie")} (${if (s.medianFuelL100 != null) "L/100" else "L/h"})",
-                                avg = s.avgFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.avgFuelLh),
-                                max = s.maxFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.maxFuelLh),
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                        // row 2 — acceleration, deceleration (always positive),
-                        // distance and ride time
-                        val maxDecel = if (s.charts.accelMs2.min < 0) -s.charts.accelMs2.min else 0.0
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        val speedHeader = "${L10n.tr("Prędkość")} km/h"
+                        val rpmHeader = "RPM ${L10n.tr("obr/min")}"
+                        val fuelHeader = "${L10n.tr("SPAL.")} ${if (s.medianFuelL100 != null) "L/100" else "L/h"}"
+                        // maximum deceleration — shown WITH its minus sign
+                        val maxDecel = minOf(s.charts.accelMs2.min, 0.0)
+                        val accelTile: @Composable () -> Unit = {
                             SingleTile(
                                 L10n.tr("Przyspieszenie maksymalne"),
                                 value = "%.2f".format(s.maxAccelMs2),
                                 unit = "m/s²",
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
+                        }
+                        val decelTile: @Composable () -> Unit = {
                             SingleTile(
                                 L10n.tr("Opóźnienie maksymalne"),
-                                value = "%.2f".format(abs(maxDecel)),
+                                value = "%.2f".format(maxDecel),
                                 unit = "m/s²",
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
+                        }
+                        val distanceTile: @Composable () -> Unit = {
                             SingleTile(
                                 L10n.tr("Przejechany dystans"),
                                 value = "%.2f".format(s.distanceKm),
                                 unit = "km",
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
+                        }
+                        val timeTile: @Composable () -> Unit = {
                             SingleTile(
                                 L10n.tr("Czas przejazdu"),
                                 value = formatRideDuration(s.durationSec),
                                 unit = "",
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
+                        }
+
+                        if (landscape) {
+                            // 4 columns × 2 rows
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PairTile(speedHeader, avg = "%.1f".format(s.avgSpeedKmh), max = "${s.maxSpeedKmh}", modifier = Modifier.weight(1f).fillMaxHeight())
+                                PairTile(rpmHeader, avg = "%.0f".format(s.avgRpm), max = "${s.maxRpm}", modifier = Modifier.weight(1f).fillMaxHeight())
+                                PairTile("TPS %", avg = "%.1f".format(s.avgTps), max = "%.1f".format(s.maxTps), modifier = Modifier.weight(1f).fillMaxHeight())
+                                PairTile(fuelHeader, avg = s.avgFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.avgFuelLh), max = s.maxFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.maxFuelLh), modifier = Modifier.weight(1f).fillMaxHeight())
+                            }
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f).fillMaxHeight()) { accelTile() }
+                                Box(Modifier.weight(1f).fillMaxHeight()) { decelTile() }
+                                Box(Modifier.weight(1f).fillMaxHeight()) { distanceTile() }
+                                Box(Modifier.weight(1f).fillMaxHeight()) { timeTile() }
+                            }
+                        } else {
+                            // portrait: 2 columns × 4 rows (wider tiles)
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PairTile(speedHeader, avg = "%.1f".format(s.avgSpeedKmh), max = "${s.maxSpeedKmh}", modifier = Modifier.weight(1f).fillMaxHeight())
+                                PairTile(rpmHeader, avg = "%.0f".format(s.avgRpm), max = "${s.maxRpm}", modifier = Modifier.weight(1f).fillMaxHeight())
+                            }
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PairTile("TPS %", avg = "%.1f".format(s.avgTps), max = "%.1f".format(s.maxTps), modifier = Modifier.weight(1f).fillMaxHeight())
+                                PairTile(fuelHeader, avg = s.avgFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.avgFuelLh), max = s.maxFuelL100?.let { "%.1f".format(it) } ?: "%.1f".format(s.maxFuelLh), modifier = Modifier.weight(1f).fillMaxHeight())
+                            }
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f).fillMaxHeight()) { accelTile() }
+                                Box(Modifier.weight(1f).fillMaxHeight()) { decelTile() }
+                            }
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f).fillMaxHeight()) { distanceTile() }
+                                Box(Modifier.weight(1f).fillMaxHeight()) { timeTile() }
+                            }
                         }
                     }
                 }
@@ -187,8 +196,8 @@ private fun PairRow(sub: String, value: String) {
 }
 
 /**
- * A paired tile: bright header with the unit, then ŚR. (average) over
- * MAKS. (maximum), centred — the gear-box look (dark fill, subtle stroke).
+ * A paired tile: bright single-line header with the unit, then ŚR. (average)
+ * over MAKS. (maximum), centred — the gear-box look (dark fill, stroke).
  */
 @Composable
 private fun PairTile(
@@ -212,7 +221,8 @@ private fun PairTile(
             fontWeight = FontWeight.Bold,
             color = KMH_GRAY,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(8.dp))
         PairRow(L10n.tr("ŚR."), avg)
@@ -233,7 +243,8 @@ private fun SingleTile(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxSize()
             .clip(RoundedCornerShape(14.dp))
             .background(GBOX_BG)
             .border(1.dp, GBOX_STROKE, RoundedCornerShape(14.dp))
@@ -252,7 +263,7 @@ private fun SingleTile(
         Spacer(Modifier.height(8.dp))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
+                withStyle(SpanStyle(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
                     append(value)
                 }
                 if (unit.isNotEmpty()) {

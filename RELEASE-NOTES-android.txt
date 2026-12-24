@@ -1,8 +1,8 @@
-﻿Wersja 0.9.152 (Android — WERSJA TESTOWA):
-- Podsumowanie jazdy na pełnym ekranie, kafle rozłożone równomiernie,
-  wartości przy środku kafli.
-- Etykiety wyraźniejsze (jaśniejsze i większe).
-- Wróciły przejechany dystans i czas przejazdu (rząd 2 ma 4 kafle:
-  przyspieszenie maks., opóźnienie maks., dystans, czas).
-- Opóźnienie maksymalne zawsze bez minusa.
+﻿Wersja 0.9.153 (Android — WERSJA TESTOWA):
+- Opóźnienie maksymalne pokazywane z minusem (np. „-3.42 m/s²”).
+- Nagłówek kafla spalania skrócony do jednej linii: „SPAL. L/100”
+  (ang. „FUEL L/100”).
+- W pionie 2 kolumny × 4 rzędy (szersze kafle), w poziomie 4 kolumny ×
+  2 rzędy — poprawione rozmieszczenie.
+- W angielskim „Consumption” zastąpione „Fuel”.
 - Testy JVM: 148/148.
