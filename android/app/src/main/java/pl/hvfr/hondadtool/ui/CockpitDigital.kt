@@ -159,6 +159,11 @@ fun DigitalScreen(
         value = fuelNow,
     )
 
+    // acceleration (m/s²) over a ~2 s window of the session samples — shown
+    // above the numeric RPM on the dashboard
+    val accelMs2 = remember(sessionSamples, sessionSamples.size) {
+        GaugeMath.accelMs2(sessionSamples)
+    }
     // tapped bottom-row field → confirmation dialog for zeroing that counter
     var resetDialog by remember(statsKey) { mutableStateOf<TripCounter?>(null) }
     val measurer = rememberTextMeasurer(cacheSize = 64)
@@ -190,7 +195,7 @@ fun DigitalScreen(
             ) {
                 drawDashboard(
                     measurer, shown, distanceText, shownAvgSpeed, fuelReadout,
-                    thumbnail = preview,
+                    accelMs2, thumbnail = preview,
                 )
             }
         }
@@ -237,6 +242,7 @@ private fun DrawScope.drawDashboard(
     distanceText: String,
     shownAvgSpeed: Double?,
     fuelReadout: TripStats.FuelReadout?,
+    accelMs2: Float?,
     thumbnail: Boolean,
 ) {
     val sx = size.width / DESIGN_W
@@ -384,6 +390,23 @@ private fun DrawScope.drawDashboard(
         ),
     )
     drawAt("RPM", 140f, 308f, 0.5f, style(20f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 4f))
+
+    // ---- acceleration above the RPM number: smaller font, value + m/s² -----
+    val accelValue: AnnotatedString = buildAnnotatedString {
+        if (accelMs2 == null) {
+            withStyle(SpanStyle(fontSize = fs(30f, 10f), fontWeight = FontWeight.ExtraBold, color = LABEL_GRAY)) {
+                append("—")
+            }
+        } else {
+            withStyle(SpanStyle(fontSize = fs(30f, 10f), fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
+                append("%.1f".format(accelMs2))
+            }
+            withStyle(SpanStyle(fontSize = fs(16f, 8f), fontWeight = FontWeight.Bold, color = LABEL_GRAY)) {
+                append(" m/s²")
+            }
+        }
+    }
+    drawAt(accelValue, 140f, 198f, 0.5f, TextStyle())
 
     // ---- gear box: rect 690,128 140×164 rx=22 (30 px left of the TEMP bar) --
     drawRoundRect(

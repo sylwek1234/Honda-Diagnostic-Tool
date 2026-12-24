@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 145/145 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 7 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest`)
+- Testy JVM: 147/147 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 7 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -417,6 +417,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PRZYSPIESZENIE NAD OBROTAMI (0.9.143): nad numerycznymi obrotami (x=140)
+  mała wartość przyspieszenia (30 px, biała) z jednostką „m/s²" (16 px,
+  szara). Czyste `GaugeMath.accelMs2(samples, windowSec=2.0, maxGapSec=10.0)`:
+  ostatnia próbka vs najnowsza spróbka sprzed ≥2 s (okno zamiast próbek
+  następczych — ECU skacze 1 km/h ≈ 1,9 m/s² przy 150 ms, okno uspokaja
+  odczyt); null gdy sesja młodsza niż okno lub przerwa/seek > 10 s
+  (jak `TripStats.MAX_DT`), ujemne przy hamowaniu. Działa w live i replay
+  (próbki odtwarzanego fragmentu). Brak próbki → „—". Testy
+  `GaugeMathTest` (4); razem 147/147.
   OKNO AKTUALIZACJI — „ZAMKNIJ" NIE NACHODZI (0.9.141): wszystkie przyciski
   okna (Sprawdź aktualizacje / Pobierz-Zainstaluj / Pomiń tę wersję /
   Zamknij) są teraz ułożone **pionowo w jednym slocie** `confirmButton`

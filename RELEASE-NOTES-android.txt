@@ -1,7 +1,5 @@
-﻿Wersja 0.9.142 (Android — WERSJA TESTOWA):
-- Okno aktualizacji: przycisk „Zamknij” nie nachodzi już na „Sprawdź
-  aktualizacje” / „Pobierz” — wszystkie przyciski ułożone pionowo jeden
-  pod drugim (wyrównane do prawej).
-- Numeryczne obroty (RPM) przesunięte jeszcze bardziej w lewo — bliżej
-  lewej krawędzi ekranu (x=140), etykieta „RPM” razem z nimi.
-- Testy JVM: 145/145.
+﻿Wersja 0.9.143 (Android — WERSJA TESTOWA):
+- Nad numerycznymi obrotami pokazywana jest wartość przyspieszenia
+  (m/s²) mniejszą czcionką — liczone w oknie ~2 s (spokojny odczyt),
+  ujemne przy hamowaniu.
+- Testy JVM: 147/147.
