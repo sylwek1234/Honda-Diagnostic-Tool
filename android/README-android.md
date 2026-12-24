@@ -232,6 +232,13 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   bufora (L/100 w ruchu, L/h na postoju; Σpaliwo/Σprędkość) i zegar
   (odświeżany co sekundę). Bez wskaźnika biegu — do czasu realnego
   odczytu z ECU (skaner tabel). `ui/CockpitRace.kt`.
+  Skaner — wysyłka na serwer (0.9.120): przycisk „Wyślij na serwer”
+  w Skanerze — raport (TXT z nagłówkiem APP-ID i etykietą skanu) leci
+  tym samym kanałem co logi do `/android/upload_log.php` (nowy plik
+  z timestampem; nic nie nadpisuje poza latest.log). Pole „Etykieta
+  skanu” (np. N, 1, paliwo pełny) pozwala jednoznacznie oznaczyć zrzuty
+  robione w garażu (inna sieć — bez Messengera); etykieta trafia też do
+  znacznika START w logu aplikacji.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

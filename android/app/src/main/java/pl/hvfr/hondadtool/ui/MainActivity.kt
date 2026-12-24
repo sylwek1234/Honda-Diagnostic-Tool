@@ -351,6 +351,10 @@ fun App() {
     var scanSummary by remember { mutableStateOf("") }
     var scanJson by remember { mutableStateOf("") }
     var scanJob by remember { mutableStateOf<Job?>(null) }
+    // scan label (e.g. "N", "1", "paliwo pełny") + server upload state
+    var scanLabel by remember { mutableStateOf("") }
+    var scanUploading by remember { mutableStateOf(false) }
+    var scanUploadMsg by remember { mutableStateOf("") }
     // Kokpit tab: chosen full-screen dashboard (null = picker shown), persisted
     var cockpitStyle by remember {
         mutableStateOf(CockpitStyle.fromKey(prefs.getString("cockpit_style", null)))
@@ -745,7 +749,10 @@ fun App() {
         scanSummary = ""
         scanJson = ""
         status = L10n.tr("Skanuję tabele 0x00-0xFF...")
-        AppLogger.log("SCAN", "=== START skanu tabel 0x00-0xFF ===")
+        AppLogger.log(
+            "SCAN",
+            "=== START skanu tabel 0x00-0xFF — etykieta: ${scanLabel.ifBlank { "brak" }} ===",
+        )
         scanJob = scope.launch(Dispatchers.IO) {
             val results = LinkedHashMap<Int, String>()
             for (tid in TableScan.FIRST_TID..TableScan.LAST_TID) {
@@ -807,6 +814,27 @@ fun App() {
                     )
                 }
             }
+        }
+    }
+
+    /** Upload the scan report to the project server (same channel as the app
+     *  log) — for garage use, where the phone has internet but no messenger
+     *  session handy. The report is stored as a new timestamped file. */
+    fun uploadScanToServer() {
+        val report = scanText
+        if (report.isBlank() || scanUploading) return
+        scanUploading = true
+        scanUploadMsg = L10n.tr("Wysyłam raport na serwer...")
+        scope.launch {
+            val header = buildString {
+                append("=== RAPORT SKANERA TABEL (0x00-0xFF) ===")
+                if (scanLabel.isNotBlank()) append("\nEtykieta: ${scanLabel}")
+                append("\n")
+            }
+            val msg = AppLogger.uploadToServer(header + report)
+            scanUploading = false
+            scanUploadMsg = msg
+            AppLogger.log("SCAN", "Raport skanera wysłany na serwer: $msg")
         }
     }
 
@@ -2242,10 +2270,15 @@ fun App() {
                         summary = scanSummary,
                         resultText = scanText,
                         canShare = scanJson.isNotEmpty(),
+                        scanLabel = scanLabel,
+                        onScanLabelChange = { scanLabel = it },
+                        uploading = scanUploading,
+                        uploadMsg = scanUploadMsg,
                         landscape = landscape,
                         onStart = { startTableScan() },
                         onShareJson = { shareScan("json") },
                         onShareTxt = { shareScan("txt") },
+                        onUploadServer = { uploadScanToServer() },
                     )
                 }
             }

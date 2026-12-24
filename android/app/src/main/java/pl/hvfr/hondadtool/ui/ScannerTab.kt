@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -43,10 +44,15 @@ fun ScannerTab(
     summary: String,
     resultText: String,
     canShare: Boolean,
+    scanLabel: String,
+    onScanLabelChange: (String) -> Unit,
+    uploading: Boolean,
+    uploadMsg: String,
     landscape: Boolean,
     onStart: () -> Unit,
     onShareJson: () -> Unit,
     onShareTxt: () -> Unit,
+    onUploadServer: () -> Unit,
 ) {
     Column(
         Modifier
@@ -111,6 +117,16 @@ fun ScannerTab(
                     )
                 }
             }
+            // scan label: identifies the report on the server (garage use —
+            // the phone may have no messenger/email handy there)
+            OutlinedTextField(
+                value = scanLabel,
+                onValueChange = onScanLabelChange,
+                singleLine = true,
+                label = { Text(L10n.tr("Etykieta skanu (np. N, 1, paliwo pełny)")) },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = if (landscape) 12.sp else 14.sp),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onShareJson,
@@ -126,7 +142,21 @@ fun ScannerTab(
                 ) {
                     Text(L10n.tr("Udostępnij TXT"), fontSize = if (landscape) 11.sp else 13.sp)
                 }
+                Button(
+                    onClick = onUploadServer,
+                    enabled = canShare && !uploading,
+                    shape = BUTTON_SHAPE,
+                ) {
+                    Text(L10n.tr("Wyślij na serwer"), fontSize = if (landscape) 11.sp else 13.sp)
+                }
                 Spacer(Modifier.weight(1f))
+            }
+            if (uploadMsg.isNotEmpty()) {
+                Text(
+                    uploadMsg,
+                    fontSize = if (landscape) 10.sp else 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
