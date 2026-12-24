@@ -28,12 +28,13 @@ class SessionTest {
         ended = "2026-12-18 10:05:00",
         label = "SYMULATOR",
         ecmId = "01 01 7A 01 03",
-        sampleCount = 2,
+        sampleCount = 3,
         dtcCount = 1,
     )
     private val samples = listOf(
         SampleRecord(1000.0, 1200, 82.0, 0.0, 280, 13.8, 10, 2.3, 12.5, iat = 3.0, fuel = 1.4),
         SampleRecord(1000.15, 2100, 82.5, 18.0, 380, 13.9, 36, 4.1, 15.0, iat = 3.5, fuel = 8.2),
+        SampleRecord(1000.3, 3000, 83.0, 30.0, 480, 14.0, 55, 5.0, 17.5, iat = 4.0, fuel = 12.0, gear = 3),
     )
     private val events = listOf(DtcEvent("2026-12-18 10:01:00", "read", listOf(21, 7)))
     private val session = SavedSession(meta, samples, events)
@@ -59,7 +60,7 @@ class SessionTest {
         assertEquals("0.9.43", metaObj.getString("app_version"))
         assertEquals("SYMULATOR", metaObj.getString("label"))
         assertEquals("01 01 7A 01 03", metaObj.getString("ecm_id_hex"))
-        assertEquals(2, metaObj.getInt("samples"))
+        assertEquals(3, metaObj.getInt("samples"))
         assertEquals(1, metaObj.getInt("dtc_events"))
 
         val sampleArr = JSONArray(entry(bytes, "samples.json"))
@@ -75,6 +76,9 @@ class SessionTest {
         assertEquals(12.5, s0.getDouble("ignition_deg"), 1e-9)
         assertEquals(3.0, s0.getDouble("iat_c"), 1e-9)
         assertEquals(1.4, s0.getDouble("fuel_lh"), 1e-9)
+        // gear is optional: old samples have no key, new ones carry the 0xD1 byte
+        assertTrue(!s0.has("gear"))
+        assertEquals(3, sampleArr.getJSONObject(2).getInt("gear"))
 
         val dtcArr = JSONArray(entry(bytes, "dtc_events.json"))
         val e0 = dtcArr.getJSONObject(0)
@@ -95,7 +99,7 @@ class SessionTest {
                 listOf(samples[0]), emptyList(),
             )
             val s2 = SavedSession(
-                SessionMeta(1002L, "2026-12-18 10:00:00", null, "SYMULATOR", "01 01 7A 01 03", 2, 1),
+                SessionMeta(1002L, "2026-12-18 10:00:00", null, "SYMULATOR", "01 01 7A 01 03", 3, 1),
                 samples, events,
             )
             store.save(s1, "fixed")
@@ -103,7 +107,7 @@ class SessionTest {
 
             val list = store.list()
             assertEquals(listOf(1002L, 1001L), list.map { it.id })
-            assertEquals(2, list[0].sampleCount)
+            assertEquals(3, list[0].sampleCount)
             assertEquals(1, list[0].dtcCount)
             assertNull(list[0].ended)
             assertEquals("USB", list[1].label)
@@ -128,7 +132,7 @@ class SessionTest {
         assertTrue(log.contains("Zakończono: 2026-12-18 10:05:00"))
         assertTrue(log.contains("Sonda lambda #1 (O2)"))
         assertTrue(log.contains("Czujnik temperatury płynu (ECT)"))
-        assertTrue(log.contains("PRÓBKI (2):"))
+        assertTrue(log.contains("PRÓBKI (3):"))
         assertTrue(log.contains("\t1200\t"))
         assertTrue(log.contains("\t2100\t"))
         assertTrue(log.contains("iat_c\tfuel_lh"))
