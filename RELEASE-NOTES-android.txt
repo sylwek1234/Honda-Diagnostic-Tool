@@ -1,5 +1,6 @@
-﻿Wersja 0.9.150 (Android — WERSJA TESTOWA):
-- Podsumowanie jazdy przeprojektowane: jeden kafel = jedna wartość
-  (etykieta nad dużą liczbą), 11 kafli w 3 kolumnach + rząd z dystansem
-  i czasem — bez pustych kafli i bez wartości MED.
+﻿Wersja 0.9.151 (Android — WERSJA TESTOWA):
+- Podsumowanie jazdy: 4 kolumny kafli — prędkość, RPM, TPS i spalanie
+  (średnia nad maksimum, jednostka w nagłówku kafla, większe liczby);
+  poniżej przyspieszenie maksymalne i opóźnienie maksymalne. Usunięte
+  kafle dystansu i czasu.
 - Testy JVM: 148/148.

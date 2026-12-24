@@ -980,6 +980,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "cockpit.tile_avg": {"pl": "ŚR.", "en": "AVG."},
     "cockpit.tile_max": {"pl": "MAKS.", "en": "MAX."},
     "cockpit.tile_total": {"pl": "RAZEM", "en": "TOTAL"},
+    "cockpit.tile_max_decel": {"pl": "Opóźnienie maksymalne", "en": "Maximum deceleration"},
 }
 
 

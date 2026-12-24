@@ -616,6 +616,7 @@ object L10n {
         "Podsumowanie" to "Summary",
         "Podsumowanie sesji" to "Session summary",
         "Podsumowanie jazdy" to "Ride summary",
+        "Opóźnienie maksymalne" to "Maximum deceleration",
         "ŚR." to "AVG.",
         "MAKS." to "MAX.",
         "RAZEM" to "TOTAL",

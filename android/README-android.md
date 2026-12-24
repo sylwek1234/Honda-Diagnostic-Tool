@@ -417,6 +417,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY — 4 KOLUMNY + OPÓŹNIENIE (0.9.151): cztery kolumny
+  kafli parami (śr. nad maks.): PRĘDKOŚĆ (km/h) | RPM (obr/min) | TPS (%)
+  | SPALANIE (L/100 lub L/h — jednostka w nagłówku kafla, liczby większą
+  czcionką 16 sp); poniżej rząd 2-kaflowy: **Przyspieszenie maksymalne |
+  Opóźnienie maksymalne** (największe ujemne przyspieszenie z rozkładu,
+  wartość dodatnia) — kafle wyrównane do wysokości. Usunięte płaskie kafle
+  DYSTANS/CZAS (zgodnie z prośbą). Nowy klucz PL/EN „Opóźnienie
+  maksymalne" (`L10n.EN` + `i18n.STRINGS` `cockpit.tile_max_decel`).
+  Zmiana wyłącznie UI (bez nowych testów; 148/148).
   PODSUMOWANIE JAZDY PRZEPROJEKTOWANE (0.9.150): **jeden kafel = jedna
   wartość** (mała szara etykieta nad dużą jasną liczbą, wyśrodkowane) —
   11 kafli w siatce 3 kolumn (rzędy: prędkość śr./maks. + RPM śr.; RPM
