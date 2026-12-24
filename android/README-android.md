@@ -417,6 +417,9 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PRZYSPIESZENIE WIĘKSZE + WIĘKSZY ODSTĘP (0.9.144): wartość przyspieszenia
+  nad obrotami większą czcionką (38 px zamiast 30, jednostka 19 px zamiast
+  16) i wyżej — większy odstęp od cyfr RPM (linia bazowa y=184 zamiast 198).
   PRZYSPIESZENIE NAD OBROTAMI (0.9.143): nad numerycznymi obrotami (x=140)
   mała wartość przyspieszenia (30 px, biała) z jednostką „m/s²" (16 px,
   szara). Czyste `GaugeMath.accelMs2(samples, windowSec=2.0, maxGapSec=10.0)`:

@@ -391,22 +391,23 @@ private fun DrawScope.drawDashboard(
     )
     drawAt("RPM", 140f, 308f, 0.5f, style(20f, 9f, FontWeight.Bold, KMH_GRAY, letterSpacingPx = 4f))
 
-    // ---- acceleration above the RPM number: smaller font, value + m/s² -----
+    // ---- acceleration above the RPM number: smaller than the RPM digits,
+    //      with a clear gap above them ---------------------------------------
     val accelValue: AnnotatedString = buildAnnotatedString {
         if (accelMs2 == null) {
-            withStyle(SpanStyle(fontSize = fs(30f, 10f), fontWeight = FontWeight.ExtraBold, color = LABEL_GRAY)) {
+            withStyle(SpanStyle(fontSize = fs(38f, 12f), fontWeight = FontWeight.ExtraBold, color = LABEL_GRAY)) {
                 append("—")
             }
         } else {
-            withStyle(SpanStyle(fontSize = fs(30f, 10f), fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
+            withStyle(SpanStyle(fontSize = fs(38f, 12f), fontWeight = FontWeight.ExtraBold, color = VALUE_LIGHT)) {
                 append("%.1f".format(accelMs2))
             }
-            withStyle(SpanStyle(fontSize = fs(16f, 8f), fontWeight = FontWeight.Bold, color = LABEL_GRAY)) {
+            withStyle(SpanStyle(fontSize = fs(19f, 9f), fontWeight = FontWeight.Bold, color = LABEL_GRAY)) {
                 append(" m/s²")
             }
         }
     }
-    drawAt(accelValue, 140f, 198f, 0.5f, TextStyle())
+    drawAt(accelValue, 140f, 184f, 0.5f, TextStyle())
 
     // ---- gear box: rect 690,128 140×164 rx=22 (30 px left of the TEMP bar) --
     drawRoundRect(

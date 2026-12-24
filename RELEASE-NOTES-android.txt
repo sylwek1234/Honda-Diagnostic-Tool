@@ -1,5 +1,4 @@
-﻿Wersja 0.9.143 (Android — WERSJA TESTOWA):
-- Nad numerycznymi obrotami pokazywana jest wartość przyspieszenia
-  (m/s²) mniejszą czcionką — liczone w oknie ~2 s (spokojny odczyt),
-  ujemne przy hamowaniu.
+﻿Wersja 0.9.144 (Android — WERSJA TESTOWA):
+- Przyspieszenie nad obrotami: nieco większa czcionka (38 px) i większy
+  odstęp od cyfr RPM.
 - Testy JVM: 147/147.
