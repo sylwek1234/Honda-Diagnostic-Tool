@@ -338,7 +338,8 @@ fun App() {
     // saved language choice (live switch, no restart needed)
     remember { L10n.lang = prefs.getString("lang", "pl") ?: "pl"; true }
     // identify this installation to the server-side download logger (User-Agent)
-    Updater.clientVersion = BuildConfig.VERSION_NAME
+    Updater.clientVersion = if (BuildConfig.UPDATE_CHANNEL == Updater.CHANNEL_DRAFT)
+        BuildConfig.VERSION_NAME + "-draft" else BuildConfig.VERSION_NAME
     var saveSessions by remember { mutableStateOf(prefs.getBoolean("save_sessions", true)) }
     var saveLogs by remember { mutableStateOf(prefs.getBoolean("save_logs", true)) }
     var echoMode by remember { mutableStateOf(prefs.getBoolean("echo_mode", true)) }
@@ -1452,8 +1453,16 @@ fun App() {
         scope.launch {
             try {
                 val info = withContext(Dispatchers.IO) {
-                    Updater.checkForUpdate(BuildConfig.VERSION_CODE)
+                    Updater.checkForUpdate(
+                        BuildConfig.VERSION_CODE,
+                        Updater.manifestUrls(BuildConfig.UPDATE_CHANNEL),
+                    )
                 }
+                if (!silent) AppLogger.log(
+                    "UPDATE",
+                    "Sprawdzono kanał ${BuildConfig.UPDATE_CHANNEL}: " +
+                        (info?.let { "dostępna ${it.version} (${it.versionCode}) z ${it.url}" } ?: "brak nowszej wersji"),
+                )
                 updateInfo = info
                 if (info == null) {
                     updateStatus = if (silent) "" else L10n.updLatest(BuildConfig.VERSION_NAME)
@@ -2090,7 +2099,11 @@ fun App() {
             title = { Text(L10n.tr(if (info != null) "Dostępna aktualizacja" else "Aktualizacje")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(L10n.installedVersion(BuildConfig.VERSION_NAME))
+                    Text(
+                        L10n.installedVersion(BuildConfig.VERSION_NAME) +
+                            if (BuildConfig.UPDATE_CHANNEL == Updater.CHANNEL_DRAFT)
+                                L10n.tr(" (kanał testowy — draft)") else ""
+                    )
                     if (updateStatus.isNotEmpty()) {
                         Text(updateStatus, style = MaterialTheme.typography.bodySmall)
                     }
@@ -2114,8 +2127,12 @@ fun App() {
                     }
                     Text(
                         L10n.tr(
-                            "Źródło: http://88.156.223.110/android/ (weryfikacja SHA-256). " +
-                                "Android poprosi o zgodę na instalację nieznanej aplikacji.",
+                            if (BuildConfig.UPDATE_CHANNEL == Updater.CHANNEL_DRAFT)
+                                "Źródło: http://88.156.223.110/android/draft/ (kanał testowy, weryfikacja SHA-256). " +
+                                    "Android poprosi o zgodę na instalację nieznanej aplikacji."
+                            else
+                                "Źródło: http://88.156.223.110/android/ (weryfikacja SHA-256). " +
+                                    "Android poprosi o zgodę na instalację nieznanej aplikacji.",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                     )

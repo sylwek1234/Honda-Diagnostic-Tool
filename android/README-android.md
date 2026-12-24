@@ -20,12 +20,22 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję), opisy kodów na liście oraz **Udostępnij DTC** (raport tekstowy z kodami, hex i opisami)
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
-- **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
-- Testy JVM: 112/112 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 10 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
+- **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
+- Testy JVM: 115/115 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
 
 ## Aktualizacje
-- Manifest: `http://88.156.223.110/android/manifest.json`
+- Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
+  i roboczy `http://88.156.223.110/android/draft/manifest.json`
   (katalog na serwerze: `/var/www/BACKUP/HondaDiagnosticTool`, nginx `location /android/`)
+- **Kanał w APK** (0.9.127): kanał aktualizacji jest wbudowany w build
+  (`BuildConfig.UPDATE_CHANNEL`, znacznik `HVFR-UPDATE-CHANNEL:draft|official`
+  w dex). Build roboczy (domyślny, `gradle ... assembleDebug`) sprawdza
+  najpierw `draft/manifest.json`, a gdy tam nic nowszego — oficjalny
+  (dzięki temu tester przejdzie na oficjalne wydanie, gdy będzie nowsze).
+  Build oficjalny (`gradle ... -PupdateChannel=official assembleDebug`)
+  sprawdza wyłącznie oficjalny manifest i nigdy nie zainstaluje wersji
+  roboczej. `publish_android.py` odrzuca APK, którego kanał nie zgadza się
+  z `--channel`.
 - **Kanały publikacji** (`tools/publish_android.py --channel draft|official`):
   - `draft` (domyślny) → `/var/www/BACKUP/HondaDiagnosticTool/draft/`
     = `http://88.156.223.110/android/draft/` — **wersje robocze/testowe**;
@@ -36,7 +46,8 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - Publikacja robocza po zbudowaniu APK (z `C:\HVFR`):
   `.venv\Scripts\python.exe tools\publish_android.py --apk C:\HVFR-android\app\build\outputs\apk\debug\app-debug.apk`
   (link testowy: `http://88.156.223.110/android/draft/`); wydanie oficjalne:
-  `... publish_android.py --channel official --apk ...`
+  `... publish_android.py --channel official --apk ...` (APK zbudowany
+  z `-PupdateChannel=official`)
   (upload po kluczu `~/.ssh/hvfr_update_ed25519`)
 - Pierwsza instalacja po zmianie: pobierz APK ze strony `http://88.156.223.110/android/`;
   kolejne wersje aplikacja zaproponuje sama. Android wymaga zgody „Instaluj nieznane aplikacje”.
@@ -328,6 +339,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
     ustawia `playing = true` od próbki 1; przy starcie resetowane jest też
     wygładzanie prędkości.
   - Testy: 112/112 (`DigitalRpmTest` 3, `TripStatsTest` 8, `CockpitStyleTest` 3).
+  AKTUALIZACJE Z KANAŁU ROBOCZEGO (0.9.127): buildy robocze sprawdzają
+  `http://88.156.223.110/android/draft/manifest.json` (potem oficjalny jako
+  fallback, gdy oficjalna wersja jest nowsza); buildy oficjalne
+  (`gradle -PupdateChannel=official`) tylko oficjalny manifest. Kanał jest
+  wbudowany w APK (`BuildConfig.UPDATE_CHANNEL` + znacznik
+  `HVFR-UPDATE-CHANNEL:…`), `publish_android.py` weryfikuje zgodność kanału
+  APK z `--channel`; `User-Agent` testerów ma sufiks `-draft`, a okno
+  aktualizacji pokazuje „kanał testowy — draft”. `Updater.manifestUrls`,
+  `Updater.newestUpdate` + 3 nowe testy `UpdaterTest`. Testy: 115/115.
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

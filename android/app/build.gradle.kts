@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Update channel baked into the APK (checked by tools/publish_android.py too):
+//   draft (default) — test builds check /android/draft/manifest.json first and
+//                     then fall back to the official manifest;
+//   official        — gradle -PupdateChannel=official ... ; checks only /android/manifest.json.
+val updateChannel: String = ((project.findProperty("updateChannel") as String?) ?: "draft").lowercase()
+require(updateChannel == "draft" || updateChannel == "official") {
+    "updateChannel must be 'draft' or 'official', got '$updateChannel'"
+}
+
 android {
     namespace = "pl.hvfr.hondadtool"
     compileSdk = 34
@@ -12,8 +21,11 @@ android {
         applicationId = "pl.hvfr.hondadtool"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1026
-        versionName = "0.9.126"
+        versionCode = 1027
+        versionName = "0.9.127"
+        buildConfigField("String", "UPDATE_CHANNEL", "\"$updateChannel\"")
+        // unique marker so publish_android.py can verify the APK's update channel
+        buildConfigField("String", "UPDATE_CHANNEL_MARKER", "\"HVFR-UPDATE-CHANNEL:$updateChannel\"")
     }
 
     buildTypes {

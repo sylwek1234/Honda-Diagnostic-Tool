@@ -395,6 +395,11 @@ object L10n {
             "Android poprosi o zgodę na instalację nieznanej aplikacji."
             to "Source: http://88.156.223.110/android/ (SHA-256 verified). " +
             "Android will ask for permission to install unknown apps.",
+        "Źródło: http://88.156.223.110/android/draft/ (kanał testowy, weryfikacja SHA-256). " +
+            "Android poprosi o zgodę na instalację nieznanej aplikacji."
+            to "Source: http://88.156.223.110/android/draft/ (test channel, SHA-256 verified). " +
+            "Android will ask for permission to install unknown apps.",
+        " (kanał testowy — draft)" to " (test channel — draft)",
         "Sprawdzam aktualizacje..." to "Checking for updates...",
         "Pobieranie anulowane." to "Download cancelled.",
         // about

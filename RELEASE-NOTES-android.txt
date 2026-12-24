@@ -1,11 +1,11 @@
-Wersja 0.9.126 (Android — WERSJA TESTOWA):
-- KOKPIT „CYFROWY" DOMYŚLNY: po instalacji (brak zapisanego wyboru) od razu
-  otwiera się ten dashboard; zapisany wcześniej inny styl zostaje, a „Zmień"
-  przełącza na inny.
-- Brak liczbowego odczytu RPM — zostaje tylko segmentowany pasek obrotów
-  z podziałką 0-12; gradient paska zmienia kolor już od 5000 obr/min
-  (cyan do 5000, żółty ~7200, pomarańczowo-czerwony ~10200, czerwień 12000).
-- Spalanie w kokpicie: gdy prędkość > 0 zawsze w L/100 km (także na krótkim
-  dystansie < 1 km), a L/h tylko na postoju. Tachometr liczy tak samo.
-- Ekran nie gaśnie w trybie kokpitu (pełnoekranowy dashboard).
-- Odtwarzanie sesji z historii startuje automatycznie (play).
+Wersja 0.9.127 (Android — WERSJA TESTOWA):
+- Aktualizacje z kanału roboczego działają: build testowy sprawdza
+  http://88.156.223.110/android/draft/manifest.json (oraz oficjalny, gdy
+  oficjalne wydanie jest nowsze). Oficjalna 0.9.114 jest starsza od 0.9.125,
+  dlatego stara wersja testowa nie widziała 0.9.126 — ten plik zainstaluj
+  raz ręcznie z http://88.156.223.110/android/draft/ (nadpisze 0.9.125/126
+  bez utraty sesji), a kolejne wersje testowe będą już proponowane w aplikacji.
+- Okno aktualizacji pokazuje „kanał testowy — draft”, a log wysyła
+  User-Agent z sufiksem -draft.
+- Publikacja pilnuje kanału: APK roboczy nie trafi na kanał oficjalny,
+  a oficjalny nie trafi na roboczy.

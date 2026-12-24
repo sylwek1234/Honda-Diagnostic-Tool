@@ -11,13 +11,29 @@ import java.security.MessageDigest
 /**
  * Self-update from the project's static server (nginx on 88.156.223.110).
  *
- * Manifest: http://88.156.223.110/android/manifest.json
- * Its directory on the server: /var/www/BACKUP/HondaDiagnosticTool
+ * Manifest: http://88.156.223.110/android/manifest.json (official)
+ * Draft builds additionally check http://88.156.223.110/android/draft/manifest.json
+ * first ([manifestUrls]): the APK's update channel is baked in at build time
+ * (BuildConfig.UPDATE_CHANNEL, see android/app/build.gradle.kts).
  *
  * Pure JVM code (no Android classes) - unit-testable.
  */
 object Updater {
-    const val MANIFEST_URL = "http://88.156.223.110/android/manifest.json"
+    const val OFFICIAL_MANIFEST_URL = "http://88.156.223.110/android/manifest.json"
+    const val DRAFT_MANIFEST_URL = "http://88.156.223.110/android/draft/manifest.json"
+    const val MANIFEST_URL = OFFICIAL_MANIFEST_URL
+    const val CHANNEL_DRAFT = "draft"
+    const val CHANNEL_OFFICIAL = "official"
+
+    /**
+     * Manifests a build of [channel] checks: draft test builds look at the draft
+     * channel first and then the official one (so a tester moves to an official
+     * build once it is ahead); official builds only follow the official channel
+     * and can never install a work-in-progress draft APK.
+     */
+    fun manifestUrls(channel: String): List<String> =
+        if (channel == CHANNEL_DRAFT) listOf(DRAFT_MANIFEST_URL, OFFICIAL_MANIFEST_URL)
+        else listOf(OFFICIAL_MANIFEST_URL)
     const val USER_AGENT = "HondaDiagnosticTool-Android"
 
     /** App version appended to the User-Agent (set by MainActivity at startup),
@@ -115,6 +131,33 @@ object Updater {
     fun checkForUpdate(currentCode: Int, url: String = MANIFEST_URL, timeoutMs: Int = 8_000): UpdateInfo? {
         val info = fetchManifest(url, timeoutMs)
         return if (isNewer(info.versionCode, currentCode)) info else null
+    }
+
+    /** Newest manifest among [infos] whose versionCode is newer than [currentCode]. */
+    fun newestUpdate(currentCode: Int, infos: List<UpdateInfo>): UpdateInfo? =
+        infos.filter { isNewer(it.versionCode, currentCode) }.maxByOrNull { it.versionCode }
+
+    /**
+     * Query every manifest in [urls] and return the newest build newer than
+     * [currentCode]. A source that fails (offline, HTTP error) is skipped as
+     * long as another one answers; when every source fails the last error is
+     * rethrown so the UI can show it.
+     */
+    fun checkForUpdate(currentCode: Int, urls: List<String>, timeoutMs: Int = 8_000): UpdateInfo? {
+        var best: UpdateInfo? = null
+        var answered = false
+        var lastError: Exception? = null
+        for (url in urls) {
+            try {
+                val info = fetchManifest(url, timeoutMs)
+                answered = true
+                if (best == null || info.versionCode > best.versionCode) best = info
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        if (!answered && lastError != null) throw lastError
+        return best?.let { if (isNewer(it.versionCode, currentCode)) it else null }
     }
 
     fun sha256(data: ByteArray): String =

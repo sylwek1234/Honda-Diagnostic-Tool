@@ -136,4 +136,37 @@ class UpdaterTest {
         assertNotNull(info.url)
         assertTrue(info.url.endsWith("/android/HondaDiagnosticTool.apk"))
     }
+
+    @Test
+    fun draftBuildChecksDraftThenOfficialAndOfficialOnlyOfficial() {
+        assertEquals(
+            listOf(Updater.DRAFT_MANIFEST_URL, Updater.OFFICIAL_MANIFEST_URL),
+            Updater.manifestUrls("draft"),
+        )
+        assertEquals(listOf(Updater.OFFICIAL_MANIFEST_URL), Updater.manifestUrls("official"))
+        // an unknown/blank channel never touches the draft channel
+        assertEquals(listOf(Updater.OFFICIAL_MANIFEST_URL), Updater.manifestUrls(""))
+        assertEquals("http://88.156.223.110/android/draft/manifest.json", Updater.DRAFT_MANIFEST_URL)
+        assertEquals("http://88.156.223.110/android/manifest.json", Updater.OFFICIAL_MANIFEST_URL)
+    }
+
+    @Test
+    fun draftManifestResolvesApkNextToDraftManifest() {
+        val info = Updater.parseManifest(manifest(), Updater.DRAFT_MANIFEST_URL)
+        assertEquals("http://88.156.223.110/android/draft/HondaDiagnosticTool.apk", info.url)
+    }
+
+    @Test
+    fun newestUpdatePicksHighestNewerVersionAcrossChannels() {
+        val draft = Updater.parseManifest(manifest(version = "0.9.127", code = 1027))
+        val officialOld = Updater.parseManifest(manifest(version = "0.9.114", code = 1014))
+        val officialNew = Updater.parseManifest(manifest(version = "0.9.128", code = 1028))
+        // draft ahead: draft wins, official older build ignored
+        assertEquals(draft, Updater.newestUpdate(1026, listOf(draft, officialOld)))
+        // official overtakes the draft build: tester moves to the newer official release
+        assertEquals(officialNew, Updater.newestUpdate(1026, listOf(draft, officialNew, officialOld)))
+        // equal or older offers are not updates
+        assertNull(Updater.newestUpdate(1027, listOf(draft, officialOld)))
+        assertNull(Updater.newestUpdate(1027, emptyList()))
+    }
 }

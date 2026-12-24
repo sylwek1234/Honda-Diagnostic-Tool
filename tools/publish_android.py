@@ -19,6 +19,12 @@ Usage (from C:\\HVFR, after building the APK):
   .venv\\Scripts\\python.exe tools\\publish_android.py --channel official --apk <path>   (only when approved)
   .venv\\Scripts\\python.exe tools\\publish_android.py --apk <path> --notes "..." --notes-en "..."
 
+The APK itself carries its update channel (BuildConfig.UPDATE_CHANNEL): draft
+builds (gradle default) check /android/draft/manifest.json first and then
+/android/manifest.json; official builds (gradle -PupdateChannel=official)
+check only /android/manifest.json. The script refuses to publish an APK whose
+channel does not match --channel.
+
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 
@@ -34,6 +40,7 @@ import shlex
 import subprocess
 import sys
 import time
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -68,6 +75,26 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def apk_update_channel(apk: Path) -> str | None:
+    """Read the HVFR update-channel marker baked into BuildConfig (search dex strings)."""
+    markers = {
+        b"HVFR-UPDATE-CHANNEL:draft": "draft",
+        b"HVFR-UPDATE-CHANNEL:official": "official",
+    }
+    found: set[str] = set()
+    try:
+        with zipfile.ZipFile(apk) as z:
+            for name in z.namelist():
+                if name.startswith("classes") and name.endswith(".dex"):
+                    data = z.read(name)
+                    for marker, channel in markers.items():
+                        if marker in data:
+                            found.add(channel)
+    except (OSError, zipfile.BadZipFile):
+        return None
+    return found.pop() if len(found) == 1 else None
 
 
 def verify_apk_signer(apk: Path, expected: str) -> tuple[bool | None, str]:
@@ -264,6 +291,15 @@ def main(argv: list[str] | None = None) -> int:
         print("WARNING: signer mismatch ignored (--skip-signer-check)")
     else:
         print(f"Signer: {signer} (matches pinned certificate)")
+
+    apk_channel = apk_update_channel(apk)
+    if apk_channel != args.channel:
+        print(f"ERROR: APK update channel is '{apk_channel or 'unknown'}', but publishing to '{args.channel}'.")
+        print("       draft build:    gradle -p android test assembleDebug")
+        print("       official build: gradle -p android -PupdateChannel=official test assembleDebug")
+        print("       (test builds must check /android/draft/manifest.json; official only /android/manifest.json)")
+        return 6
+    print(f"Update channel in APK: {apk_channel} (matches publish channel)")
 
     client = connect(args.host, args.user, args.key)
     try:
