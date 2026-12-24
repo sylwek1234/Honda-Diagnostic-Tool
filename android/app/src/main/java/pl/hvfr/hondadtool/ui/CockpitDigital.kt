@@ -48,13 +48,15 @@ import kotlin.math.min
  *
  *  - y=68  segmented RPM bar x=60..900 (dash 16/gap 6, 34 px thick),
  *          gradient fill cyan→yellow→red up to the current rpm + glow,
- *          scale numbers 60..900 step 140 (0..12 ×1000 rpm; 10 yellow, 12 red)
- *  - x=165 "RPM" / big monospace rpm (cyan) / "OBR / MIN"
+ *          the fill starts changing colour from 5000 rpm ([DigitalRpm]);
+ *          no numeric RPM readout — only the bar + scale 0..12 ×1000
  *  - x=480 huge speed (180 px black) + "KM/H"
  *  - x=790 gear box 720..860 × 128..292 — the REAL gear from table 0xD1
  *  - y=340 divider + columns: DYSTANS (x=60) | ŚREDNIA PRĘDKOŚĆ (x=370) |
  *          ŚREDNIE SPALANIE (x=610) | TEMP. ECT (x=900) — the SVG had
- *          TRYB/SPORT there, the app has no riding modes
+ *          TRYB/SPORT there, the app has no riding modes; fuel is shown in
+ *          L/100 km whenever the bike is moving (speed > 0) and in L/h at
+ *          standstill ([TripStats.fuelReadout])
  *
  * Draw order follows the SVG document order: dividers first, then the gauge,
  * then the texts. Trip stats come from the recorded session samples
@@ -123,16 +125,18 @@ fun DigitalScreen(
     }
 }
 
-private fun rpmBrush(x0: Float, x1: Float, alpha: Float): Brush =
-    Brush.horizontalGradient(
+private fun rpmBrush(x0: Float, x1: Float, alpha: Float): Brush {
+    val stops = DigitalRpm.stopFractions
+    return Brush.horizontalGradient(
         0f to CYAN.copy(alpha = alpha),
-        0.60f to CYAN.copy(alpha = alpha),
-        0.78f to YELLOW.copy(alpha = alpha),
-        0.92f to ORANGE_RED.copy(alpha = alpha),
-        1f to DARK_RED.copy(alpha = alpha),
+        stops[1] to CYAN.copy(alpha = alpha),          // 5000 rpm — colour starts changing here
+        stops[2] to YELLOW.copy(alpha = alpha),        // ~7200 rpm
+        stops[3] to ORANGE_RED.copy(alpha = alpha),    // ~10200 rpm
+        stops[4] to DARK_RED.copy(alpha = alpha),      // 12000 rpm
         startX = x0,
         endX = x1,
     )
+}
 
 private fun DrawScope.drawDashboard(
     measurer: TextMeasurer,
@@ -210,7 +214,7 @@ private fun DrawScope.drawDashboard(
         dashX += 22f
     }
     val rpm = sample?.rpm ?: 0
-    val frac = (rpm / 12000f).coerceIn(0f, 1f)
+    val frac = DigitalRpm.fraction(rpm)
     if (sample != null && frac > 0f) {
         val x0 = BAR_X0 * sx
         val x1 = BAR_X1 * sx
@@ -241,15 +245,6 @@ private fun DrawScope.drawDashboard(
             style(16f, 8f, FontWeight.ExtraBold, color),
         )
     }
-
-    // ---- RPM readout: x=165, baselines 165 / 238 / 270 ---------------------
-    drawAt("RPM", 165f, 165f, 0.5f, style(16f, 8f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 3f))
-    drawAt(
-        if (sample != null) "%d".format(rpm) else "—",
-        165f, 238f, 0.5f,
-        style(68f, 20f, FontWeight.ExtraBold, CYAN, FontFamily.Monospace),
-    )
-    drawAt("OBR / MIN", 165f, 270f, 0.5f, style(14f, 7.5f, FontWeight.SemiBold, UNIT_GRAY, letterSpacingPx = 1.5f))
 
     // ---- speed: x=480, baselines 265 / 308 ---------------------------------
     drawAt(
@@ -302,13 +297,11 @@ private fun DrawScope.drawDashboard(
         370f, 412f, 0.5f, valueStyle,
     )
 
-    // average fuel consumption: L/100 km once the trip exceeds 1 km, L/h before that
-    val l100 = stats?.fuelL100
-    val fuelValue: AnnotatedString = when {
-        stats == null -> buildAnnotatedString { append("—") }
-        l100 != null -> valueWithUnit("%.1f".format(l100), "L/100")
-        else -> valueWithUnit("%.1f".format(stats.avgFuelLh), "L/h")
-    }
+    // average fuel consumption: L/100 km whenever the bike is moving (speed > 0),
+    // L/h at standstill — see TripStats.fuelReadout
+    val fuel = TripStats.fuelReadout(stats, sample?.speed ?: 0, sample?.fuel)
+    val fuelValue: AnnotatedString = if (fuel != null) valueWithUnit(fuel.value, fuel.unit)
+    else buildAnnotatedString { append("—") }
     drawAt(L10n.tr("ŚREDNIE SPALANIE"), 610f, 374f, 0.5f, labelStyle)
     drawAt(fuelValue, 610f, 412f, 0.5f, valueStyle)
 

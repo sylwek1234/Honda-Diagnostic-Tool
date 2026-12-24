@@ -21,6 +21,14 @@ class CockpitStyleTest {
     }
 
     @Test
+    fun `fromPref defaults to 'Cyfrowy' (DIGITAL)`() {
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.DEFAULT)
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref(null))     // fresh install
+        assertEquals(CockpitStyle.DIGITAL, CockpitStyle.fromPref("bogus"))  // stale value
+        assertEquals(CockpitStyle.RACE, CockpitStyle.fromPref("race"))      // user's saved pick
+    }
+
+    @Test
     fun `keys and labels are unique and non-empty`() {
         val keys = CockpitStyle.entries.map { it.key }
         val labels = CockpitStyle.entries.map { it.label }

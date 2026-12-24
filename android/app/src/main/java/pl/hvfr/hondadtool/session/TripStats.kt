@@ -6,8 +6,11 @@ package pl.hvfr.hondadtool.session
  *
  *  - distance   = Σ speed·dt (trapezoidal, km/h × hours -> km)
  *  - avg speed  = distance / elapsed time (moving + stops)
- *  - avg flow   = Σ fuel·dt / elapsed time (L/h, shown when the trip is too short for L/100)
- *  - L/100 km   = 100 · Σ fuel·dt / distance (null when the trip is too short)
+ *  - avg flow   = Σ fuel·dt / elapsed time (L/h, shown while standing still)
+ *  - L/100 km   = 100 · Σ fuel·dt / distance (null only when the distance is zero)
+ *
+ * The dashboards pick the unit with [fuelReadout]: L/100 km whenever the bike
+ * is moving (speed > 0), L/h at standstill.
  *
  * Gaps between samples are clamped to [MAX_DT] seconds so a pause between
  * checkpoints or a replay seek never inflates the counters; out-of-order
@@ -23,6 +26,9 @@ object TripStats {
         val fuelL100: Double?,
         val avgFuelLh: Double,
     )
+
+    /** Formatted dashboard fuel readout (number + unit, e.g. "5.4" / "L/100"). */
+    data class FuelReadout(val value: String, val unit: String)
 
     fun compute(samples: List<SampleRecord>): Result? {
         if (samples.size < 2) return null
@@ -42,7 +48,23 @@ object TripStats {
         if (durS <= 0.0) return null
         val durH = durS / 3600.0
         val avg = dist / durH
-        val l100 = if (dist > 1.0) 100.0 * litres / dist else null
+        val l100 = if (dist > 0.0) 100.0 * litres / dist else null
         return Result(dist, avg, l100, litres / durH)
+    }
+
+    /**
+     * Dashboard fuel readout: **L/100 km whenever the bike is moving**
+     * ([speedKmh] > 0), **L/h at standstill**. The averages come from the
+     * recorded samples; before the first interval exists it falls back to the
+     * current flow ([instantFuelLh] at [speedKmh]). Null when nothing is known.
+     */
+    fun fuelReadout(stats: Result?, speedKmh: Int, instantFuelLh: Double?): FuelReadout? {
+        if (speedKmh > 0) {
+            val l100 = stats?.fuelL100 ?: instantFuelLh?.let { 100.0 * it / speedKmh } ?: return null
+            val text = if (l100 >= 100.0) "%.0f".format(l100) else "%.1f".format(l100)
+            return FuelReadout(text, "L/100")
+        }
+        val lh = stats?.avgFuelLh ?: instantFuelLh ?: return null
+        return FuelReadout("%.1f".format(lh), "L/h")
     }
 }

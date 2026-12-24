@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Automatyczna aktualizacja** (od 0.9.36): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator
-- Testy JVM: 105/105 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 2 `CockpitStyleTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 10 `UpdaterTest` + 3 `GearPosTest` + 5 `TripStatsTest` + 8 `SpeedSmootherTest`)
+- Testy JVM: 112/112 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 2 `GaugeMathTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 10 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 8 `SpeedSmootherTest`)
 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`
@@ -309,6 +309,25 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   (separatory x=250/490/730). Spalanie średnie: L/100 km (gdy dystans
   > 1 km) albo L/h (średni przepływ, gdy krótszy dystans) — z `TripStats`
   (`avgFuelLh`); Tachometr liczy średnie spalanie z tego samego źródła.
+  KOKPIT „CYFROWY" — DOMYŚLNY, BEZ LICZB RPM, SPALANIE L/100 W RUCHU (0.9.126):
+  - „Cyfrowy" jest domyślnym kokpitem (brak/nieznane `cockpit_style` →
+    `CockpitStyle.fromPref` = `DIGITAL`); zapisany wybór użytkownika nadal
+    ma pierwszeństwo, a „Zmień" pokazuje wybór stylu.
+  - zniknął liczbowy odczyt RPM (RPM / liczba / OBR/MIN) — zostaje sam
+    segmentowany pasek obrotów z podziałką 0-12; jego gradient zaczyna
+    zmieniać kolor już od 5000 obr/min (`DigitalRpm`: cyan do 5000,
+    żółty ~7200, pomarańczowo-czerwony ~10200, czerwień 12000).
+  - spalanie: **L/100 km zawsze gdy prędkość > 0** (także na dystansie
+    < 1 km), a L/h tylko na postoju (0 km/h) — `TripStats.fuelReadout`
+    (gdy brak jeszcze przedziału próbek, liczy z chwilowego przepływu);
+    ten sam wybór jednostki w Tachometrze.
+  - ekran nie gaśnie w trybie kokpitu (pełnoekranowy dashboard):
+    `FLAG_KEEP_SCREEN_ON` dopóki kokpit jest aktywny (obok odczytu/wgrywania
+    ROM i połączenia z prawdziwym ECU).
+  - odtwarzanie z historii startuje automatycznie (play): `ReplayEngine.open`
+    ustawia `playing = true` od próbki 1; przy starcie resetowane jest też
+    wygładzanie prędkości.
+  - Testy: 112/112 (`DigitalRpmTest` 3, `TripStatsTest` 8, `CockpitStyleTest` 3).
 - DTC (0.9.86): przyciski w dwóch rzędach (Odczytaj/Udostępnij obok siebie, Kasuj pełną
   szerokością) — brak przepełnienia rzędza przy etykietach PL/EN.
   mieści się w masce launchera); usunięta wypalona szachownica z narożników logo.

@@ -60,9 +60,15 @@ enum class CockpitStyle(
     COMPACT("compact", "Kompakt", "Łuk RPM + wielka prędkość + paski ECT i paliwa.");
 
     companion object {
+        /** Dashboard shown by default (fresh install / missing or unknown pref): "Cyfrowy". */
+        val DEFAULT = DIGITAL
+
         /** Missing or unknown pref values mean "no dashboard picked yet". */
         fun fromKey(key: String?): CockpitStyle? =
             entries.firstOrNull { it.key == key }
+
+        /** Saved pref value → style; missing or unknown falls back to [DEFAULT] ("Cyfrowy"). */
+        fun fromPref(key: String?): CockpitStyle = fromKey(key) ?: DEFAULT
     }
 }
 

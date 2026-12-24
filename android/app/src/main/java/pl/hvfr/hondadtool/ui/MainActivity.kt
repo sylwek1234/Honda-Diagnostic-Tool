@@ -361,7 +361,7 @@ fun App() {
     var scanUploadMsg by remember { mutableStateOf("") }
     // Kokpit tab: chosen full-screen dashboard (null = picker shown), persisted
     var cockpitStyle by remember {
-        mutableStateOf(CockpitStyle.fromKey(prefs.getString("cockpit_style", null)))
+        mutableStateOf<CockpitStyle?>(CockpitStyle.fromPref(prefs.getString("cockpit_style", null)))
     }
     // smoothed speed readout for the cockpit dashboards (calms 61/62/61 jitter)
     val speedSmoother = remember { SpeedSmoother() }
@@ -1040,6 +1040,8 @@ fun App() {
         tab = 0
         showHistory = false
         chartPaused = false
+        speedSmoother.reset()   // fresh smoothing for the replay (starts playing automatically)
+        AppLogger.log("REPLAY", "start #${session.meta.id}: ${mapped.size} samples, playing=${r.playing}")
         // surface the DTC read recorded in this session in the DTC tab
         val lastRead = session.dtcEvents.lastOrNull { it.action == "read" }
         if (lastRead != null) {
@@ -1640,11 +1642,17 @@ fun App() {
         onDispose { ctx.unregisterReceiver(usbReceiver) }
     }
 
-    // Keep the screen ON while a ROM/flash operation is running AND during a live
-    // ECU session. Phones cut USB-OTG power when the screen locks — that killed
-    // both garage attempts ("USB get_status request failed" / "Connection closed"
-    // mid-procedure) and drops the live connection to the ECU.
-    val keepScreenOn = readActive || flashActive || (connected && !connectedSim)
+    // Full-screen cockpit: while a dashboard is picked on the Kokpit tab the
+    // connection/status top bar and the bottom tabs are hidden and the dashboard
+    // takes the whole area (Back or "Zmień" returns to the picker, bars come back).
+    val cockpitMode = tab == 1 && cockpitStyle != null
+
+    // Keep the screen ON while a ROM/flash operation is running, during a live
+    // ECU session AND in cockpit mode (full-screen dashboard — the screen must
+    // never go to sleep while riding). Phones cut USB-OTG power when the screen
+    // locks — that killed both garage attempts ("USB get_status request failed"
+    // / "Connection closed" mid-procedure) and drops the live connection to the ECU.
+    val keepScreenOn = readActive || flashActive || (connected && !connectedSim) || cockpitMode
     DisposableEffect(keepScreenOn) {
         val window = (ctx as? Activity)?.window
         var added = false
@@ -1715,10 +1723,6 @@ fun App() {
         LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
 
-    // Full-screen cockpit: while a dashboard is picked on the Kokpit tab the
-    // connection/status top bar and the bottom tabs are hidden and the dashboard
-    // takes the whole area (Back or "Zmień" returns to the picker, bars come back).
-    val cockpitMode = tab == 1 && cockpitStyle != null
     BackHandler(enabled = cockpitMode) { clearCockpitStyle() }
 
     MaterialTheme(

@@ -1,15 +1,11 @@
-Wersja 0.9.125 (Android):
-- KOKPIT PEŁNOEKRANOWY: gdy w zakładce Kokpit wybrany jest dashboard,
-  górny pasek (połączenie/status) i dolne zakładki są ukryte, a dashboard
-  zajmuje cały ekran. Powrót do wyboru stylu: „Zmień" (prawy górny róg)
-  albo systemowy Back — paski wracają.
-- WYGŁADZANIE PRĘDKOŚCI w kokpitach: licznik nie skacze już 61/62/61/62
-  (średnia ruchoma z histerezą — reakcja na realne przyspieszanie jest
-  nadal szybka, ok. 1 s). Dotyczy wszystkich stylów kokpitu (także replay).
-- ŚREDNIE SPALANIE w kokpicie „Cyfrowy": dolny rządek ma 4 kolumny:
-  DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE | TEMP. ECT
-  (L/100 km po przekroczeniu 1 km, inaczej średnie L/h).
-- Kokpit „Tachometr" liczy średnie spalanie z tego samego źródła.
-- KOKPIT „CYFROWY" 1:1 wg grafiki SVG (przycisk „Zmień" → karta
-  „Cyfrowy" z miniaturą): segmentowany pasek RPM, prędkość, boks „BIEG"
-  z realnym biegiem z ECU, dolne statystyki sesji.
+Wersja 0.9.126 (Android — WERSJA TESTOWA):
+- KOKPIT „CYFROWY" DOMYŚLNY: po instalacji (brak zapisanego wyboru) od razu
+  otwiera się ten dashboard; zapisany wcześniej inny styl zostaje, a „Zmień"
+  przełącza na inny.
+- Brak liczbowego odczytu RPM — zostaje tylko segmentowany pasek obrotów
+  z podziałką 0-12; gradient paska zmienia kolor już od 5000 obr/min
+  (cyan do 5000, żółty ~7200, pomarańczowo-czerwony ~10200, czerwień 12000).
+- Spalanie w kokpicie: gdy prędkość > 0 zawsze w L/100 km (także na krótkim
+  dystansie < 1 km), a L/h tylko na postoju. Tachometr liczy tak samo.
+- Ekran nie gaśnie w trybie kokpitu (pełnoekranowy dashboard).
+- Odtwarzanie sesji z historii startuje automatycznie (play).

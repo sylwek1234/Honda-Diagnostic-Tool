@@ -12,8 +12,8 @@ android {
         applicationId = "pl.hvfr.hondadtool"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1025
-        versionName = "0.9.125"
+        versionCode = 1026
+        versionName = "0.9.126"
     }
 
     buildTypes {

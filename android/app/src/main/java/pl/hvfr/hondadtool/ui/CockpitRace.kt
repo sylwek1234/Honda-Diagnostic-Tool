@@ -84,7 +84,7 @@ fun RaceScreen(sample: LiveSample?, sessionSamples: List<SampleRecord>,
                 rpm = sample?.rpm ?: 0,
                 speedText = sample?.let { GaugeMath.speedText(it.speed) } ?: "—",
                 engineOn = (sample?.rpm ?: 0) > 0,
-                avgFuel = avgFuelText(sessionSamples),
+                avgFuel = avgFuelText(sessionSamples, sample),
                 gearLabel = GearPos.label(sample?.gear),
                 sizeDp = d,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -94,10 +94,11 @@ fun RaceScreen(sample: LiveSample?, sessionSamples: List<SampleRecord>,
     }
 }
 
-/** Average fuel over the recorded samples: L/100 km once the trip exceeds 1 km, L/h before that. */
-private fun avgFuelText(sessionSamples: List<SampleRecord>): String {
-    val r = TripStats.compute(sessionSamples) ?: return ""
-    return r.fuelL100?.let { "%.1f L/100".format(it) } ?: "%.1f L/h".format(r.avgFuelLh)
+/** Average fuel: L/100 km while moving (speed > 0), L/h at standstill. */
+private fun avgFuelText(sessionSamples: List<SampleRecord>, sample: LiveSample?): String {
+    val r = TripStats.fuelReadout(TripStats.compute(sessionSamples), sample?.speed ?: 0, sample?.fuel)
+        ?: return ""
+    return "${r.value} ${r.unit}"
 }
 
 @Composable
