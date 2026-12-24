@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -31,12 +33,11 @@ import pl.hvfr.hondadtool.session.formatRideDuration
 /**
  * Ride summary of the CURRENT session (live, or the replayed portion during
  * replay), opened from the lines icon in the bottom-right of the "Cyfrowy"
- * dashboard. Exactly the values the session-history summary shows — average,
- * median (chart header) and maximum per metric, **no minimums/quartiles** —
- * in a compact 3-column grid that fits on one screen: speed | RPM | fuel,
- * then TPS | acceleration (right below the RPM tile) | distance, then ride
- * time. Dashboard styling: dark gradient card, cyan title, gray labels,
- * light values, gear-box-like tiles.
+ * dashboard. Trip-computer design: **one value per tile** (small gray label
+ * above a large light number) in a 3-column grid — every parameter of the
+ * session-history summary, nothing more (no medians/minimums), and no empty
+ * tiles: the wide last row holds distance and ride time side by side.
+ * Dashboard styling: dark gradient card, cyan title, gear-box-like tiles.
  */
 @Composable
 fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
@@ -87,73 +88,42 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
                         )
                     } else {
                         val rpmUnit = L10n.tr("obr/min")
-                        val fuelL100 = s.medianFuelL100 != null
-                        // row 1 — speed | RPM | fuel (avg / median / max, like history)
+                        // row 1 — speed pair + average RPM
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SummaryTile(L10n.tr("Prędkość średnia"), "%.1f km/h".format(s.avgSpeedKmh), Modifier.weight(1f))
+                            SummaryTile(L10n.tr("Prędkość maksymalna"), "${s.maxSpeedKmh} km/h", Modifier.weight(1f))
+                            SummaryTile(L10n.tr("RPM średnie"), "%.0f $rpmUnit".format(s.avgRpm), Modifier.weight(1f))
+                        }
+                        // row 2 — max RPM + fuel pair
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SummaryTile(L10n.tr("RPM maksymalne"), "${s.maxRpm} $rpmUnit", Modifier.weight(1f))
                             SummaryTile(
-                                L10n.tr("Prędkość"),
-                                listOf(
-                                    L10n.tr("ŚR.") to "%.1f km/h".format(s.avgSpeedKmh),
-                                    L10n.tr("MED.") to "%.1f km/h".format(s.medianSpeedKmh),
-                                    L10n.tr("MAKS.") to "${s.maxSpeedKmh} km/h",
-                                ),
+                                L10n.tr("Średnie spalanie"),
+                                s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
+                                    ?: "%.1f L/h".format(s.avgFuelLh),
                                 Modifier.weight(1f),
                             )
                             SummaryTile(
-                                "RPM",
-                                listOf(
-                                    L10n.tr("ŚR.") to "%.0f $rpmUnit".format(s.avgRpm),
-                                    L10n.tr("MED.") to "%.0f $rpmUnit".format(s.medianRpm),
-                                    L10n.tr("MAKS.") to "${s.maxRpm} $rpmUnit",
-                                ),
-                                Modifier.weight(1f),
-                            )
-                            SummaryTile(
-                                L10n.tr("Spalanie"),
-                                listOf(
-                                    L10n.tr("ŚR.") to (s.avgFuelL100?.let { "%.1f L/100 km".format(it) }
-                                        ?: "%.1f L/h".format(s.avgFuelLh)),
-                                    L10n.tr("MED.") to (s.medianFuelL100?.let { "%.1f L/100 km".format(it) }
-                                        ?: "%.1f L/h".format(s.medianFuelLh)),
-                                    L10n.tr("MAKS.") to (s.maxFuelL100?.let { "%.1f L/100 km".format(it) }
-                                        ?: "%.1f L/h".format(s.maxFuelLh)),
-                                ),
+                                L10n.tr("Spalanie maksymalne"),
+                                s.maxFuelL100?.let { "%.1f L/100 km".format(it) }
+                                    ?: "%.1f L/h".format(s.maxFuelLh),
                                 Modifier.weight(1f),
                             )
                         }
-                        // row 2 — TPS | acceleration (right below the RPM tile) | distance
+                        // row 3 — TPS pair + maximum acceleration
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SummaryTile(L10n.tr("TPS średnie"), "%.1f %%".format(s.avgTps), Modifier.weight(1f))
+                            SummaryTile(L10n.tr("TPS maksymalne"), "%.1f %%".format(s.maxTps), Modifier.weight(1f))
                             SummaryTile(
-                                "TPS",
-                                listOf(
-                                    L10n.tr("ŚR.") to "%.1f %%".format(s.avgTps),
-                                    L10n.tr("MED.") to "%.1f %%".format(s.medianTps),
-                                    L10n.tr("MAKS.") to "%.1f %%".format(s.maxTps),
-                                ),
-                                Modifier.weight(1f),
-                            )
-                            SummaryTile(
-                                L10n.tr("Przyspieszenie"),
-                                listOf(
-                                    L10n.tr("MED.") to "%.2f m/s²".format(s.medianAccelMs2),
-                                    L10n.tr("MAKS.") to "%.2f m/s²".format(s.maxAccelMs2),
-                                ),
-                                Modifier.weight(1f),
-                            )
-                            SummaryTile(
-                                L10n.tr("DYSTANS"),
-                                listOf(L10n.tr("RAZEM") to "%.2f km".format(s.distanceKm)),
+                                L10n.tr("Przyspieszenie maksymalne"),
+                                "%.2f m/s²".format(s.maxAccelMs2),
                                 Modifier.weight(1f),
                             )
                         }
-                        // row 3 — ride time
+                        // row 4 — distance | ride time (fills the width, no empty cell)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SummaryTile(
-                                L10n.tr("Czas przejazdu"),
-                                listOf("" to formatRideDuration(s.durationSec)),
-                                Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.weight(2f))
+                            SummaryTile(L10n.tr("Przejechany dystans"), "%.2f km".format(s.distanceKm), Modifier.weight(1f))
+                            SummaryTile(L10n.tr("Czas przejazdu"), formatRideDuration(s.durationSec), Modifier.weight(1f))
                         }
                     }
                 }
@@ -163,14 +133,13 @@ fun RideSummaryDialog(summary: RideSummary?, onDismiss: () -> Unit) {
 }
 
 /**
- * One summary tile: gray label on top, then sub-label (ŚR./MED./MAKS. —
- * exactly the values the history summary shows) + light bold value per
- * line — the gear-box look (dark fill, subtle stroke).
+ * One summary tile: small gray label above a large light value, centred —
+ * the gear-box look (dark fill, subtle stroke).
  */
 @Composable
 private fun SummaryTile(
     label: String,
-    values: List<Pair<String, String>>,
+    value: String,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -179,28 +148,25 @@ private fun SummaryTile(
             .clip(RoundedCornerShape(12.dp))
             .background(GBOX_BG)
             .border(1.dp, GBOX_STROKE, RoundedCornerShape(12.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             label,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = LABEL_GRAY,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
         )
-        values.forEach { (sub, value) ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(sub, fontSize = 9.sp, color = LABEL_GRAY)
-                Text(
-                    value,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = VALUE_LIGHT,
-                )
-            }
-        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = VALUE_LIGHT,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
     }
 }

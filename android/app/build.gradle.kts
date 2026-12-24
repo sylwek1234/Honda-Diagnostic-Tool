@@ -21,8 +21,8 @@ android {
         applicationId = "pl.hvfr.hondadtool"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1049
-        versionName = "0.9.149"
+        versionCode = 1050
+        versionName = "0.9.150"
         buildConfigField("String", "UPDATE_CHANNEL", "\"$updateChannel\"")
         // unique marker so publish_android.py can verify the APK's update channel
         buildConfigField("String", "UPDATE_CHANNEL_MARKER", "\"HVFR-UPDATE-CHANNEL:$updateChannel\"")

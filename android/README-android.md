@@ -417,6 +417,14 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PODSUMOWANIE JAZDY PRZEPROJEKTOWANE (0.9.150): **jeden kafel = jedna
+  wartość** (mała szara etykieta nad dużą jasną liczbą, wyśrodkowane) —
+  11 kafli w siatce 3 kolumn (rzędy: prędkość śr./maks. + RPM śr.; RPM
+  maks. + spalanie śr./maks.; TPS śr./maks. + przyspieszenie maks.; na
+  końcu rząd 2-kafelkowy DYSTANS | CZAS PRZEJAZDU wypełniający szerokość —
+  żadnego pustego kafla), **bez wartości MED.** (zgodnie z historią: tylko
+  średnie i maksymalne w wierszach). Zmiana wyłącznie UI (bez nowych
+  testów; 148/148).
   PODSUMOWANIE JAZDY — WARTOŚCI JAK W HISTORII (0.9.149): usunięte
   bezsensowne minimum (prędkość/rpm zawsze spadało do 0/obiegu biegu
   jałowego) i kwartyle — każdy kafel pokazuje **dokładnie te wartości co

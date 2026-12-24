@@ -1,7 +1,5 @@
-﻿Wersja 0.9.149 (Android — WERSJA TESTOWA):
-- Podsumowanie jazdy: dokładnie te wartości co w podsumowaniu historii
-  sesji — średnia, mediana i maks. (bez bezsensownych minimów i kwartyli).
-- Kafelki ułożone tak, że całość mieści się na jednym ekranie (prędkość |
-  RPM | spalanie, potem TPS | przyspieszenie pod RPM | dystans, na końcu
-  czas przejazdu).
+﻿Wersja 0.9.150 (Android — WERSJA TESTOWA):
+- Podsumowanie jazdy przeprojektowane: jeden kafel = jedna wartość
+  (etykieta nad dużą liczbą), 11 kafli w 3 kolumnach + rząd z dystansem
+  i czasem — bez pustych kafli i bez wartości MED.
 - Testy JVM: 148/148.
