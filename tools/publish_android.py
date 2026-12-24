@@ -1,17 +1,22 @@
 """Publish the built Android APK to the update server.
 
-Server layout (pulled from the repo convention):
-  /var/www/BACKUP/HondaDiagnosticTool/HondaDiagnosticTool.apk   (latest)
-  /var/www/BACKUP/HondaDiagnosticTool/manifest.json             (updates)
-  /var/www/BACKUP/HondaDiagnosticTool/index.html                (download page)
-  /var/www/BACKUP/HondaDiagnosticTool/versions/<old>.apk        (archive)
+Two channels (draft by default — the official channel must NOT receive
+work-in-progress builds; publish there only on the user's explicit go-ahead):
+
+  official  /var/www/BACKUP/HondaDiagnosticTool/        -> /android/
+            auto-update manifest + download page; archives the previous
+            official APK in versions/.
+  draft     /var/www/BACKUP/HondaDiagnosticTool/draft/  -> /android/draft/
+            test builds; never touches the official link/manifest/page.
 
 Public URLs (nginx `location /android/`):
-  http://88.156.223.110/android/
-  http://88.156.223.110/android/manifest.json
+  http://88.156.223.110/android/            (official)
+  http://88.156.223.110/android/draft/      (draft / test builds)
+  http://88.156.223.110/android/manifest.json  (official updates)
 
 Usage (from C:\\HVFR, after building the APK):
-  .venv\\Scripts\\python.exe tools\\publish_android.py
+  .venv\\Scripts\\python.exe tools\\publish_android.py --apk <path>            (draft)
+  .venv\\Scripts\\python.exe tools\\publish_android.py --channel official --apk <path>   (only when approved)
   .venv\\Scripts\\python.exe tools\\publish_android.py --apk <path> --notes "..." --notes-en "..."
 
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -36,6 +41,7 @@ import paramiko
 
 ROOT = Path(__file__).resolve().parent.parent
 REMOTE_ROOT = "/var/www/BACKUP/HondaDiagnosticTool"
+REMOTE_DRAFT = "draft"
 REMOTE_APK = "HondaDiagnosticTool.apk"
 HTTP_BASE = "http://88.156.223.110/android"
 DEFAULT_HOST = os.environ.get("HVFR_SSH_HOST", "88.156.223.110")
@@ -129,17 +135,24 @@ def upload_bytes(sftp: paramiko.SFTPClient, data: bytes, remote: str) -> None:
         sftp.rename(tmp, remote)
 
 
-def build_index(version: str, code: int, date: str, size: int, sha: str, notes_pl: str, notes_en: str) -> str:
+def build_index(version: str, code: int, date: str, size: int, sha: str, notes_pl: str, notes_en: str,
+                draft: bool = False) -> str:
     esc = html.escape
     mb = size / 1048576
     pl_html = esc(notes_pl).replace("\n", "<br>")
     en_html = esc(notes_en).replace("\n", "<br>")
+    draft_title = "wersja robocza / test build - " if draft else ""
+    draft_banner = (
+        '\n  <div class="card" style="border-color:#9a6700;background:#2b2100">'
+        '<b>WERSJA TESTOWA (robocza)</b> &mdash; to nie jest oficjalne wydanie. '
+        'Oficjalna wersja: <a href="../">/android/</a>.</div>'
+    ) if draft else ""
     return f"""<!DOCTYPE html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Honda Diagnostic Tool Android v{esc(version)} - pobierz</title>
+<title>Honda Diagnostic Tool Android v{esc(version)} {draft_title}- pobierz</title>
 <style>
   :root {{ color-scheme: dark; }}
   body {{ margin: 0; font-family: Segoe UI, Roboto, Arial, sans-serif;
@@ -163,7 +176,7 @@ def build_index(version: str, code: int, date: str, size: int, sha: str, notes_p
 <body>
 <main>
   <h1>Honda Diagnostic Tool <span style="font-size:.6em;opacity:.8">Android</span></h1>
-  <div class="ver">wersja {esc(version)} (versionCode {code}) &middot; {esc(date)} &middot; {mb:.1f} MB</div>
+  <div class="ver">wersja {esc(version)} (versionCode {code}) &middot; {esc(date)} &middot; {mb:.1f} MB</div>{draft_banner}
 
   <div class="card">
     <a class="btn" href="{REMOTE_APK}">&#11015; Pobierz HondaDiagnosticTool.apk</a>
@@ -199,6 +212,10 @@ def build_index(version: str, code: int, date: str, size: int, sha: str, notes_p
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Publish Honda Diagnostic Tool Android APK")
     ap.add_argument("--apk", default=str(ROOT / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"))
+    ap.add_argument("--channel", choices=("draft", "official"), default="draft",
+                    help="draft (default): publish to /android/draft/ only (work-in-progress test builds, "
+                         "never touches the official link/manifest); official: publish to /android/ "
+                         "(only on the user's explicit go-ahead)")
     ap.add_argument("--notes", default="", help="Polish release notes")
     ap.add_argument("--notes-en", default="", help="English release notes")
     ap.add_argument("--notes-file", default=str(ROOT / "RELEASE-NOTES-android.txt"))
@@ -228,7 +245,9 @@ def main(argv: list[str] | None = None) -> int:
     size = apk.stat().st_size
     sha = sha256_file(apk)
     date = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"Publishing Android v{version} ({version_code}): {apk} ({size / 1048576:.1f} MB)")
+    draft = args.channel == "draft"
+    remote_dir = f"{REMOTE_ROOT}/{REMOTE_DRAFT}" if draft else REMOTE_ROOT
+    print(f"Publishing Android v{version} ({version_code}) [{args.channel}]: {apk} ({size / 1048576:.1f} MB)")
     print(f"SHA-256: {sha}")
 
     signer_ok, signer = verify_apk_signer(apk, args.expected_signer)
@@ -251,26 +270,31 @@ def main(argv: list[str] | None = None) -> int:
         sftp = client.open_sftp()
         if not sftp_exists(sftp, REMOTE_ROOT):
             sftp.mkdir(REMOTE_ROOT)
-        if not sftp_exists(sftp, f"{REMOTE_ROOT}/versions"):
+        if draft:
+            if not sftp_exists(sftp, remote_dir):
+                sftp.mkdir(remote_dir)
+        elif not sftp_exists(sftp, f"{REMOTE_ROOT}/versions"):
             sftp.mkdir(f"{REMOTE_ROOT}/versions")
 
-        old_manifest = f"{REMOTE_ROOT}/manifest.json"
-        old_version = ""
-        if sftp_exists(sftp, old_manifest):
-            try:
-                with sftp.open(old_manifest, "rb") as fh:
-                    old_version = str(json.loads(fh.read().decode("utf-8")).get("version", ""))
-            except (ValueError, OSError):
-                old_version = ""
-        old_apk = f"{REMOTE_ROOT}/{REMOTE_APK}"
-        if old_version and sftp_exists(sftp, old_apk) and old_version != version:
-            arc = f"{REMOTE_ROOT}/versions/HondaDiagnosticTool-v{old_version}.apk"
-            cmd = f"cp -f -- {shlex.quote(old_apk)} {shlex.quote(arc)} && chmod 644 {shlex.quote(arc)}"
-            _, stdout, stderr = client.exec_command(cmd, timeout=120)
-            code = stdout.channel.recv_exit_status()
-            print(f"Archive previous v{old_version}: {'ok' if code == 0 else stderr.read().decode(errors='replace')}")
+        old_apk = f"{remote_dir}/{REMOTE_APK}"
+        if not draft:
+            # archive the previous official build (draft publishes never touch official files)
+            old_manifest = f"{REMOTE_ROOT}/manifest.json"
+            old_version = ""
+            if sftp_exists(sftp, old_manifest):
+                try:
+                    with sftp.open(old_manifest, "rb") as fh:
+                        old_version = str(json.loads(fh.read().decode("utf-8")).get("version", ""))
+                except (ValueError, OSError):
+                    old_version = ""
+            if old_version and sftp_exists(sftp, old_apk) and old_version != version:
+                arc = f"{REMOTE_ROOT}/versions/HondaDiagnosticTool-v{old_version}.apk"
+                cmd = f"cp -f -- {shlex.quote(old_apk)} {shlex.quote(arc)} && chmod 644 {shlex.quote(arc)}"
+                _, stdout, stderr = client.exec_command(cmd, timeout=120)
+                code = stdout.channel.recv_exit_status()
+                print(f"Archive previous v{old_version}: {'ok' if code == 0 else stderr.read().decode(errors='replace')}")
 
-        tmp_remote = f"{REMOTE_ROOT}/{REMOTE_APK}.uploading"
+        tmp_remote = f"{remote_dir}/{REMOTE_APK}.uploading"
         last = [-1]
 
         def cb(done: int, total: int) -> None:
@@ -299,10 +323,12 @@ def main(argv: list[str] | None = None) -> int:
             "notes_pl": notes_pl,
             "notes_en": notes_en,
         }
+        if draft:
+            manifest["channel"] = "draft"
         upload_bytes(sftp, (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
-                     f"{REMOTE_ROOT}/manifest.json")
-        upload_bytes(sftp, build_index(version, version_code, date, size, sha, notes_pl, notes_en).encode("utf-8"),
-                     f"{REMOTE_ROOT}/index.html")
+                     f"{remote_dir}/manifest.json")
+        upload_bytes(sftp, build_index(version, version_code, date, size, sha, notes_pl, notes_en, draft=draft).encode("utf-8"),
+                     f"{remote_dir}/index.html")
         sftp.close()
     finally:
         client.close()
@@ -310,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
     from urllib.request import Request, urlopen
 
     base = args.http_base.rstrip("/")
+    if draft:
+        base = base + "/" + REMOTE_DRAFT
     try:
         with urlopen(Request(base + "/manifest.json?t=" + str(int(time.time())),
                              headers={"Cache-Control": "no-cache"}), timeout=15) as r:
@@ -326,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
           f"APK {remote_size / 1048576:.1f} MB {'OK' if remote_size == size else 'SIZE MISMATCH'}")
     if not ok or remote_size != size:
         return 4
-    print(f"Published: {base}/  (page)  |  {base}/manifest.json  (updates)")
+    print(f"Published [{args.channel}]: {base}/  (page)  |  {base}/manifest.json  (updates)")
     return 0
 
 

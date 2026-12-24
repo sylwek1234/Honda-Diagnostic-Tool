@@ -26,9 +26,18 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 ## Aktualizacje
 - Manifest: `http://88.156.223.110/android/manifest.json`
   (katalog na serwerze: `/var/www/BACKUP/HondaDiagnosticTool`, nginx `location /android/`)
-- Publikacja po zbudowaniu APK (z `C:\HVFR`):
-  `.venv\Scripts\python.exe tools\publish_android.py`
-  (upload po kluczu `~/.ssh/hvfr_update_ed25519`, archiwum poprzedniej wersji w `versions/`)
+- **Kanały publikacji** (`tools/publish_android.py --channel draft|official`):
+  - `draft` (domyślny) → `/var/www/BACKUP/HondaDiagnosticTool/draft/`
+    = `http://88.156.223.110/android/draft/` — **wersje robocze/testowe**;
+    nie rusza oficjalnego linku, manifestu ani strony `/android/`.
+  - `official` → `/var/www/BACKUP/HondaDiagnosticTool/` = `http://88.156.223.110/android/`
+    — **tylko na wyraźną zgodę użytkownika** („publikuj”); archiwizuje
+    poprzednią wersję oficjalną w `versions/`.
+- Publikacja robocza po zbudowaniu APK (z `C:\HVFR`):
+  `.venv\Scripts\python.exe tools\publish_android.py --apk C:\HVFR-android\app\build\outputs\apk\debug\app-debug.apk`
+  (link testowy: `http://88.156.223.110/android/draft/`); wydanie oficjalne:
+  `... publish_android.py --channel official --apk ...`
+  (upload po kluczu `~/.ssh/hvfr_update_ed25519`)
 - Pierwsza instalacja po zmianie: pobierz APK ze strony `http://88.156.223.110/android/`;
   kolejne wersje aplikacja zaproponuje sama. Android wymaga zgody „Instaluj nieznane aplikacje”.
 
