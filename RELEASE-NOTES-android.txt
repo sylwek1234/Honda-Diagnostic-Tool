@@ -1,10 +1,5 @@
-Wersja 0.9.137 (Android — WERSJA TESTOWA):
-- Prędkość zero natychmiast: koniec odtwarzanej sesji / zatrzymanie nie
-  zostawia już „1 km/h” na wskaźniku — 0 pokazuje się od razu.
-- Wypełnienie paska obrotów ma teraz takie same przerwy jak jego tło
-  (zapalona część rysowana w tym samym wzorze kresek co ciemne tło).
-- Słupek temperatury używa tej samej palety kolorów co wskaźnik obrotów:
-  cyan (zimny) → zielony → żółty (70 °C) → pomarańczowy → czerwony
-  (100 °C) → ciemna czerwień (110 °C, góra słupka); dotyczy też cyfr pod
-  słupkiem.
+Wersja 0.9.138 (Android — WERSJA TESTOWA):
+- Z numerycznego wskazania temperatury usunięto znak „+” (teraz „82°C”).
+- Wartość liczbowa jest nad słupkiem, etykieta „TEMP.” pod słupkiem
+  (zamiana miejsc).
 - Testy JVM: 145/145.
