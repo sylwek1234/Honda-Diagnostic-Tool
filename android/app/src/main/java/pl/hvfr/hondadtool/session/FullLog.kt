@@ -78,6 +78,31 @@ object FullLog {
         return sb.toString()
     }
 
+    /**
+     * ONE combined session log: the readable data part (metadata, DTC, samples)
+     * followed by the raw communication log (TX/RX frames) of the same session.
+     * Shown by the history "Log sesji" button, shared by "Udostępnij" and
+     * uploaded to the server from that view — [commLog] may be null for old
+     * sessions without a stored communication log.
+     */
+    fun buildCombined(
+        session: SavedSession,
+        appVersion: String,
+        generated: String,
+        commLog: String?,
+    ): String = buildString {
+        append(build(session, appVersion, generated))
+        appendLine()
+        appendLine("-".repeat(64))
+        appendLine(L10n.tr("LOG KOMUNIKACJI (ramki TX/RX):"))
+        if (commLog.isNullOrBlank()) {
+            appendLine(L10n.tr("(brak)"))
+        } else {
+            append(commLog.trimEnd())
+            appendLine()
+        }
+    }
+
     private fun fmt1(v: Double) = String.format(Locale.US, "%.1f", v)
     private fun fmt2(v: Double) = String.format(Locale.US, "%.2f", v)
 }

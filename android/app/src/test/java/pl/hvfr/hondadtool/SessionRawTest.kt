@@ -3,6 +3,7 @@ package pl.hvfr.hondadtool
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -157,6 +158,42 @@ class SessionRawTest {
         // gear-only raw data without a live-table payload also falls back
         val gearOnly = session.copy(rawTables = listOf(raw(1000.0, 0xD1, gearPayload(0x05))))
         assertSame(session.samples, SessionRebuild.samplesFromRaw(gearOnly))
+    }
+
+    @Test
+    fun `combined session log contains data part and communication frames`() {
+        val session = SavedSession(
+            meta.copy(sampleCount = 1),
+            listOf(SampleRecord(1000.0, 1200, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0, gear = 0x06)),
+            emptyList(),
+        )
+        val comm = "[2026-12-25 17:08:52.100] [TX] 72 05 71 D1 47\n" +
+            "[2026-12-25 17:08:52.200] [RX] 02 0B 71 D1 81 00 06 00 00 00 3C"
+        val log = FullLog.buildCombined(session, "0.9.160", "2026-12-26 10:00:00", comm)
+        assertTrue(log.contains("pełny log sesji"))
+        assertTrue(log.contains("iat_c\tfuel_lh\tgear"))
+        assertTrue(log.contains("\t1200\t"))
+        assertTrue(log.contains("LOG KOMUNIKACJI (ramki TX/RX):"))
+        assertTrue(log.contains("[TX] 72 05 71 D1 47"))
+        assertTrue(log.contains("[RX] 02 0B 71 D1"))
+        // data section comes before the raw frames
+        assertTrue(log.indexOf("PRÓBKI") < log.indexOf("LOG KOMUNIKACJI"))
+    }
+
+    @Test
+    fun `combined session log without communication log shows a placeholder`() {
+        val session = SavedSession(
+            meta,
+            listOf(SampleRecord(1000.0, 1200, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0)),
+            emptyList(),
+        )
+        val log = FullLog.buildCombined(session, "0.9.160", "2026-12-26 10:00:00", null)
+        assertTrue(log.contains("LOG KOMUNIKACJI (ramki TX/RX):"))
+        assertTrue(log.substringAfter("LOG KOMUNIKACJI").contains("(brak)"))
+        assertFalse(log.contains("[TX] "))
+        // blank/whitespace-only comm log is treated the same as null
+        val blank = FullLog.buildCombined(session, "0.9.160", "2026-12-26 10:00:00", "   \n")
+        assertTrue(blank.substringAfter("LOG KOMUNIKACJI").contains("(brak)"))
     }
 
     @Test

@@ -1,10 +1,9 @@
-﻿Wersja 0.9.159-VFR1200X_test (Android — WERSJA TESTOWA):
-- Pełny zapis sesji: plik .hvfr zawiera teraz surowe payloady wszystkich tabel
-  odczytywanych w trakcie nagrywania (tabela live, 0xD1 z biegiem, rotacyjne
-  tabele diagnostyczne) w raw_tables.json — obok próbek zdekodowanych.
-- Odtwarzanie (Replay), podsumowanie jazdy i pełny log TXT przeliczają dane
-  z surowych payloadów (dekodowanie, TPS, filtr biegów); stare sesje bez
-  raw_tables działają bez zmian.
-- Pełny log TXT ma kolumnę gear.
-- Wersja zawiera nadal filtr biegów z 0.9.158 i tryb diagnostyczny VFR1200X.
-- Testy JVM: 169/169 (w tym SessionRawTest 8).
+﻿Wersja 0.9.160-VFR1200X_test (Android — WERSJA TESTOWA):
+- Historia sesji: jeden przycisk "Log sesji" — otwiera pełny log sesji zawierający
+  WSZYSTKO: metadane, zdarzenia DTC, tabelę próbek (z kolumną gear) oraz surowe
+  ramki komunikacji TX/RX tej sesji, z przyciskiem "Wyślij na serwer".
+- "Udostępnij" w wierszu sesji udostępnia teraz ten połączony log jako plik TXT;
+  surowy plik sesji .hvfr udostępnia przycisk "Plik .hvfr" w podglądzie logu.
+- Osobny przycisk "Log" (tylko log komunikacji) został usunięty; menu ⋮ →
+  "Log komunikacji" nadal pokazuje log całej aplikacji.
+- Testy JVM: 171/171.

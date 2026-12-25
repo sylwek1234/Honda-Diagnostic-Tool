@@ -19,9 +19,9 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - Wykres: przycisk **⏸ Pauza / ▶ Wznów** (kolor ciemny grafit) + **poziomy suwak przewijania** przez całą historię (obszar dotyku 40 dp, uchwyt 26 dp; tap lub przeciągnięcie, ruch suwakiem sam włącza pauzę; próbki dalej się rejestrują, wykres i parametry stoją na oglądanym momencie); bufor 3600 próbek (~9 min), okno 150 próbek (~22 s); etykieta drugiej wartości wyrównana do prawej krawędzi; wybór wartości obu osi **zapamiętywany** między uruchomieniami (od 0.9.96)
 - DTC (zakładka): odczyt (z tabeli ECM ID, przez aktywną sesję), opisy kodów na liście oraz **Udostępnij DTC** (raport tekstowy z kodami, hex i opisami)
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
-- **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
+- **Historia sesji** (menu ⋮ → „Historia sesji…"): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (od 0.9.160: pełny log sesji — dane + log komunikacji — jako TXT; wcześniej plik `.hvfr`, który od 0.9.160 udostępnia się przyciskiem „Plik .hvfr" w podglądzie logu) i **Log sesji** (od 0.9.160: jeden podgląd z WSZYSTKIM — metadane, DTC, próbki i surowe ramki TX/RX tej sesji — z przyciskiem „Wyślij na serwer"); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 169/169 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 3 `UnknownEcuTest` + 10 `GearFilterTest` + 8 `SessionRawTest`)
+- Testy JVM: 171/171 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 3 `UnknownEcuTest` + 10 `GearFilterTest` + 10 `SessionRawTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -417,6 +417,18 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  JEDEN PRZYCISK „LOG SESJI" — PEŁNY LOG Z LOGIEM KOMUNIKACJI I WYSYŁKĄ NA SERWER (0.9.160-VFR1200X_test):
+  w historii sesji zniknął osobny przycisk „Log" (podgląd logu komunikacji).
+  Teraz: **Log sesji** otwiera jeden widok z pełnym logiem sesji — dane
+  (metadane, zdarzenia DTC, tabela próbek z kolumną gear) + **surowe ramki
+  TX/RX tej sesji** (sekcja „LOG KOMUNIKACJI (ramki TX/RX)"), z przyciskiem
+  „Wyślij na serwer" (wysyła właśnie ten połączony tekst z nagłówkiem APP-ID)
+  oraz „Plik .hvfr" (udostępnienie surowego pliku sesji do importu).
+  **Udostępnij** w wierszu sesji zapisuje i udostępnia ten sam połączony log
+  jako plik TXT (`hvfr_log_<id>_<ts>.txt`). `FullLog.buildCombined()` skleja
+  obie części; dla starych sesji bez logu komunikacji sekcja pokazuje „(brak)".
+  Menu ⋮ → „Log komunikacji" nadal pokazuje log całej aplikacji (bez zmian).
+  Testy `SessionRawTest` (10); razem 171/171.
   PEŁNY SUROWY ZAPIS SESJI I PRZETWARZANIE PRZY ODTWARZANIU (0.9.159-VFR1200X_test):
   sesja .hvfr zapisuje teraz pełne surowe payloady tabel ECU odczytane w trakcie
   jazdy (tabela live, 0xD1 co 5. cykl, rotacyjne tabele 0xD0/0x60/0x70/0x20/0xD1 co

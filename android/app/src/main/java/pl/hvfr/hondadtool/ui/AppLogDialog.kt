@@ -29,10 +29,13 @@ fun AppLogDialog(
     onDismiss: () -> Unit,
     onShare: () -> Unit,
     onUploadServer: () -> Unit,
-    onClear: () -> Unit,
+    /** null = no clear action (e.g. the combined session log viewer). */
+    onClear: (() -> Unit)? = null,
     uploadStatus: String = "",
     subtitle: String = "",
     clearLabel: String = L10n.tr("Wyczyść log"),
+    /** Optional extra action, e.g. sharing the raw .hvfr file of the shown session. */
+    onShareSessionFile: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -169,14 +172,28 @@ fun AppLogDialog(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onClear) {
-                        Text(clearLabel, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                if (onClear != null || onShareSessionFile != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onShareSessionFile != null) {
+                            OutlinedButton(
+                                onClick = onShareSessionFile,
+                                shape = btnShape,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            ) {
+                                Text(L10n.tr("Plik .hvfr"), fontSize = 12.sp)
+                            }
+                        }
+                        if (onClear != null) {
+                            TextButton(onClick = onClear) {
+                                Text(clearLabel, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }

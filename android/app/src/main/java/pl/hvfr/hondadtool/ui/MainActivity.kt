@@ -379,6 +379,9 @@ fun App() {
     // communication log target: null = whole app, otherwise the shown session id
     var appLogSessionId by remember { mutableStateOf<Long?>(null) }
     var appLogContext by remember { mutableStateOf("") }
+    // true = the viewer shows the COMBINED session log (data + comm frames);
+    // false = the classic communication log / whole app log viewer
+    var appLogIsSessionFullLog by remember { mutableStateOf(false) }
     // most recent live session id ("last session" log even before the save finishes)
     var lastLiveSessionId by remember { mutableStateOf<Long?>(null) }
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
@@ -1048,6 +1051,7 @@ fun App() {
             }
             val (id, meta, text) = data
             appLogSessionId = id
+            appLogIsSessionFullLog = false
             appLogContext = when {
                 id == null -> L10n.tr("cała aplikacja — brak sesji")
                 replayId == id -> L10n.tr("sesja z historii #") + id
@@ -1062,6 +1066,78 @@ fun App() {
             }
             appLogUploadStatus = ""
             showAppLog = true
+        }
+    }
+
+    /**
+     * Opens the COMBINED session log (metadata + DTC + samples + raw TX/RX frames)
+     * for the history "Log sesji" button — with upload to the server in the viewer.
+     */
+    fun openSessionLog(id: Long) {
+        scope.launch {
+            val data = withContext(Dispatchers.IO) {
+                val s = runCatching { sessionStore.load(id) }.getOrNull()
+                val comm = runCatching { AppLogger.getSessionLog(id) }.getOrNull()
+                if (s == null) null else {
+                    val text = FullLog.buildCombined(
+                        SessionRebuild.rebuild(s), BuildConfig.VERSION_NAME, nowStamp(), comm,
+                    )
+                    s to text
+                }
+            }
+            if (data == null) {
+                historyMsg = L10n.histLoadFail(id)
+                return@launch
+            }
+            val (s, text) = data
+            appLogSessionId = id
+            appLogIsSessionFullLog = true
+            appLogContext = L10n.fullLogShareTitle(id) +
+                " · ${s.meta.started} → ${s.meta.ended ?: L10n.tr("w toku")}"
+            appLogText = text
+            appLogUploadStatus = ""
+            showAppLog = true
+        }
+    }
+
+    /** Builds and shares the combined session log (data + communication) as a TXT file. */
+    fun shareSessionLogLoaded(session: SavedSession) {
+        val stamp = System.currentTimeMillis()
+        scope.launch {
+            val file = runCatching {
+                withContext(Dispatchers.IO) {
+                    val comm = runCatching { AppLogger.getSessionLog(session.meta.id) }.getOrNull()
+                    val content = FullLog.buildCombined(
+                        SessionRebuild.rebuild(session), BuildConfig.VERSION_NAME, nowStamp(), comm,
+                    )
+                    Sharing.writeShareFile(ctx, "hvfr_log_${session.meta.id}_$stamp.txt", content)
+                }
+            }.getOrNull()
+            if (file == null) {
+                historyMsg = L10n.tr("Nie udało się utworzyć pełnego logu.")
+                return@launch
+            }
+            runCatching {
+                Sharing.shareFile(
+                    ctx, file, "text/plain",
+                    L10n.fullLogShareTitle(session.meta.id),
+                    L10n.fullLogShareText(session.meta.id),
+                )
+            }.onFailure { status = L10n.tr("Nie udało się udostępnić logu: ") + (it.message?.take(80) ?: "") }
+        }
+    }
+
+    /** Loads the session, then shares its combined log. */
+    fun shareSessionLog(id: Long) {
+        scope.launch {
+            val s = withContext(Dispatchers.IO) {
+                runCatching { sessionStore.load(id) }.getOrNull()
+            }
+            if (s == null) {
+                historyMsg = L10n.histLoadFail(id)
+                return@launch
+            }
+            shareSessionLogLoaded(s)
         }
     }
 
@@ -1201,26 +1277,7 @@ fun App() {
     }
 
     fun shareFullLog(session: SavedSession) {
-        val stamp = System.currentTimeMillis()
-        scope.launch {
-            val file = runCatching {
-                withContext(Dispatchers.IO) {
-                    val content = FullLog.build(SessionRebuild.rebuild(session), BuildConfig.VERSION_NAME, nowStamp())
-                    Sharing.writeShareFile(ctx, "hvfr_log_${session.meta.id}_$stamp.txt", content)
-                }
-            }.getOrNull()
-            if (file == null) {
-                historyMsg = L10n.tr("Nie udało się utworzyć pełnego logu.")
-                return@launch
-            }
-            runCatching {
-                Sharing.shareFile(
-                    ctx, file, "text/plain",
-                    L10n.fullLogShareTitle(session.meta.id),
-                    L10n.fullLogShareText(session.meta.id),
-                )
-            }.onFailure { status = L10n.tr("Nie udało się udostępnić logu: ") + (it.message?.take(80) ?: "") }
-        }
+        shareSessionLogLoaded(session)
     }
 
     fun shareSavedSession(id: Long) {
@@ -2164,24 +2221,12 @@ fun App() {
                 }
             },
             onSummary = { id -> openSummary(id) },
-            onShareSession = { id -> shareSavedSession(id) },
-            onShareFullLog = { id ->
-                scope.launch {
-                    val s = withContext(Dispatchers.IO) {
-                        runCatching { sessionStore.load(id) }.getOrNull()
-                    }
-                    if (s == null) {
-                        historyMsg = L10n.histLoadFail(id)
-                    } else {
-                        shareFullLog(s)
-                    }
-                }
+            onShareLog = { id -> shareSessionLog(id) },
+            onOpenSessionLog = { id ->
+                showHistory = false
+                openSessionLog(id)
             },
             onDelete = { id -> deleteSession(id) },
-            onOpenCommLog = { id ->
-                showHistory = false
-                openCommLog(id)
-            },
         )
     }
 
@@ -2503,29 +2548,57 @@ fun App() {
     // -- app diagnostic log dialog ------------------------------------------
     if (showAppLog) {
         val sid = appLogSessionId
-        val sessionFile = sid?.let { AppLogger.sessionLogFile(it) }
+        val fullLogMode = appLogIsSessionFullLog
+        val sessionFile = if (!fullLogMode) sid?.let { AppLogger.sessionLogFile(it) } else null
         AppLogDialog(
             logText = appLogText,
             subtitle = appLogContext,
             clearLabel = if (sid != null) L10n.tr("Wyczyść log sesji") else L10n.tr("Wyczyść log"),
             onDismiss = { showAppLog = false },
             onShare = {
-                val f = sessionFile ?: AppLogger.getLogFile()
-                if (f != null && f.isFile) {
-                    Sharing.shareFile(
-                        ctx = ctx,
-                        file = f,
-                        mime = "text/plain",
-                        title = if (sid != null) L10n.tr("Log komunikacji — sesja #") + sid
-                                else L10n.tr("Log komunikacji aplikacji"),
-                        text = "Log komunikacji (USB / K-Line) Honda Diagnostic Tool",
-                    )
+                if (fullLogMode) {
+                    // the combined log the user is looking at, as a TXT file
+                    val id0 = sid ?: 0L
+                    scope.launch {
+                        val file = runCatching {
+                            withContext(Dispatchers.IO) {
+                                Sharing.writeShareFile(
+                                    ctx,
+                                    "hvfr_log_${id0}_${System.currentTimeMillis()}.txt",
+                                    appLogText,
+                                )
+                            }
+                        }.getOrNull()
+                        if (file == null) {
+                            status = L10n.tr("Nie udało się utworzyć pełnego logu.")
+                        } else {
+                            runCatching {
+                                Sharing.shareFile(
+                                    ctx, file, "text/plain",
+                                    L10n.fullLogShareTitle(id0),
+                                    L10n.fullLogShareText(id0),
+                                )
+                            }
+                        }
+                    }
                 } else {
-                    Sharing.shareText(
-                        ctx,
-                        if (sid != null) L10n.tr("Log komunikacji — sesja #") + sid else "Log komunikacji",
-                        appLogText,
-                    )
+                    val f = sessionFile ?: AppLogger.getLogFile()
+                    if (f != null && f.isFile) {
+                        Sharing.shareFile(
+                            ctx = ctx,
+                            file = f,
+                            mime = "text/plain",
+                            title = if (sid != null) L10n.tr("Log komunikacji — sesja #") + sid
+                                    else L10n.tr("Log komunikacji aplikacji"),
+                            text = "Log komunikacji (USB / K-Line) Honda Diagnostic Tool",
+                        )
+                    } else {
+                        Sharing.shareText(
+                            ctx,
+                            if (sid != null) L10n.tr("Log komunikacji — sesja #") + sid else "Log komunikacji",
+                            appLogText,
+                        )
+                    }
                 }
             },
             onUploadServer = {
@@ -2537,7 +2610,8 @@ fun App() {
                     if (sid == null) appLogText = AppLogger.getRecentLog()
                 }
             },
-            onClear = {
+            // the combined log view has nothing to clear (the 🗑 deletes the session)
+            onClear = if (fullLogMode) null else ({
                 if (sid != null) {
                     AppLogger.clearSessionLog(sid)
                     appLogText = L10n.tr("(brak wpisów w logu)")
@@ -2546,7 +2620,8 @@ fun App() {
                     appLogText = AppLogger.getRecentLog()
                 }
                 appLogUploadStatus = ""
-            },
+            }),
+            onShareSessionFile = if (fullLogMode && sid != null) ({ shareSavedSession(sid) }) else null,
             uploadStatus = appLogUploadStatus,
         )
     }

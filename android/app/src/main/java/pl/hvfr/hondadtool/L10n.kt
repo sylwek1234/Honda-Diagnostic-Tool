@@ -458,6 +458,9 @@ object L10n {
         "(brak wpisu logu komunikacji dla tej sesji)" to
             "(no communication log entries for this session)",
         "Log komunikacji — sesja #" to "Communication log — session #",
+        // combined session log (data + communication frames)
+        "LOG KOMUNIKACJI (ramki TX/RX):" to "COMMUNICATION LOG (TX/RX frames):",
+        "Plik .hvfr" to ".hvfr file",
         // ROM / Flash tab
         "Kopia ROM, zapis Flash i Recovery" to "ROM backup, flash write and recovery",
         "Akumulator" to "Battery",

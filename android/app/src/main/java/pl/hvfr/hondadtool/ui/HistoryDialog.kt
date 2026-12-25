@@ -37,9 +37,10 @@ fun HistoryDialog(
     onImport: () -> Unit,
     onReplay: (Long) -> Unit,
     onSummary: (Long) -> Unit,
-    onShareSession: (Long) -> Unit,
-    onOpenCommLog: (Long) -> Unit,
-    onShareFullLog: (Long) -> Unit,
+    /** Shares the COMBINED session log (data + communication) as a TXT file. */
+    onShareLog: (Long) -> Unit,
+    /** Opens the combined session log viewer (with upload to the server). */
+    onOpenSessionLog: (Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val btnShape = RoundedCornerShape(6.dp)
@@ -159,9 +160,8 @@ fun HistoryDialog(
                                 btnShape = btnShape,
                                 onReplay = { onReplay(s.id) },
                                 onSummary = { onSummary(s.id) },
-                                onShareSession = { onShareSession(s.id) },
-                                onOpenCommLog = { onOpenCommLog(s.id) },
-                                onShareFullLog = { onShareFullLog(s.id) },
+                                onShareLog = { onShareLog(s.id) },
+                                onOpenSessionLog = { onOpenSessionLog(s.id) },
                                 onDelete = { pendingDelete = s },
                             )
                         }
@@ -210,9 +210,8 @@ private fun SessionRow(
     btnShape: RoundedCornerShape,
     onReplay: () -> Unit,
     onSummary: () -> Unit,
-    onShareSession: () -> Unit,
-    onOpenCommLog: () -> Unit,
-    onShareFullLog: () -> Unit,
+    onShareLog: () -> Unit,
+    onOpenSessionLog: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Column(
@@ -284,7 +283,7 @@ private fun SessionRow(
                     contentColor = Color.White,
                 ),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.weight(1.2f).height(34.dp),
+                modifier = Modifier.weight(1.3f).height(34.dp),
             ) {
                 Text(L10n.tr("▶ Odtwórz"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
@@ -294,19 +293,9 @@ private fun SessionRow(
                 onClick = onSummary,
                 shape = btnShape,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                modifier = Modifier.weight(1.5f).height(34.dp),
+                modifier = Modifier.weight(1.7f).height(34.dp),
             ) {
                 Text(L10n.tr("Podsumowanie"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-
-            // Communication log captured for this exact session
-            OutlinedButton(
-                onClick = onOpenCommLog,
-                shape = btnShape,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                modifier = Modifier.weight(0.7f).height(34.dp),
-            ) {
-                Text(L10n.tr("Log"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
 
             OutlinedButton(
@@ -320,13 +309,13 @@ private fun SessionRow(
             }
         }
 
-        // Line 4: Export actions (session file / full text log)
+        // Line 4: the ONE session log — shared via Udostępnij, viewed via Log sesji
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             OutlinedButton(
-                onClick = onShareSession,
+                onClick = onShareLog,
                 shape = btnShape,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(34.dp),
@@ -335,7 +324,7 @@ private fun SessionRow(
             }
 
             OutlinedButton(
-                onClick = onShareFullLog,
+                onClick = onOpenSessionLog,
                 shape = btnShape,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(34.dp),
