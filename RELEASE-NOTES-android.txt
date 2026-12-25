@@ -1,8 +1,4 @@
-﻿Wersja 0.9.154 (Android — WERSJA TESTOWA):
-- Skaner tabel zapisuje raport trwale: automatycznie do plików
-  scan_DATA_GODZINA.json i .txt (wewnątrz aplikacji, zostaje 20
-  najnowszych) oraz ostatni raport jest przywracany po restarcie
-  aplikacji — Udostępnij/Wyślij na serwer działają dalej.
-- Podsumowanie skanu wyjaśnia: „puste = tabela nie istnieje w ECU”
-  (norma — ECU odpowiada tylko na istniejące tabele).
+﻿Wersja 0.9.155 (Android — WERSJA TESTOWA):
+- W kokpicie luz „N” wyświetla się na zielono (z poświatą), jak kontrolka
+  N w Hondzie; biegi 1-6 pozostają cyan.
 - Testy JVM: 148/148.

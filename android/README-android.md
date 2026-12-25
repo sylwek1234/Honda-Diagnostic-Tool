@@ -417,6 +417,10 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  BIEG N NA ZIELENONO W KOKPICIE (0.9.155): na „Cyfrowym" litera luzu „N"
+  świeci się na zielono (0xFF30D158, z zieloną poświatą — jak kontrolka N
+  w Hondzie); biegi 1-6 pozostają cyan. Zmiana wyłącznie UI (bez nowych
+  testów; 148/148).
   SKANER TABEL — RAPORT TRWALE ZAPISANY (0.9.154): skan zawsze zapisuje
   raport: (1) automatycznie do plików `filesDir/scans/scan_YYYYMMDD_HHMMSS
   .json` i `.txt` (zostaje 20 najnowszych skanów), (2) ostatni raport,

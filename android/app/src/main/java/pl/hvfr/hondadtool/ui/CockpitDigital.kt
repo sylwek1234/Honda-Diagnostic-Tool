@@ -85,6 +85,7 @@ internal val CYAN = Color(GaugeColors.ARGB_CYAN)
 private val YELLOW = Color(GaugeColors.ARGB_YELLOW)
 private val RED = Color(GaugeColors.ARGB_RED)
 private val DARK_RED = Color(GaugeColors.ARGB_DARK_RED)
+private val GREEN = Color(0xFF30D158)   // neutral "N" (like a Honda dash)
 private val BAR_TRACK = Color(0xFF1B1F27)
 private val BAR_Y = 68f
 private val BAR_X0 = 60f
@@ -433,12 +434,15 @@ private fun DrawScope.drawDashboard(
         CornerRadius(22f * s, 22f * s), style = Stroke(width = 3f * s),
     )
     drawAt(L10n.tr("BIEG"), 760f, 160f, 0.5f, style(15f, 8f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 3f))
+    // neutral "N" glows green (like a real Honda dash), gears stay cyan
+    val gearLabel = GearPos.label(sample?.gear) ?: "—"
+    val gearColor = if (gearLabel == "N") GREEN else CYAN
     drawAt(
-        GearPos.label(sample?.gear) ?: "—",
+        gearLabel,
         760f, 258f, 0.5f,
         style(
-            108f, 30f, FontWeight.Black, CYAN,
-            shadow = Shadow(CYAN, Offset.Zero, blurRadius = 5f * s),
+            108f, 30f, FontWeight.Black, gearColor,
+            shadow = Shadow(gearColor, Offset.Zero, blurRadius = 5f * s),
         ),
     )
 
