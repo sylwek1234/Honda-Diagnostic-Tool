@@ -417,6 +417,26 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  WSKAŹNIK BIEGU — FILTR STANÓW PRZEJŚCIOWYCH (0.9.158-VFR1200X_test):
+  logi diagnostyczne 0.9.156 z 25.12 (21:16 i 17:08, silnik OFF, próby zmian
+  biegów) pokazały, że ECU w tabeli 0xD1 zwraca w trakcie zmiany biegu
+  chwilowe kody czujnika pozycji bębenka: `0x06` (kod 3. biegu) przy zmianie
+  1→2 (na ekranie skok „1 → 3 → 2"), `0x04` (6.) przy 3→4, `0x01` przy 4→5,
+  `0x00` (wszystkie styki rozwarte) dający „—" zamiast biegu, a przy
+  szybkim przekładaniu dół/góra także jednokrotkowe mignięcia sąsiednich
+  biegów. Fizyczna kolejność bębenka to 1–N–2–3–4–5–6. Nowy
+  `GearPos.GearFilter` (czysty Kotlin, testowalny): `0x00`/nieznane bajty
+  są ignorowane (ostatni bieg zostaje na ekranie — koniec z „—" w trakcie
+  jazdy), zmiana sąsiednia (lub 1↔2 bez N, bo N jest zbyt krótki do
+  próbkowania) akceptowana od razu, a skok o 2+ pozycje jest odrzucany
+  jako przejściowy — akceptowany dopiero po 2,5 s stabilnego odczytu
+  (`JUMP_HOLD_MS`), po czym wskaźnik dochodzi do niego o jeden bieg na
+  odczyt (nigdy nie przeskakuje). Filtr działa w pętli live
+  (`MainActivity`: `GearPos.GearFilter()` na bajcie[2] z 0xD1); `[GEAR]` w
+  logu ma teraz też surowy bajt `rawGear=` (diagnostyka). Symulacja na
+  obu logach: zero niedozwolonych skoków na ekranie (w surowych odczytach
+  było 23 i 27 przejść ze skokiem o 2+ pozycje lub przez `0x00`). Testy
+  `GearFilterTest` (10); razem 161/161.
   VFR1200X — POŁĄCZENIE W TRYBIE DIAGNOSTYCZNYM (0.9.157-VFR1200X_test):
   gdy po wake/init żadna znana tabela live VFR800F (0x10/0x11/0x13/0x17)
   nie odpowie poprawnym rozmiarem (np. VFR1200X Crosstourer — logi

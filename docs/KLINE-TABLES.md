@@ -146,6 +146,15 @@ Formaty liczbowe: `u16` = big-endian 16 bit; wartości „raw” wymagają przel
 | 5 bieg | 1934 | 02 |
 | 6 bieg | 1697 | 04 |
 
+**Stany przejściowe czujnika (2026-12-25, silnik OFF, zmiany biegów):** gdy
+bębenek zatrzyma się między zapadkami (bieg nie wszedł), bajt[2] potrafi
+zwrócić kod **innego** biegu — np. `0x06` („3") przy zmianie 1→2 dawał na
+ekranie skok 1 → 3 → 2 — albo `0x00` (wszystkie styki rozwarte, na ekranie
+„—"). Fizyczna kolejność bębenka: 1–N–2–3–4–5–6. Aplikacja filtruje odczyty
+w `GearPos.GearFilter`: `0x00` jest ignorowane (zostaje ostatni bieg),
+sąsiednia pozycja (także 1↔2) akceptowana od razu, a skok o 2+ pozycje
+tylko po 2,5 s stabilności i dochodzi do niego krok po kroku.
+
 ---
 
 ## 7. Tabela 0x00 — identyfikacja ECU (10 B) ✅

@@ -1,11 +1,10 @@
-﻿Wersja 0.9.157-VFR1200X_test (Android — WERSJA TESTOWA):
-- Test pod VFR1200X (Crosstourer): gdy po wake/init żadna znana tabela live
-  VFR800F (0x10/0x11/0x13/0x17) nie odpowie, aplikacja nie przerywa już
-  połączenia — zostaje w trybie diagnostycznym (status: brak znanej tabeli
-  live; otwórz Skaner tabel).
-- Skaner tabel 0x00-0xFF działa teraz na VFR1200X: pełny skan pokaże, które
-  tabele odpowiadają (kandydaci z dokumentacji: 0x00, 0x16, 0x21, 0xD0,
-  0xD1), a raport można udostępnić lub wysłać na serwer.
-- Żywy podgląd na nieznanym ECU nie jest dekodowany — łącze jest
-  podtrzymywane odczytem 0x00, bez zapisywania próbek.
-- Testy JVM: 151/151.
+﻿Wersja 0.9.158-VFR1200X_test (Android — WERSJA TESTOWA):
+- Wskaźnik biegu nie przeskakuje już o 2 biegi (np. 1 → 3 → 2) i nie pokazuje
+  „—" w trakcie zmiany biegu: chwilowe kody czujnika z tabeli 0xD1 (0x06 przy
+  zmianie 1→2, 0x00 przy rozwartych stykach) są odrzucane przez nowy
+  GearPos.GearFilter. 0x00 jest ignorowane (zostaje ostatni bieg), zmiana
+  sąsiednia akceptowana od razu, a skok o 2+ pozycje dopiero po 2,5 s
+  stabilnego odczytu i wskaźnik dochodzi do niego o jeden bieg na odczyt.
+- Log [GEAR] zawiera teraz też surowy bajt czujnika (rawGear=...).
+- Wersja zawiera nadal tryb diagnostyczny dla VFR1200X (Skaner tabel 0x00-0xFF).
+- Testy JVM: 161/161 (w tym GearFilterTest 10).

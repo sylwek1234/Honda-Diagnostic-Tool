@@ -577,6 +577,9 @@ fun App() {
                     var lastOkMs = System.currentTimeMillis()
                     var cycle = 0
                     var gearUpdate: Int? = null
+                    var gearRaw: Int? = null
+                    // rejects transient sensor codes between detents (no 1->3->2 jumps, no dash)
+                    val gearFilter = GearPos.GearFilter()
                     var rawLine: String? = null
                     // rotation of not-yet-fully-decoded tables: recorded to the
                     // app log every 30th cycle so new fields (fuel level...)
@@ -598,7 +601,14 @@ fun App() {
                                     // (byte[2] = drum position; mapping in GearPos)
                                     if (cycle % 5 == 0) {
                                         val gp = ecu.readGearPayload()
-                                        if (gp != null) gearUpdate = gp[2].toInt() and 0xFF
+                                        if (gp != null) {
+                                            val raw = gp[2].toInt() and 0xFF
+                                            gearRaw = raw
+                                            gearUpdate = gearFilter.offer(
+                                                raw,
+                                                System.nanoTime() / 1_000_000L,
+                                            )
+                                        }
                                     }
                                     // raw payload of one rotating unknown table
                                     if (cycle % 30 == 0) {
@@ -650,7 +660,8 @@ fun App() {
                                         // ride-log validation: gear byte vs rpm/speed
                                         AppLogger.log(
                                             "GEAR",
-                                            "rpm=${s.rpm} speed=${s.speed} gearByte=${liveGear ?: "-"}",
+                                            "rpm=${s.rpm} speed=${s.speed} gearByte=${liveGear ?: "-"} " +
+                                                "rawGear=${gearRaw?.let { "%02X".format(it) } ?: "-"}",
                                         )
                                     }
                                     if (saveSessions && rec != null && recorder === rec) {
