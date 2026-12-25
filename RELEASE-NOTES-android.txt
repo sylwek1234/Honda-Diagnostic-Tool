@@ -1,9 +1,9 @@
-﻿Wersja 0.9.160-VFR1200X_test (Android — WERSJA TESTOWA):
-- Historia sesji: jeden przycisk "Log sesji" — otwiera pełny log sesji zawierający
-  WSZYSTKO: metadane, zdarzenia DTC, tabelę próbek (z kolumną gear) oraz surowe
-  ramki komunikacji TX/RX tej sesji, z przyciskiem "Wyślij na serwer".
-- "Udostępnij" w wierszu sesji udostępnia teraz ten połączony log jako plik TXT;
-  surowy plik sesji .hvfr udostępnia przycisk "Plik .hvfr" w podglądzie logu.
-- Osobny przycisk "Log" (tylko log komunikacji) został usunięty; menu ⋮ →
-  "Log komunikacji" nadal pokazuje log całej aplikacji.
-- Testy JVM: 171/171.
+﻿Wersja 0.9.161-VFR1200X_test (Android — WERSJA TESTOWA):
+- Odtwarzanie starych sesji (nagranych przed 0.9.158) nie pokazuje już skoków
+  biegów typu 1 -> 3 -> 2 ani "-": zapisane surowe bajty biegu (0xD1) są teraz
+  przepuszczane przez ten sam filtr co na żywo. Sesje z 0.9.158+ przechodzą
+  bez zmian, pliki z Windows (bez biegu) są nietknięte.
+- Zawiera nadal: pełny "Log sesji" z logiem komunikacji i wysyłką na serwer
+  (0.9.160), surowy zapis sesji (0.9.159), filtr biegów (0.9.158) i tryb
+  diagnostyczny VFR1200X.
+- Testy JVM: 173/173.

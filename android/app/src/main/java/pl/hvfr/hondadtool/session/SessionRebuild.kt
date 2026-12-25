@@ -15,7 +15,10 @@ import kotlin.math.roundToLong
  * (and old sessions are re-processed too).
  *
  * Sessions without raw payloads (old Android recordings, Windows .hvfr files)
- * keep their saved decoded samples unchanged.
+ * keep their saved decoded samples, but the saved gear bytes are still run
+ * through the gear filter — sessions recorded BEFORE the filter existed
+ * (0.9.157 and earlier) carry raw transient 0xD1 bytes that would otherwise
+ * replay the very 1 -> 3 -> 2 jumps the live view no longer shows.
  *
  * Pure JVM — unit-tested in SessionRawTest.
  */
@@ -23,7 +26,33 @@ object SessionRebuild {
     /** Returns a copy of [session] with samples rebuilt from raw payloads when available. */
     fun rebuild(session: SavedSession): SavedSession {
         val samples = samplesFromRaw(session)
-        return if (samples === session.samples) session else session.copy(samples = samples)
+        if (samples !== session.samples) return session.copy(samples = samples)
+        // Legacy fallback: filter the gear bytes already stored in the samples.
+        val filtered = filterSavedGear(session.samples)
+        return if (filtered === session.samples) session else session.copy(samples = filtered)
+    }
+
+    /**
+     * Runs the gear bytes stored in the samples through [GearPos.GearFilter]
+     * (legacy recordings saved the RAW byte[2] of 0xD1). Sequences that were
+     * already filtered when recorded are stable under re-filtering, so
+     * 0.9.158+ sessions come through unchanged.
+     */
+    private fun filterSavedGear(samples: List<SampleRecord>): List<SampleRecord> {
+        if (samples.none { it.gear != null }) return samples
+        val filter = GearPos.GearFilter()
+        var current: Int? = null
+        var changed = false
+        val out = samples.map { s ->
+            s.gear?.let { current = filter.offer(it, (s.ts * 1000.0).roundToLong()) }
+            if (current != s.gear) {
+                changed = true
+                s.copy(gear = current)
+            } else {
+                s
+            }
+        }
+        return if (changed) out else samples
     }
 
     fun samplesFromRaw(session: SavedSession): List<SampleRecord> {

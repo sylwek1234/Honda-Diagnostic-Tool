@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…"): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (od 0.9.160: pełny log sesji — dane + log komunikacji — jako TXT; wcześniej plik `.hvfr`, który od 0.9.160 udostępnia się przyciskiem „Plik .hvfr" w podglądzie logu) i **Log sesji** (od 0.9.160: jeden podgląd z WSZYSTKIM — metadane, DTC, próbki i surowe ramki TX/RX tej sesji — z przyciskiem „Wyślij na serwer"); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 171/171 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 3 `UnknownEcuTest` + 10 `GearFilterTest` + 10 `SessionRawTest`)
+- Testy JVM: 173/173 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 3 `UnknownEcuTest` + 10 `GearFilterTest` + 12 `SessionRawTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -417,6 +417,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  FILTR BIEGÓW TEŻ PRZY ODTWARZANIU STARYCH SESJI (0.9.161-VFR1200X_test):
+  sesje nagrane przed filtrem (0.9.157 i starsze) mają w próbkach SUROWY bajt
+  0xD1 — odtwarzanie pokazywało więc wciąż „1 → 3 → 2" i „—". Teraz
+  `SessionRebuild` przepuszcza zapisane bajty biegu przez `GearFilter` także
+  w ścieżce legacy (brak raw_tables); sekwencje już przefiltrowane (0.9.158+)
+  przechodzą bez zmian, sesje Windows (bez gear) są nietknięte. Symulacja na
+  sesji 21:16 z 25.12 (1348 próbek): 0 niedozwolonych przejść (wcześniej
+  m.in. 1 → 3 → 2 przy zmianie 1→2). Testy `SessionRawTest` (12); razem
+  173/173.
   JEDEN PRZYCISK „LOG SESJI" — PEŁNY LOG Z LOGIEM KOMUNIKACJI I WYSYŁKĄ NA SERWER (0.9.160-VFR1200X_test):
   w historii sesji zniknął osobny przycisk „Log" (podgląd logu komunikacji).
   Teraz: **Log sesji** otwiera jeden widok z pełnym logiem sesji — dane

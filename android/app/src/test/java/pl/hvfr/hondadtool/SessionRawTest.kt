@@ -148,6 +148,42 @@ class SessionRawTest {
     }
 
     @Test
+    fun `legacy session raw gear bytes are filtered during replay rebuild`() {
+        // recorded on 0.9.156: gear = RAW byte[2] of 0xD1; D1 was read every
+        // 5th live cycle (~0.75 s) and the value was carried between reads.
+        // Sequence: (no gear yet), 1st, bogus 0x06 ("3") for < 2.5 s, 2nd.
+        var ts = 1000.0
+        val samples = mutableListOf<SampleRecord>()
+        val rawGear = listOf<Int?>(
+            null, null, null, null, null,
+            0x01, 0x01, 0x01, 0x01, 0x01,
+            0x06, 0x06, 0x06, 0x06, 0x06,
+            0x03, 0x03, 0x03, 0x03, 0x03,
+        )
+        for (g in rawGear) {
+            samples.add(SampleRecord(ts, 2000, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0, gear = g))
+            ts += 0.15
+        }
+        val session = SavedSession(meta.copy(sampleCount = samples.size), samples.toList(), emptyList())
+        val rebuilt = SessionRebuild.rebuild(session)
+        val gears = rebuilt.samples.map { it.gear }
+        assertTrue(gears.none { it == 0x06 })          // the bogus "3" never shows
+        assertEquals(0x01, gears[9])                    // 1st until the shift
+        assertEquals(0x03, gears[15])                   // 2nd accepted directly (1<->2)
+        assertNull(rebuilt.samples.first().gear)        // before the first D1 read
+    }
+
+    @Test
+    fun `legacy rebuild leaves sessions without gear values untouched`() {
+        val samples = listOf(
+            SampleRecord(1000.0, 1200, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0),
+            SampleRecord(1000.2, 1400, 81.0, 0.0, 320, 13.9, 0, 2.5, 11.0),
+        )
+        val session = SavedSession(meta.copy(sampleCount = 2), samples, emptyList())
+        assertSame(session, SessionRebuild.rebuild(session))
+    }
+
+    @Test
     fun `session without raw payloads keeps saved samples untouched`() {
         val samples = listOf(
             SampleRecord(1000.0, 1200, 80.0, 10.0, 300, 13.8, 12, 2.0, 10.0, gear = 0x03),
