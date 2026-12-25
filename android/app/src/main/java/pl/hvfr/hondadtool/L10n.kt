@@ -685,6 +685,7 @@ object L10n {
         "Skanowanie zakończone" to "Scan finished",
         "Skan przerwany (rozłączono)." to "Scan aborted (disconnected).",
         "Odpowiada: " to "Responding: ",
+        "puste = tabela nie istnieje w ECU" to "empty = the table does not exist in the ECU",
         "Połącz z ECU, aby skanować tabele." to "Connect to the ECU to scan tables.",
         "Udostępnij JSON" to "Share JSON",
         "Udostępnij TXT" to "Share TXT",

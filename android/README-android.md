@@ -417,6 +417,17 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  SKANER TABEL — RAPORT TRWALE ZAPISANY (0.9.154): skan zawsze zapisuje
+  raport: (1) automatycznie do plików `filesDir/scans/scan_YYYYMMDD_HHMMSS
+  .json` i `.txt` (zostaje 20 najnowszych skanów), (2) ostatni raport,
+  etykieta i podsumowanie trafiają do preferencji i są **przywracane po
+  restarcie aplikacji** (Udostępnij/Wyślij na serwer działają dalej).
+  Podsumowanie skanu dodaje wyjaśnienie „puste = tabela nie istnieje
+  w ECU" (249 pustych z 256 to norma — ECU odpowiada tylko na istniejące
+  tabele; w zebranych skanach odpowiadały 0x00, 0x10, 0x20, 0x60, 0x70,
+  0xD0, 0xD1 i wartości różniły się między skanami). Nowe klucze PL/EN
+  „puste = tabela nie istnieje w ECU" (`L10n.EN`, `i18n.STRINGS`
+  `scanner.empty_hint`). Zmiana logiki zapisu (bez nowych testów; 148/148).
   PODSUMOWANIE JAZDY — PION/POZIOM + POPRAWKI (0.9.153): **opóźnienie
   maksymalne pokazywane z minusem** (wartość = min przyspieszeń, np.
   „-3.42 m/s²"); nagłówek kafla spalania skrócony do jednej linii

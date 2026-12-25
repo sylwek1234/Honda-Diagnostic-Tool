@@ -349,15 +349,17 @@ fun App() {
     var liveCells by remember {
         mutableStateOf(LiveCells.enabled(prefs.getStringSet("live_cells", null) ?: LiveCells.DEFAULT).toSet())
     }
-    // table scanner (0x00-0xFF): progress, live report text, share payloads
+    // table scanner (0x00-0xFF): progress, live report text, share payloads.
+    // The last report is persisted (prefs + filesDir/scans/*.json|.txt), so a
+    // restart does not throw it away — restored values keep Share/Upload alive.
     var scanActive by remember { mutableStateOf(false) }
-    var scanProgress by remember { mutableStateOf(0) }
-    var scanText by remember { mutableStateOf("") }
-    var scanSummary by remember { mutableStateOf("") }
-    var scanJson by remember { mutableStateOf("") }
+    var scanProgress by remember { mutableStateOf(prefs.getInt("last_scan_progress", 0)) }
+    var scanText by remember { mutableStateOf(prefs.getString("last_scan_txt", "") ?: "") }
+    var scanSummary by remember { mutableStateOf(prefs.getString("last_scan_summary", "") ?: "") }
+    var scanJson by remember { mutableStateOf(prefs.getString("last_scan_json", "") ?: "") }
     var scanJob by remember { mutableStateOf<Job?>(null) }
     // scan label (e.g. "N", "1", "paliwo pełny") + server upload state
-    var scanLabel by remember { mutableStateOf("") }
+    var scanLabel by remember { mutableStateOf(prefs.getString("last_scan_label", "") ?: "") }
     var scanUploading by remember { mutableStateOf(false) }
     var scanUploadMsg by remember { mutableStateOf("") }
     // smoothed speed readout for the cockpit dashboard (calms 61/62/61 jitter)
@@ -826,12 +828,35 @@ fun App() {
                 scanText = TableScan.txt(results)
                 scanJson = TableScan.json(results)
                 if (sessionToken == token) {
-                    scanSummary = L10n.tr("Odpowiada: ") + "$n/256"
+                    scanSummary = L10n.tr("Odpowiada: ") + "$n/256" + " — " + L10n.tr("puste = tabela nie istnieje w ECU")
                     status = L10n.tr("Skanowanie zakończone")
                 } else {
                     scanSummary = L10n.tr("Skan przerwany (rozłączono).")
                 }
                 AppLogger.log("SCAN", "=== KONIEC skanu: $n/256 tabel odpowiada ===")
+                // persist the report so a restart (or a later comparison)
+                // cannot throw it away: prefs keep the last report, and
+                // filesDir/scans/ keeps timestamped JSON + TXT copies
+                runCatching {
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                        .format(java.util.Date())
+                    val dir = java.io.File(ctx.filesDir, "scans").apply { mkdirs() }
+                    java.io.File(dir, "scan_$stamp.json").writeText(scanJson)
+                    java.io.File(dir, "scan_$stamp.txt").writeText(scanText)
+                    // keep only the newest 20 scans (40 files)
+                    dir.listFiles()
+                        ?.sortedByDescending { it.name }
+                        ?.drop(40)
+                        ?.forEach { it.delete() }
+                    prefs.edit()
+                        .putString("last_scan_txt", scanText)
+                        .putString("last_scan_json", scanJson)
+                        .putString("last_scan_summary", scanSummary)
+                        .putString("last_scan_label", scanLabel)
+                        .putInt("last_scan_progress", TableScan.LAST_TID + 1)
+                        .apply()
+                    AppLogger.log("SCAN", "Raport zapisany: filesDir/scans/scan_$stamp.{json,txt}")
+                }
             }
         }
     }

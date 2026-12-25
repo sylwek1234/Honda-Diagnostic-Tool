@@ -493,6 +493,7 @@ STRINGS: dict[str, dict[str, str]] = {
     # -- scanner tab --------------------------------------------------------
     "scanner.btn": {"pl": "Skanuj tabele 0x00–0xFF", "en": "Scan tables 0x00–0xFF"},
     "scanner.box_title": {"pl": "Skaner", "en": "Scanner"},
+    "scanner.empty_hint": {"pl": "puste = tabela nie istnieje w ECU", "en": "empty = the table does not exist in the ECU"},
     "scanner.sim_only": {
         "pl": "Skaner ma sens tylko na prawdziwym ECU (symulator ma 4 tabele).",
         "en": "Scanning makes sense on a real ECU only (the simulator has 4 tables).",
