@@ -1,7 +1,17 @@
 # Honda Diagnostic Tool
 
-Diagnostyka Honda VFR800F (RC79, 2014-2017) - ECU Keihin 38770-MJM (rodzina PEP/SPC, 512 kB)
+Aplikacja diagnostyczna dla Honda VFR800F (RC79, 2014-2017) - ECU Keihin 38770-MJM (rodzina PEP/SPC, 512 kB)
 przez protokol **Honda K-Line** (10400 bps, wlasnosciowy - NIE OBD2).
+
+Dwie aplikacje, wspolny zestaw funkcji:
+- **Windows 10/11 (EXE)**: PySide6 + pyqtgraph - pelna diagnostyka z laptopa.
+- **Android (APK)**: Kotlin + Jetpack Compose - diagnostyka z telefonu (kabel KKL FTDI + USB-OTG).
+
+Funkcje: dane live (RPM, predkosc, ECT, TPS, MAP, IAT, napiecie, wtrysk, zaplon, spalanie),
+cyfrowy kokpit (temperatura, bieg, przyspieszenie, podsumowanie jazdy), skaner tabel ECU
+0x00-0xFF (raporty JSON/TXT, na Androidzie zapisywane trwale), DTC (odczyt, kasowanie, opisy),
+historia sesji (zapis, eksport/import `.hvfr`, odtwarzanie), odczyt i zapis ROM (backup/flash
+z walidacja checksumy), auto-aktualizacja, jezyk PL/EN.
 
 GPL-3.0-or-later. Czesciowa referencja protokolu: HondaECU (GPL-3.0).
 
@@ -13,18 +23,18 @@ GPL-3.0-or-later. Czesciowa referencja protokolu: HondaECU (GPL-3.0).
 
 ## Pobieranie / Releases
 
-Projekt ma **dwie niezalezne linie wersji** (osobne numery, wspolne repo):
+Projekt ma **dwie niezalezne linie wersji** (osobne numery, wspolne repo).
+Reczne pobieranie odbywa sie **wylacznie przez licznik pobran** - link zawsze
+prowadzi do najnowszej wersji (pliki sa nadpisywane przy kazdym wydaniu):
 
-| Aplikacja | Biezaca wersja | Kanal aktualizacji | Google Dysk (zawsze najnowsza) | GitHub Releases (tag) |
-|---|---|---|---|---|
-| **Windows 10 (EXE)** | 0.9.37 | [http://88.156.223.110/](http://88.156.223.110/) (auto-update w aplikacji) | [HondaDiagnosticTool.exe](http://88.156.223.110/android/dl.php?f=exe) | `v0.9.37-windows`, `v0.9.36-windows` |
-| **Android (APK)** | 0.9.87+ | [http://88.156.223.110/android/](http://88.156.223.110/android/) (auto-update w aplikacji) | [HondaDiagnosticTool.apk](http://88.156.223.110/android/dl.php?f=apk) | `v0.9.XX-android` (najnowsze = Latest) |
+| Aplikacja | Biezaca wersja | Aktualizacje | Pobierz (licznik) |
+|---|---|---|---|
+| **Windows 10/11 (EXE)** | 0.9.37 | auto-update w aplikacji | [HondaDiagnosticTool.exe](http://88.156.223.110/android/dl.php?f=exe) |
+| **Android (APK)** | 0.9.153 | auto-update w aplikacji | [HondaDiagnosticTool.apk](http://88.156.223.110/android/dl.php?f=apk) |
 
-- Windows EXE do recznego pobrania: [Google Dysk przez licznik](http://88.156.223.110/android/dl.php?f=exe), [Google Dysk bezposrednio](https://drive.google.com/file/d/1N8YL4HwsWg-A4vDFKZGrT-QYMLsng3Di/view?usp=sharing) lub [Releases -> v0.9.37-windows](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases/tag/v0.9.37-windows)
-- Android APK do pierwszej instalacji: [Google Dysk przez licznik](http://88.156.223.110/android/dl.php?f=apk), [Google Dysk bezposrednio](https://drive.google.com/file/d/1bg98vwPWJE5l4UyrAVcmStBeimIkqXXo/view?usp=sharing), [http://88.156.223.110/android/](http://88.156.223.110/android/) lub [Releases -> v0.9.87-android](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases/tag/v0.9.87-android)
-- Pliki na Dysku sa nadpisywane przy kazdym wydaniu — link zawsze daje najnowsza wersje
-- Uwaga: panel "Releases" po prawej stronie repo pokazuje tylko jedno najnowsze wydanie
-  (obecnie Android). Wersje PC znajdziesz w pelnej liscie [Releases](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases)
+- Pobrania ida wylacznie przez licznik - bez linkow bezposrednich.
+- W panelu "Releases" po prawej stronie repo najnowsze wydanie (Latest) to **aplikacja Android**;
+  wydania Windows znajdziesz w pelnej liscie [Releases](https://github.com/sylwek1234/Honda-Diagnostic-Tool/releases)
   pod tagami z sufiksem `-windows`.
 
 ## Autor
@@ -79,7 +89,7 @@ Copyright (C) 2026 Sylwester Kajor
 
 ## Automatyczna aktualizacja (EXE)
 
-Wersja EXE sama sprawdza serwer aktualizacji: **http://88.156.223.110/** (manifest: `/manifest.json`).
+Wersja EXE sama sprawdza serwer aktualizacji (manifest: `/manifest.json`).
 
 - przy starcie (menu `Aktualizacje` -> `Sprawdzaj przy starcie` mozna wylaczyc)
 - recznie: menu `Aktualizacje` -> `Sprawdz aktualizacje...`

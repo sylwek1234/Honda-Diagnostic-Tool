@@ -26,7 +26,7 @@ PL — SZYBKI START
     Wgraj ROM wymaga pliku .bin z poprawną checksumą w C:\HVFR\backups\.
     ZAWSZE miej backup. Użytek na własną odpowiedzialność.
 13. Aktualizacje (automatyczne): program przy starcie sam sprawdza nową wersję
-    na serwerze http://88.156.223.110/ . Ręcznie: menu "Aktualizacje" ->
+    na serwerze aktualizacji. Ręcznie: menu "Aktualizacje" ->
     "Sprawdź aktualizacje...". Aktualizacja pobiera nowy EXE z weryfikacją
     SHA-256, zamyka program, podmienia plik i uruchamia nową wersję.
 
@@ -75,7 +75,7 @@ EN — QUICK START
     ignition cycle: OFF -> ON — the password is sent during ECU boot).
     Write ROM needs a checksum-valid .bin in C:\HVFR\backups\.
     ALWAYS keep a backup. Use at your own risk.
-13. Updates (automatic): on startup the app checks http://88.156.223.110/ for
+13. Updates (automatic): on startup the app checks the update server for
     a new version. Manually: "Updates" menu -> "Check for updates...".
     It downloads the new EXE with SHA-256 verification, closes, swaps the
     file and restarts the new version.

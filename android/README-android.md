@@ -49,7 +49,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
   `... publish_android.py --channel official --apk ...` (APK zbudowany
   z `-PupdateChannel=official`)
   (upload po kluczu `~/.ssh/hvfr_update_ed25519`)
-- Pierwsza instalacja po zmianie: pobierz APK ze strony `http://88.156.223.110/android/`;
+- Pierwsza instalacja po zmianie: pobierz APK przez licznik (`http://88.156.223.110/android/dl.php?f=apk`);
   kolejne wersje aplikacja zaproponuje sama. Android wymaga zgody „Instaluj nieznane aplikacje”.
 
 ## Build
