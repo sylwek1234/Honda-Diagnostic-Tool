@@ -73,18 +73,21 @@ import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
 import pl.hvfr.hondadtool.session.FullLog
 import pl.hvfr.hondadtool.session.LogArchive
+import pl.hvfr.hondadtool.session.RawTableRecord
 import pl.hvfr.hondadtool.session.RideSummaryCalc
 import pl.hvfr.hondadtool.session.RomDownloads
 import pl.hvfr.hondadtool.session.SampleRecord
 import pl.hvfr.hondadtool.session.SavedSession
 import pl.hvfr.hondadtool.session.SessionMeta
 import pl.hvfr.hondadtool.session.SessionLog
+import pl.hvfr.hondadtool.session.SessionRebuild
 import pl.hvfr.hondadtool.session.SessionRecorder
 import pl.hvfr.hondadtool.session.SessionStore
 import pl.hvfr.hondadtool.session.Sharing
 import pl.hvfr.hondadtool.session.clampTps
 import pl.hvfr.hondadtool.session.nowStamp
 import pl.hvfr.hondadtool.session.replayIntervalMs
+import pl.hvfr.hondadtool.session.toHexSpaced
 import pl.hvfr.hondadtool.sim.SimTransport
 import pl.hvfr.hondadtool.transport.Transport
 import pl.hvfr.hondadtool.transport.UsbSerialTransport
@@ -586,6 +589,11 @@ fun App() {
                     // can be reverse-engineered from ride logs later
                     val rawRotation = listOf(0xD0, 0x60, 0x70, 0x20, 0xD1)
                     while (isActive) {
+                        var rawLiveTid = -1
+                        var rawLivePayload: ByteArray? = null
+                        var rawGearPayload: ByteArray? = null
+                        var rawExtraTid = -1
+                        var rawExtraPayload: ByteArray? = null
                         try {
                             val d: Map<String, Double?>? = ioLock.withLock {
                                 if (table == null) {
@@ -595,13 +603,17 @@ fun App() {
                                     ecu.ecmId()
                                     null
                                 } else {
-                                    val live = ecu.readLive()
+                                    val liveFrame = ecu.readLiveFrame()
+                                    rawLiveTid = liveFrame.tableId
+                                    rawLivePayload = liveFrame.payload
+                                    val live = liveFrame.decoded
                                     cycle += 1
                                     // real gear position: table 0xD1 every 5th cycle
                                     // (byte[2] = drum position; mapping in GearPos)
                                     if (cycle % 5 == 0) {
                                         val gp = ecu.readGearPayload()
                                         if (gp != null) {
+                                            rawGearPayload = gp
                                             val raw = gp[2].toInt() and 0xFF
                                             gearRaw = raw
                                             gearUpdate = gearFilter.offer(
@@ -615,6 +627,8 @@ fun App() {
                                         val tid = rawRotation[(cycle / 30) % rawRotation.size]
                                         val payload = runCatching { ecu.readTable(tid) }.getOrNull()
                                         if (payload != null && payload.isNotEmpty()) {
+                                            rawExtraTid = tid
+                                            rawExtraPayload = payload
                                             rawLine = "0x%02X: %s".format(
                                                 tid,
                                                 payload.joinToString(" ") { "%02X".format(it) },
@@ -667,6 +681,22 @@ fun App() {
                                     if (saveSessions && rec != null && recorder === rec) {
                                         // data is ALWAYS recorded; the paused view is never touched here
                                         rec.samples.add(s.toRecord(ts))
+                                        // full raw ECU payloads of this sample: replay re-decodes them
+                                        rawLivePayload?.let { p ->
+                                            if (rawLiveTid >= 0) {
+                                                rec.rawTables.add(RawTableRecord(ts, rawLiveTid, p.toHexSpaced()))
+                                            }
+                                        }
+                                        rawGearPayload?.let { p ->
+                                            rec.rawTables.add(
+                                                RawTableRecord(ts, HondaEcu.GEAR_TABLE, p.toHexSpaced()),
+                                            )
+                                        }
+                                        rawExtraPayload?.let { p ->
+                                            if (rawExtraTid >= 0 && rawExtraTid != HondaEcu.GEAR_TABLE) {
+                                                rec.rawTables.add(RawTableRecord(ts, rawExtraTid, p.toHexSpaced()))
+                                            }
+                                        }
                                         val next = samples + s
                                         sampleTotal += 1
                                         samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
@@ -1076,21 +1106,27 @@ fun App() {
      * is cancelled synchronously on the next composition.
      */
     fun startReplay(session: SavedSession) {
-        val mapped = session.samples.map { it.toLiveSample() }
+        // derive display samples from stored raw payloads (falls back to saved samples)
+        val rebuilt = SessionRebuild.rebuild(session)
+        val mapped = rebuilt.samples.map { it.toLiveSample() }
         if (mapped.size < 2) {
             historyMsg = L10n.tr("Za mało próbek do odtworzenia (") + "${mapped.size})."
             return
         }
-        val r = ReplayEngine.open(session, mapped, replayIntervalMs(session.samples))
+        val r = ReplayEngine.open(rebuilt, mapped, replayIntervalMs(rebuilt.samples))
         replay = r
         replayRun += 1
         tab = 0
         showHistory = false
         chartPaused = false
         speedSmoother.reset()   // fresh smoothing for the replay (starts playing automatically)
-        AppLogger.log("REPLAY", "start #${session.meta.id}: ${mapped.size} samples, playing=${r.playing}")
+        AppLogger.log(
+            "REPLAY",
+            "start #${rebuilt.meta.id}: ${mapped.size} samples, playing=${r.playing}, " +
+                "raw=${session.rawTables.size}",
+        )
         // surface the DTC read recorded in this session in the DTC tab
-        val lastRead = session.dtcEvents.lastOrNull { it.action == "read" }
+        val lastRead = rebuilt.dtcEvents.lastOrNull { it.action == "read" }
         if (lastRead != null) {
             dtcs = lastRead.codes
             dtcRead = true
@@ -1130,7 +1166,10 @@ fun App() {
         scope.launch {
             val ui = withContext(Dispatchers.IO) {
                 val s = runCatching { sessionStore.load(id) }.getOrNull()
-                s?.let { SummaryUi(it.meta, RideSummaryCalc.compute(it.samples), it.samples) }
+                s?.let {
+                    val rebuilt = SessionRebuild.rebuild(it)
+                    SummaryUi(rebuilt.meta, RideSummaryCalc.compute(rebuilt.samples), rebuilt.samples)
+                }
             }
             if (ui == null) {
                 historyMsg = L10n.histLoadFail(id)
@@ -1166,7 +1205,7 @@ fun App() {
         scope.launch {
             val file = runCatching {
                 withContext(Dispatchers.IO) {
-                    val content = FullLog.build(session, BuildConfig.VERSION_NAME, nowStamp())
+                    val content = FullLog.build(SessionRebuild.rebuild(session), BuildConfig.VERSION_NAME, nowStamp())
                     Sharing.writeShareFile(ctx, "hvfr_log_${session.meta.id}_$stamp.txt", content)
                 }
             }.getOrNull()

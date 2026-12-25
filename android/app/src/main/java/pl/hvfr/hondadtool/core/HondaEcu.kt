@@ -149,7 +149,12 @@ class HondaEcu(val link: KLineLink) {
         detectLiveTableOrNull()
             ?: throw MaxRetriesError("no supported live table found (0x10/0x11/0x13/0x17)")
 
-    fun readLive(tableId: Int? = null): Map<String, Double?> {
+    /** One live-table answer: raw payload + decoded values (same read, no second request). */
+    data class LiveFrame(val tableId: Int, val payload: ByteArray) {
+        val decoded: Map<String, Double?> by lazy { Decode.decodeLive(tableId, payload) }
+    }
+
+    fun readLiveFrame(tableId: Int? = null): LiveFrame {
         val tid = tableId ?: liveTable ?: detectLiveTable()
         val payload = tableRequest(
             Frames.CMD_READ_TABLE,
@@ -162,8 +167,11 @@ class HondaEcu(val link: KLineLink) {
             liveTable = null
             throw MaxRetriesError("unexpected payload size for table 0x%02X".format(tid))
         }
-        return Decode.decodeLive(tid, payload)
+        return LiveFrame(tid, payload)
     }
+
+    fun readLive(tableId: Int? = null): Map<String, Double?> =
+        readLiveFrame(tableId).decoded
 
     fun readO2(side: Int = 1): Map<String, Double?> {
         val tid = O2_TABLES[side] ?: 0x20

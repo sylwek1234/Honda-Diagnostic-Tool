@@ -1,0 +1,214 @@
+package pl.hvfr.hondadtool
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import pl.hvfr.hondadtool.session.DtcEvent
+import pl.hvfr.hondadtool.session.FullLog
+import pl.hvfr.hondadtool.session.RawTableRecord
+import pl.hvfr.hondadtool.session.SampleRecord
+import pl.hvfr.hondadtool.session.SavedSession
+import pl.hvfr.hondadtool.session.SessionCodec
+import pl.hvfr.hondadtool.session.SessionMeta
+import pl.hvfr.hondadtool.session.SessionRebuild
+import pl.hvfr.hondadtool.session.parseHexPayload
+import pl.hvfr.hondadtool.session.toHexSpaced
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
+
+/**
+ * Raw session recording + replay rebuild: .hvfr keeps the full raw ECU payloads
+ * and replay derives its samples from them (decoding, TPS clamp, gear filter).
+ */
+class SessionRawTest {
+    private val meta = SessionMeta(
+        id = 9001L, started = "2026-12-25 12:00:00", ended = "2026-12-25 12:05:00",
+        label = "USB", ecmId = "01 01 7A 01 03", sampleCount = 2, dtcCount = 0,
+    )
+
+    /** 0x10 live payload (17 B): RPM u16, 12x u8, injector u16, ignition u8. */
+    private fun live10(
+        rpm: Int, tpsRaw: Int, ectRaw: Int, iatRaw: Int, mapRaw: Int,
+        batRaw: Int, speed: Int, injRaw: Int, ignRaw: Int,
+    ): ByteArray {
+        val p = ByteArray(17)
+        p[0] = (rpm shr 8).toByte(); p[1] = rpm.toByte()
+        val u8 = intArrayOf(0, 0, tpsRaw, 0, ectRaw, 0, iatRaw, 0, mapRaw, 0, 0, batRaw, speed)
+        for (i in 1..12) p[1 + i] = u8[i].toByte()
+        p[14] = (injRaw shr 8).toByte(); p[15] = injRaw.toByte()
+        p[16] = ignRaw.toByte()
+        return p
+    }
+
+    private fun gearPayload(rawGear: Int): ByteArray =
+        byteArrayOf(0x81.toByte(), 0x00, rawGear.toByte(), 0x00, 0x00, 0x00)
+
+    private fun raw(ts: Double, tableId: Int, bytes: ByteArray) =
+        RawTableRecord(ts, tableId, bytes.toHexSpaced())
+
+    @Test
+    fun `hvfr round-trips raw table payloads and counts them in meta`() {
+        val rows = listOf(
+            raw(1000.0, 0x10, live10(3000, 80, 120, 70, 50, 138, 55, 0x4000, 128)),
+            raw(1000.0, 0xD1, gearPayload(0x06)),
+        )
+        val session = SavedSession(
+            meta.copy(sampleCount = 1),
+            listOf(SampleRecord(1000.0, 0, 0.0, 0.0, 0, 0.0, 0, 0.0, 0.0)),
+            listOf(DtcEvent("2026-12-25 12:01:00", "read", listOf(21))),
+            rows,
+        )
+        val bytes = SessionCodec.encode(session, "0.9.159", "2026-12-25 12:06:00")
+        val back = SessionCodec.decode(bytes)
+        assertEquals(rows, back.rawTables)
+        assertEquals(rows.size, JSONObject(entry(bytes, "meta.json")).getInt("raw_tables"))
+        val arr = JSONArray(entry(bytes, "raw_tables.json"))
+        assertEquals(2, arr.length())
+        val r0 = arr.getJSONObject(0)
+        assertEquals(1000.0, r0.getDouble("ts"), 1e-9)
+        assertEquals(0x10, r0.getInt("table_id"))
+        assertEquals(live10(3000, 80, 120, 70, 50, 138, 55, 0x4000, 128).toHexSpaced(), r0.getString("payload"))
+    }
+
+    @Test
+    fun `decode skips Windows scan raw tables with string timestamps`() {
+        val session = SavedSession(
+            meta.copy(sampleCount = 1),
+            listOf(SampleRecord(1000.0, 1000, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0)),
+            emptyList(),
+        )
+        val bytes = SessionCodec.encode(session, "0.9.159", "2026-12-25 12:06:00")
+        val custom = replaceEntry(bytes, "raw_tables.json", """[{"ts":"2026-12-25 12:00:00","table_id":16,"payload":"00 01 02"}]""")
+        val back = SessionCodec.decode(custom)
+        assertEquals(1, back.samples.size)
+        assertTrue(back.rawTables.isEmpty())
+    }
+
+    @Test
+    fun `replay rebuild re-decodes live payload instead of trusting cached samples`() {
+        val cached = SampleRecord(1000.0, 0, 0.0, 0.0, 0, 0.0, 0, 0.0, 0.0, gear = 0x04)
+        val session = SavedSession(
+            meta.copy(sampleCount = 1),
+            listOf(cached),
+            emptyList(),
+            listOf(
+                raw(1000.0, 0x10, live10(3000, 80, 120, 70, 50, 138, 55, 0x4000, 128)),
+                raw(1000.0, 0xD1, gearPayload(0x06)),
+            ),
+        )
+        val rebuilt = SessionRebuild.rebuild(session)
+        val s = rebuilt.samples.single()
+        assertEquals(3000, s.rpm)
+        assertEquals(50.0, s.tps, 1e-9)
+        assertEquals(80.0, s.ect, 1e-9)
+        assertEquals(30.0, s.iat, 1e-9)
+        assertEquals(500, s.map)
+        assertEquals(13.8, s.bat, 1e-9)
+        assertEquals(55, s.speed)
+        assertTrue(s.inj > 0.0)
+        assertTrue(s.fuel > 0.0)
+        assertEquals(0x06, s.gear)   // 3rd from raw 0xD1, not cached 6th
+        assertEquals(1000.0, s.ts, 1e-9)
+    }
+
+    @Test
+    fun `replay rebuild applies the gear filter to raw gear readings`() {
+        // 1st held, then bogus 0x06 (3rd) for 3 polls (< 2.5 s), then real 2nd (0x03)
+        val times = listOf(0.0, 0.73, 1.46, 2.19, 2.92, 3.65)
+        val rawGear = listOf(0x01, 0x06, 0x06, 0x06, 0x03, 0x03)
+        val cached = times.map { SampleRecord(it, 0, 0.0, 0.0, 0, 0.0, 0, 0.0, 0.0, gear = 0x06) }
+        val raws = mutableListOf<RawTableRecord>()
+        for (i in times.indices) {
+            raws.add(raw(times[i], 0x10, live10(2000, 0, 0, 0, 0, 0, 0, 0x1000, 0)))
+            raws.add(raw(times[i], 0xD1, gearPayload(rawGear[i])))
+        }
+        val session = SavedSession(meta.copy(sampleCount = times.size), cached, emptyList(), raws)
+        val rebuilt = SessionRebuild.rebuild(session)
+        assertEquals(listOf(0x01, 0x01, 0x01, 0x01, 0x03, 0x03), rebuilt.samples.map { it.gear })
+    }
+
+    @Test
+    fun `raw zero gear byte never replaces a known gear`() {
+        val times = listOf(0.0, 0.73, 1.46, 2.19)
+        val rawGear = listOf(0x01, 0x00, 0x07, 0x03)
+        val cached = times.map { SampleRecord(it, 0, 0.0, 0.0, 0, 0.0, 0, 0.0, 0.0, gear = null) }
+        val raws = mutableListOf<RawTableRecord>()
+        for (i in times.indices) {
+            raws.add(raw(times[i], 0x10, live10(2000, 0, 0, 0, 0, 0, 0, 0x1000, 0)))
+            raws.add(raw(times[i], 0xD1, gearPayload(rawGear[i])))
+        }
+        val session = SavedSession(meta.copy(sampleCount = times.size), cached, emptyList(), raws)
+        val rebuilt = SessionRebuild.rebuild(session)
+        assertEquals(listOf(0x01, 0x01, 0x07, 0x03), rebuilt.samples.map { it.gear })
+    }
+
+    @Test
+    fun `session without raw payloads keeps saved samples untouched`() {
+        val samples = listOf(
+            SampleRecord(1000.0, 1200, 80.0, 10.0, 300, 13.8, 12, 2.0, 10.0, gear = 0x03),
+            SampleRecord(1000.2, 1400, 81.0, 12.0, 320, 13.9, 18, 2.5, 11.0, gear = 0x06),
+        )
+        val session = SavedSession(meta.copy(sampleCount = 2), samples, emptyList())
+        assertSame(session, SessionRebuild.rebuild(session))
+        // gear-only raw data without a live-table payload also falls back
+        val gearOnly = session.copy(rawTables = listOf(raw(1000.0, 0xD1, gearPayload(0x05))))
+        assertSame(session.samples, SessionRebuild.samplesFromRaw(gearOnly))
+    }
+
+    @Test
+    fun `hex helpers round-trip payloads and reject malformed input`() {
+        val p = byteArrayOf(0x01, 0xAB.toByte(), 0x00, 0xFF.toByte())
+        assertEquals("01 AB 00 FF", p.toHexSpaced())
+        assertTrue(p.contentEquals(parseHexPayload("01 ab 00 ff")))
+        assertTrue(p.contentEquals(parseHexPayload("01AB00FF")))
+        assertNull(parseHexPayload(""))
+        assertNull(parseHexPayload("ABC"))
+        assertNull(parseHexPayload("ZZ"))
+    }
+
+    @Test
+    fun `full log includes a gear column`() {
+        val session = SavedSession(
+            meta.copy(sampleCount = 1),
+            listOf(SampleRecord(1000.0, 1200, 80.0, 0.0, 300, 13.8, 0, 2.0, 10.0, gear = 0x06)),
+            emptyList(),
+        )
+        val log = FullLog.build(session, "0.9.159", "2026-12-25 12:10:00")
+        assertTrue(log.contains("iat_c\tfuel_lh\tgear"))
+        val row = log.lines().last { it.contains("\t1200\t") }
+        assertTrue(row, row.endsWith("\t3"))
+    }
+
+    private fun entry(bytes: ByteArray, name: String): String {
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: return ""
+                if (e.name == name) return zip.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+    }
+
+    private fun replaceEntry(bytes: ByteArray, name: String, text: String): ByteArray {
+        val entries = linkedMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                if (!e.isDirectory) entries[e.name] = zip.readBytes()
+            }
+        }
+        entries[name] = text.toByteArray(Charsets.UTF_8)
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            for ((n, b) in entries) {
+                zip.putNextEntry(java.util.zip.ZipEntry(n))
+                zip.write(b)
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+}

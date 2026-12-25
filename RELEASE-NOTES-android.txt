@@ -1,10 +1,10 @@
-﻿Wersja 0.9.158-VFR1200X_test (Android — WERSJA TESTOWA):
-- Wskaźnik biegu nie przeskakuje już o 2 biegi (np. 1 → 3 → 2) i nie pokazuje
-  „—" w trakcie zmiany biegu: chwilowe kody czujnika z tabeli 0xD1 (0x06 przy
-  zmianie 1→2, 0x00 przy rozwartych stykach) są odrzucane przez nowy
-  GearPos.GearFilter. 0x00 jest ignorowane (zostaje ostatni bieg), zmiana
-  sąsiednia akceptowana od razu, a skok o 2+ pozycje dopiero po 2,5 s
-  stabilnego odczytu i wskaźnik dochodzi do niego o jeden bieg na odczyt.
-- Log [GEAR] zawiera teraz też surowy bajt czujnika (rawGear=...).
-- Wersja zawiera nadal tryb diagnostyczny dla VFR1200X (Skaner tabel 0x00-0xFF).
-- Testy JVM: 161/161 (w tym GearFilterTest 10).
+﻿Wersja 0.9.159-VFR1200X_test (Android — WERSJA TESTOWA):
+- Pełny zapis sesji: plik .hvfr zawiera teraz surowe payloady wszystkich tabel
+  odczytywanych w trakcie nagrywania (tabela live, 0xD1 z biegiem, rotacyjne
+  tabele diagnostyczne) w raw_tables.json — obok próbek zdekodowanych.
+- Odtwarzanie (Replay), podsumowanie jazdy i pełny log TXT przeliczają dane
+  z surowych payloadów (dekodowanie, TPS, filtr biegów); stare sesje bez
+  raw_tables działają bez zmian.
+- Pełny log TXT ma kolumnę gear.
+- Wersja zawiera nadal filtr biegów z 0.9.158 i tryb diagnostyczny VFR1200X.
+- Testy JVM: 169/169 (w tym SessionRawTest 8).

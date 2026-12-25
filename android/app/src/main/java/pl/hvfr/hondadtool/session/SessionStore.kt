@@ -35,6 +35,22 @@ data class SampleRecord(
     val gear: Int? = null,   // raw byte[2] of table 0xD1 (null = not recorded)
 )
 
+/** One raw ECU table payload read during the session (full source data for replay). */
+data class RawTableRecord(val ts: Double, val tableId: Int, val payload: String)
+
+fun ByteArray.toHexSpaced(): String = joinToString(" ") { "%02X".format(it) }
+
+/** Parses "AA BB 0C" / "AABB0C"; null when the hex is malformed or odd-length. */
+fun parseHexPayload(hex: String): ByteArray? {
+    val clean = hex.filterNot { it.isWhitespace() }
+    if (clean.isEmpty() || clean.length % 2 != 0) return null
+    return try {
+        ByteArray(clean.length / 2) { i -> clean.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+    } catch (_: NumberFormatException) {
+        null
+    }
+}
+
 /** One DTC action (read/clear) recorded in a session. */
 data class DtcEvent(val ts: String, val action: String, val codes: List<Int>)
 
@@ -52,6 +68,8 @@ data class SavedSession(
     val meta: SessionMeta,
     val samples: List<SampleRecord>,
     val dtcEvents: List<DtcEvent>,
+    /** Raw payloads (live table, 0xD1, rotating unknown tables) — source for replay processing. */
+    val rawTables: List<RawTableRecord> = emptyList(),
 )
 
 /**
@@ -75,7 +93,7 @@ object SessionCodec {
             .put("ecm_id_hex", session.meta.ecmId)
             .put("samples", session.samples.size)
             .put("dtc_events", session.dtcEvents.size)
-            .put("raw_tables", 0)
+            .put("raw_tables", session.rawTables.size)
             .put("exported", exported)
 
         val samples = JSONArray()
@@ -108,6 +126,16 @@ object SessionCodec {
             )
         }
 
+        val rawTables = JSONArray()
+        for (r in session.rawTables) {
+            rawTables.put(
+                JSONObject()
+                    .put("ts", r.ts)
+                    .put("table_id", r.tableId)
+                    .put("payload", r.payload)
+            )
+        }
+
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             fun put(name: String, text: String) {
@@ -118,7 +146,7 @@ object SessionCodec {
             put("meta.json", meta.toString(1))
             put("samples.json", samples.toString())
             put("dtc_events.json", events.toString())
-            put("raw_tables.json", "[]")
+            put("raw_tables.json", rawTables.toString())
         }
         return out.toByteArray()
     }
@@ -157,7 +185,21 @@ object SessionCodec {
                 codes = (0 until arr.length()).map { arr.optInt(it) },
             )
         }
-        return SavedSession(metaFromJson(metaObj, samples.size, events.size), samples, events)
+        val rawArr = JSONArray(files["raw_tables.json"] ?: "[]")
+        val rawTables = mutableListOf<RawTableRecord>()
+        for (i in 0 until rawArr.length()) {
+            val o = rawArr.optJSONObject(i) ?: continue
+            // Windows scan raw_tables carry string timestamps — skip them for replay rebuilding
+            val ts = o.optDouble("ts", Double.NaN)
+            val tableId = o.optInt("table_id", -1)
+            val payload = o.optString("payload", "")
+            if (!ts.isFinite() || tableId < 0 || payload.isBlank()) continue
+            rawTables.add(RawTableRecord(ts, tableId, payload))
+        }
+        return SavedSession(
+            metaFromJson(metaObj, samples.size, events.size),
+            samples, events, rawTables,
+        )
     }
 
     /** Fast metadata-only read (used by the history list). */
@@ -212,11 +254,13 @@ class SessionRecorder(
 ) {
     val samples = mutableListOf<SampleRecord>()
     val dtcEvents = mutableListOf<DtcEvent>()
+    val rawTables = mutableListOf<RawTableRecord>()
 
     fun toSession(ended: String? = null): SavedSession = SavedSession(
         SessionMeta(id, started, ended, label, ecmId, samples.size, dtcEvents.size),
         samples.toList(),
         dtcEvents.toList(),
+        rawTables.toList(),
     )
 }
 

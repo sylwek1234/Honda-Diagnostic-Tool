@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…”): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider) i **Pełny log** (tekst: metadane, DTC, wszystkie próbki – też z menu ⋮ → „Pełny log sesji (udostępnij)”); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 148/148 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest`)
+- Testy JVM: 169/169 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 3 `UnknownEcuTest` + 10 `GearFilterTest` + 8 `SessionRawTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -417,6 +417,19 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  PEŁNY SUROWY ZAPIS SESJI I PRZETWARZANIE PRZY ODTWARZANIU (0.9.159-VFR1200X_test):
+  sesja .hvfr zapisuje teraz pełne surowe payloady tabel ECU odczytane w trakcie
+  jazdy (tabela live, 0xD1 co 5. cykl, rotacyjne tabele 0xD0/0x60/0x70/0x20/0xD1 co
+  30 cykli) w `raw_tables.json` (`{ts, table_id, payload}` — format zgodny z
+  Windows; `meta.json raw_tables` = liczba wpisów). Odtwarzanie (Replay,
+  podsumowanie jazdy, pełny log TXT) nie korzysta już tylko z zapisanych
+  przetworzonych próbek: `SessionRebuild` ponownie dekoduje surowe payloady
+  (0x10/0x11/0x13/0x17), liczy spalanie, przycina TPS i przepuszcza 0xD1 przez
+  filtr biegów, a wynikiem zastępuje próbki tylko w pamięci (zapisany plik bez
+  zmian). Stare sesje (bez `raw_tables`) i pliki Windows działają jak dotąd
+  (fallback na zapisane próbki); `raw_tables.json` z timestampami tekstowymi
+  (skany Windows) jest bezpiecznie pomijany. Pełny log TXT ma dodatkową kolumnę
+  `gear`. Testy `SessionRawTest` (8); razem 169/169.
   WSKAŹNIK BIEGU — FILTR STANÓW PRZEJŚCIOWYCH (0.9.158-VFR1200X_test):
   logi diagnostyczne 0.9.156 z 25.12 (21:16 i 17:08, silnik OFF, próby zmian
   biegów) pokazały, że ECU w tabeli 0xD1 zwraca w trakcie zmiany biegu

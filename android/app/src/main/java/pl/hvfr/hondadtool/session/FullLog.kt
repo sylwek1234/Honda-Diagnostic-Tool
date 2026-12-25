@@ -2,6 +2,7 @@ package pl.hvfr.hondadtool.session
 
 import pl.hvfr.hondadtool.L10n
 import pl.hvfr.hondadtool.core.DtcDb
+import pl.hvfr.hondadtool.core.GearPos
 import java.io.File
 import java.util.Locale
 
@@ -55,7 +56,7 @@ object FullLog {
         }
         sb.appendLine("-".repeat(64))
         sb.appendLine(L10n.fullLogSamples(session.samples.size))
-        sb.appendLine("ts\trpm\tect_c\tthrottle_pct\tmap_mbar\tbattery_v\tspeed_kmh\tinjector_ms\tignition_deg\tiat_c\tfuel_lh")
+        sb.appendLine("ts\trpm\tect_c\tthrottle_pct\tmap_mbar\tbattery_v\tspeed_kmh\tinjector_ms\tignition_deg\tiat_c\tfuel_lh\tgear")
         for (s in session.samples) {
             sb.appendLine(
                 listOf(
@@ -70,6 +71,7 @@ object FullLog {
                     fmt1(s.ign),
                     fmt1(s.iat),
                     fmt2(s.fuel),
+                    GearPos.label(s.gear) ?: "-",
                 ).joinToString("\t")
             )
         }
