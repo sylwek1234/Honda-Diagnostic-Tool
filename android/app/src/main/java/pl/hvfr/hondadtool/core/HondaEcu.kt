@@ -127,7 +127,13 @@ class HondaEcu(val link: KLineLink) {
     fun readRange(tableId: Int, start: Int, end: Int): ByteArray =
         tableRequest(Frames.CMD_READ_RANGE, tableId, byteArrayOf(start.toByte(), end.toByte()))
 
-    fun detectLiveTable(): Int {
+    /**
+     * Probe the known VFR800F live-table candidates. Returns null when the ECU
+     * wakes up and talks diagnostics but none of the known tables exists
+     * (e.g. VFR1200X / other Keihin K-Line ECUs) — the caller can still keep
+     * the diagnostic session open for the table scanner (0x00-0xFF).
+     */
+    fun detectLiveTableOrNull(): Int? {
         for (tid in LIVE_TABLE_CANDIDATES) {
             val payload = readTable(tid)
             if (payload.size == (Decode.LIVE_PAYLOAD_SIZES[tid] ?: -1)) {
@@ -135,8 +141,13 @@ class HondaEcu(val link: KLineLink) {
                 return tid
             }
         }
-        throw MaxRetriesError("no supported live table found (0x10/0x11/0x13/0x17)")
+        liveTable = null
+        return null
     }
+
+    fun detectLiveTable(): Int =
+        detectLiveTableOrNull()
+            ?: throw MaxRetriesError("no supported live table found (0x10/0x11/0x13/0x17)")
 
     fun readLive(tableId: Int? = null): Map<String, Double?> {
         val tid = tableId ?: liveTable ?: detectLiveTable()

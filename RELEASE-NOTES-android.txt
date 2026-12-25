@@ -1,5 +1,11 @@
-﻿Wersja 0.9.156 (Android — WERSJA TESTOWA):
-- Podsumowanie jazdy: etykiety pojedynczych kafli (przyspieszenie,
-  opóźnienie, dystans, czas) zawsze w dwóch wierszach — nazwa nad
-  kwalifikatorem.
-- Testy JVM: 148/148.
+﻿Wersja 0.9.157-VFR1200X_test (Android — WERSJA TESTOWA):
+- Test pod VFR1200X (Crosstourer): gdy po wake/init żadna znana tabela live
+  VFR800F (0x10/0x11/0x13/0x17) nie odpowie, aplikacja nie przerywa już
+  połączenia — zostaje w trybie diagnostycznym (status: brak znanej tabeli
+  live; otwórz Skaner tabel).
+- Skaner tabel 0x00-0xFF działa teraz na VFR1200X: pełny skan pokaże, które
+  tabele odpowiadają (kandydaci z dokumentacji: 0x00, 0x16, 0x21, 0xD0,
+  0xD1), a raport można udostępnić lub wysłać na serwer.
+- Żywy podgląd na nieznanym ECU nie jest dekodowany — łącze jest
+  podtrzymywane odczytem 0x00, bez zapisywania próbek.
+- Testy JVM: 151/151.

@@ -536,8 +536,19 @@ fun App() {
                     if (!ecu.wakeAndInit()) {
                         throw IllegalStateException(L10n.tr("ECU nie odpowiedział (czy zapłon jest ON?)"))
                     }
-                    val table = ecu.detectLiveTable()
-                    AppLogger.log("CONN", "Wykryto tabelę live: 0x%02X".format(table))
+                    // Unknown ECU (e.g. VFR1200X): none of the VFR800F live tables
+                    // matched, but wake/init worked — stay connected in diagnostic
+                    // mode so the table scanner (0x00-0xFF) can run.
+                    val table: Int? = ecu.detectLiveTableOrNull()
+                    if (table != null) {
+                        AppLogger.log("CONN", "Wykryto tabelę live: 0x%02X".format(table))
+                    } else {
+                        AppLogger.log(
+                            "CONN",
+                            "Brak znanej tabeli live (0x10/0x11/0x13/0x17) — tryb diagnostyczny: " +
+                                "połączenie utrzymane, dostępny Skaner tabel 0x00-0xFF",
+                        )
+                    }
                     val ecm = runCatching {
                         ecu.ecmId().joinToString(" ") { "%02X".format(it) }
                     }.getOrDefault("")
@@ -573,27 +584,35 @@ fun App() {
                     val rawRotation = listOf(0xD0, 0x60, 0x70, 0x20, 0xD1)
                     while (isActive) {
                         try {
-                            val d = ioLock.withLock {
-                                val live = ecu.readLive()
-                                cycle += 1
-                                // real gear position: table 0xD1 every 5th cycle
-                                // (byte[2] = drum position; mapping in GearPos)
-                                if (cycle % 5 == 0) {
-                                    val gp = ecu.readGearPayload()
-                                    if (gp != null) gearUpdate = gp[2].toInt() and 0xFF
-                                }
-                                // raw payload of one rotating unknown table
-                                if (cycle % 30 == 0) {
-                                    val tid = rawRotation[(cycle / 30) % rawRotation.size]
-                                    val payload = runCatching { ecu.readTable(tid) }.getOrNull()
-                                    if (payload != null && payload.isNotEmpty()) {
-                                        rawLine = "0x%02X: %s".format(
-                                            tid,
-                                            payload.joinToString(" ") { "%02X".format(it) },
-                                        )
+                            val d: Map<String, Double?>? = ioLock.withLock {
+                                if (table == null) {
+                                    // Unknown ECU: no live decoding, just a keep-alive
+                                    // diagnostic read (0x00) so the link/session stays
+                                    // alive and the table scanner can run on demand.
+                                    ecu.ecmId()
+                                    null
+                                } else {
+                                    val live = ecu.readLive()
+                                    cycle += 1
+                                    // real gear position: table 0xD1 every 5th cycle
+                                    // (byte[2] = drum position; mapping in GearPos)
+                                    if (cycle % 5 == 0) {
+                                        val gp = ecu.readGearPayload()
+                                        if (gp != null) gearUpdate = gp[2].toInt() and 0xFF
                                     }
+                                    // raw payload of one rotating unknown table
+                                    if (cycle % 30 == 0) {
+                                        val tid = rawRotation[(cycle / 30) % rawRotation.size]
+                                        val payload = runCatching { ecu.readTable(tid) }.getOrNull()
+                                        if (payload != null && payload.isNotEmpty()) {
+                                            rawLine = "0x%02X: %s".format(
+                                                tid,
+                                                payload.joinToString(" ") { "%02X".format(it) },
+                                            )
+                                        }
+                                    }
+                                    live
                                 }
-                                live
                             }
                             if (readErrors > 0) {
                                 // link came back (ignition on after a stop) — the same session continues
@@ -606,51 +625,53 @@ fun App() {
                             }
                             readErrors = 0
                             lastOkMs = System.currentTimeMillis()
-                            val ts = System.currentTimeMillis() / 1000.0
-                            val s = LiveSample(
-                                rpm = (d["rpm"] ?: 0.0).toInt(),
-                                ect = d["ect_c"] ?: 0.0,
-                                tps = clampTps(d["throttle_pct"] ?: 0.0),
-                                map = (d["map_mbar"] ?: 0.0).toInt(),
-                                bat = d["battery_v"] ?: 0.0,
-                                speed = (d["speed_kmh"] ?: 0.0).toInt(),
-                                inj = d["injector_ms"] ?: 0.0,
-                                ign = d["ignition_deg"] ?: 0.0,
-                                iat = d["iat_c"] ?: 0.0,
-                                fuel = d["fuel_lh"] ?: 0.0,
-                                gear = gearUpdate ?: liveGear,
-                                ts = ts,
-                            )
-                            withContext(Dispatchers.Main) {
-                                gearUpdate?.let { liveGear = it }
-                                gearUpdate = null
-                                rawLine?.let { AppLogger.log("RAW", it) }
-                                rawLine = null
-                                if (cycle % 30 == 0) {
-                                    // ride-log validation: gear byte vs rpm/speed
-                                    AppLogger.log(
-                                        "GEAR",
-                                        "rpm=${s.rpm} speed=${s.speed} gearByte=${liveGear ?: "-"}",
-                                    )
-                                }
-                                if (saveSessions && rec != null && recorder === rec) {
-                                    // data is ALWAYS recorded; the paused view is never touched here
-                                    rec.samples.add(s.toRecord(ts))
-                                    val next = samples + s
-                                    sampleTotal += 1
-                                    samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
-                                    // periodic checkpoint so a killed app keeps most of the session
-                                    if (rec.samples.size % 100 == 0) {
-                                        val snap = rec.toSession(ended = null)
-                                        val withLog = saveLogs
-                                        scope.launch(Dispatchers.IO) {
-                                            runCatching { persistSnapshot(snap, withLog) }
-                                        }
+                            if (d != null) {
+                                val ts = System.currentTimeMillis() / 1000.0
+                                val s = LiveSample(
+                                    rpm = (d["rpm"] ?: 0.0).toInt(),
+                                    ect = d["ect_c"] ?: 0.0,
+                                    tps = clampTps(d["throttle_pct"] ?: 0.0),
+                                    map = (d["map_mbar"] ?: 0.0).toInt(),
+                                    bat = d["battery_v"] ?: 0.0,
+                                    speed = (d["speed_kmh"] ?: 0.0).toInt(),
+                                    inj = d["injector_ms"] ?: 0.0,
+                                    ign = d["ignition_deg"] ?: 0.0,
+                                    iat = d["iat_c"] ?: 0.0,
+                                    fuel = d["fuel_lh"] ?: 0.0,
+                                    gear = gearUpdate ?: liveGear,
+                                    ts = ts,
+                                )
+                                withContext(Dispatchers.Main) {
+                                    gearUpdate?.let { liveGear = it }
+                                    gearUpdate = null
+                                    rawLine?.let { AppLogger.log("RAW", it) }
+                                    rawLine = null
+                                    if (cycle % 30 == 0) {
+                                        // ride-log validation: gear byte vs rpm/speed
+                                        AppLogger.log(
+                                            "GEAR",
+                                            "rpm=${s.rpm} speed=${s.speed} gearByte=${liveGear ?: "-"}",
+                                        )
                                     }
-                                } else {
-                                    val next = samples + s
-                                    sampleTotal += 1
-                                    samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                    if (saveSessions && rec != null && recorder === rec) {
+                                        // data is ALWAYS recorded; the paused view is never touched here
+                                        rec.samples.add(s.toRecord(ts))
+                                        val next = samples + s
+                                        sampleTotal += 1
+                                        samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                        // periodic checkpoint so a killed app keeps most of the session
+                                        if (rec.samples.size % 100 == 0) {
+                                            val snap = rec.toSession(ended = null)
+                                            val withLog = saveLogs
+                                            scope.launch(Dispatchers.IO) {
+                                                runCatching { persistSnapshot(snap, withLog) }
+                                            }
+                                        }
+                                    } else {
+                                        val next = samples + s
+                                        sampleTotal += 1
+                                        samples = if (next.size > MAX_SAMPLES) next.takeLast(MAX_SAMPLES) else next
+                                    }
                                 }
                             }
                         } catch (e: CancellationException) {
@@ -690,7 +711,7 @@ fun App() {
                                 break
                             }
                         }
-                        delay(100)
+                        delay(if (table == null) 1000L else 100L)
                     }
                 }
             } catch (e: CancellationException) {
@@ -2391,6 +2412,7 @@ fun App() {
                     }
                     ScannerTab(
                         connected = connected,
+                        unknownEcu = connected && liveSession?.ecu?.liveTable == null,
                         scanning = scanActive,
                         progress = scanProgress,
                         summary = scanSummary,

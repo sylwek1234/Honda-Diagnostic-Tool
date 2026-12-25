@@ -39,6 +39,7 @@ import pl.hvfr.hondadtool.core.TableScan
 @Composable
 fun ScannerTab(
     connected: Boolean,
+    unknownEcu: Boolean,
     scanning: Boolean,
     progress: Int,
     summary: String,
@@ -65,6 +66,14 @@ fun ScannerTab(
                 L10n.tr("Połącz z ECU, aby skanować tabele."),
                 fontSize = if (landscape) 11.sp else 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (connected && unknownEcu) {
+            Text(
+                L10n.tr("Tryb diagnostyczny: ECU nie ma znanej tabeli live — skan 0x00-0xFF nadal działa."),
+                fontSize = if (landscape) 11.sp else 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         Row(

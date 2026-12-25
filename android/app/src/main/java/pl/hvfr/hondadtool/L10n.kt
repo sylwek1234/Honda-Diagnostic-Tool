@@ -32,8 +32,11 @@ object L10n {
         if (isEn) (if (sim) "connecting to simulator..." else "connecting USB...")
         else (if (sim) "łączę z symulatorem..." else "łączę USB...")
 
-    fun connectedStatus(sim: Boolean, table: Int) =
-        if (isEn) "connected (${if (sim) "SIMULATOR" else "USB"}, table 0x%02X)".format(table)
+    fun connectedStatus(sim: Boolean, table: Int?) =
+        if (table == null) {
+            if (isEn) "connected (${if (sim) "SIMULATOR" else "USB"}, diagnostic mode — no known live table; open Table scanner)"
+            else "połączono (${if (sim) "SYMULATOR" else "USB"}, tryb diagnostyczny — brak znanej tabeli live; otwórz Skaner tabel)"
+        } else if (isEn) "connected (${if (sim) "SIMULATOR" else "USB"}, table 0x%02X)".format(table)
         else "połączono (${if (sim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
 
     fun sessionSaved(id: Long, n: Int) =
@@ -687,6 +690,8 @@ object L10n {
         "Odpowiada: " to "Responding: ",
         "puste = tabela nie istnieje w ECU" to "empty = the table does not exist in the ECU",
         "Połącz z ECU, aby skanować tabele." to "Connect to the ECU to scan tables.",
+        "Tryb diagnostyczny: ECU nie ma znanej tabeli live — skan 0x00-0xFF nadal działa." to
+            "Diagnostic mode: the ECU has no known live table — the 0x00-0xFF scan still works.",
         "Udostępnij JSON" to "Share JSON",
         "Udostępnij TXT" to "Share TXT",
         "Wyślij na serwer" to "Send to server",

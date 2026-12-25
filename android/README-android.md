@@ -417,6 +417,23 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  VFR1200X — POŁĄCZENIE W TRYBIE DIAGNOSTYCZNYM (0.9.157-VFR1200X_test):
+  gdy po wake/init żadna znana tabela live VFR800F (0x10/0x11/0x13/0x17)
+  nie odpowie poprawnym rozmiarem (np. VFR1200X Crosstourer — logi
+  0.9.153: wszystkie cztery `02 05 71 xx` z pustym payloadem), aplikacja
+  **nie przerywa połączenia** błędem „no supported live table found”.
+  `HondaEcu.detectLiveTableOrNull()` zwraca `null`, sesja zostaje w trybie
+  diagnostycznym (`connected=true`, `liveTable=null`): pętla live nie
+  dekoduje próbek, tylko podtrzymuje łącze odczytem 0x00 co 1 s (bez
+  zapisu próbek), a **Skaner tabel 0x00-0xFF działa** — w zakładce skanera
+  pokazuje się informacja o trybie diagnostycznym. Status połączenia:
+  „połączono (USB, tryb diagnostyczny — brak znanej tabeli live; otwórz
+  Skaner tabel)” PL/EN (`L10n.connectedStatus` z `table=null`). Nowy klucz
+  PL/EN „Tryb diagnostyczny: ECU nie ma znanej tabeli live — skan
+  0x00-0xFF nadal działa.” (`L10n.EN`, `i18n.STRINGS`
+  `scanner.unknown_ecu_hint`). Testy `UnknownEcuTest` (3): połączenie z
+  nieznanym ECU, pełny skan 256 tabel (odpowiada 5: 0x00/0x16/0x21/0xD0/
+  0xD1) i symulator nadal wykrywany jako 0x11; razem 151/151.
   PODSUMOWANIE JAZDY — ETYKIETY W 2 WIERSZACH (0.9.156): w pojedynczych
   kafelkach (przyspieszenie/opóźnienie/dystans/czas) etykieta łamie się
   zawsze na dwa wiersze (nazwa nad kwalifikatorem — „Przyspieszenie" /
