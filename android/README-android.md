@@ -417,7 +417,12 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
-  BIEG N NA ZIELENONO W KOKPICIE (0.9.155): na „Cyfrowym" litera luzu „N"
+  PODSUMOWANIE JAZDY — ETYKIETY W 2 WIERSZACH (0.9.156): w pojedynczych
+  kafelkach (przyspieszenie/opóźnienie/dystans/czas) etykieta łamie się
+  zawsze na dwa wiersze (nazwa nad kwalifikatorem — „Przyspieszenie" /
+  „maksymalne"), także w poziomie gdzie kafle są szerokie. Zmiana
+  wyłącznie UI (bez nowych testów; 148/148).
+  BIEG N NA ZIELENONO W KOKPICIE (0.9.155): na "Cyfrowym" litera luzu "N"
   świeci się na zielono (0xFF30D158, z zieloną poświatą — jak kontrolka N
   w Hondzie); biegi 1-6 pozostają cyan. Zmiana wyłącznie UI (bez nowych
   testów; 148/148).

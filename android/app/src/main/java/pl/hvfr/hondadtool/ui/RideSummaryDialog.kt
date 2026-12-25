@@ -253,7 +253,9 @@ private fun SingleTile(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            label,
+            // two-line label (metric name over qualifier) reads better in
+            // landscape where the tiles get wide
+            label.replace(" ", "\n"),
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = KMH_GRAY,
