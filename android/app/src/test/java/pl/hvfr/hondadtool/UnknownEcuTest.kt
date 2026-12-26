@@ -190,6 +190,19 @@ class UnknownEcuTest {
     }
 
     @Test
+    fun `VFR1200X dual-sensor O2 table serves both sides from 0x21`() {
+        val ecu = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
+        assertTrue(ecu.wakeAndInit())
+        assertEquals(0x16, ecu.detectLiveTableOrNull())
+        // cold sensors: FF 80 00 per side -> 5.00 V, trim ~0 %
+        val s1 = ecu.readO2(1)
+        assertEquals(5.0, s1["o2_v"]!!, 0.01)
+        val s2 = ecu.readO2(2)
+        assertEquals(5.0, s2["o2_v"]!!, 0.01)
+        assertEquals(0.4, s1["stft"]!!, 0.1)
+    }
+
+    @Test
     fun `forced VFR800F profile makes VFR1200X fall back to diagnostic mode`() {
         val ecu = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
         assertTrue(ecu.wakeAndInit())

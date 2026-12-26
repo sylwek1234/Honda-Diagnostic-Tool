@@ -214,8 +214,11 @@ Prędkości w 0x16 **brak** (motocykl stał — do potwierdzenia w jeździe).
   bajt[2] = 0x00 przy DCT w P — kalibracja biegów dopiero w jeździe.
 - **0xD0**: **żywa** — zmieniają się bajt[0] (0x82/0x01), [11–12] (u16 347–364)
   i [19]; zawartość do zdekodowania.
-- **0x21 / 0x71**: `FF 80 00 FF 80 00` bez zmian nawet przy pracującym silniku —
-  statyczne lub zamrożone; do weryfikacji w jeździe (sondy rozgrzane).
+- **0x21 / 0x71**: **0x21 jest żywa** — na ciepłym jałowym `0E 80 01 1A 80 01`
+  (sonda 1: 0,27 V, sonda 2: 0,51 V — pętla closed-loop pracuje; na zimno
+  `FF 80 00 FF 80 00`). Format: 2 sondy × 3 B (o2_v, stft, heater) — aplikacja
+  od 0.9.165 czyta obie strony z tabeli 0x21. **0x71** = zamrożona kopia
+  (freeze frame, jak 0x66 dla 0x16) — do potwierdzenia.
 
 **DTC dla MGHHA07:** publicznie dostępne źródła nie dokumentują identyfikatorów
 komend odczytu/kasowania DTC dla tej rodziny (MCU Innovations potwierdza tylko

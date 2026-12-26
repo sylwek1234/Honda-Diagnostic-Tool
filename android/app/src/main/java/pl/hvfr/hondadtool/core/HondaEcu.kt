@@ -183,10 +183,19 @@ class HondaEcu(val link: KLineLink) {
         readLiveFrame(tableId).decoded
 
     fun readO2(side: Int = 1): Map<String, Double?> {
-        val tid = O2_TABLES[side] ?: 0x20
+        // VFR800F: one sensor per table (0x20 = #1, 0x21 = #2, 3 B each).
+        // 38770-MGH (VFR1200X, liveTable 0x16/0x66): table 0x21 carries BOTH
+        // sensors as 2 x 3 B (verified live 2026-12-26: 0E 80 01 1A 80 01 at
+        // warm idle vs FF 80 00 FF 80 00 cold; 0x71 is its freeze frame).
+        val mgh = liveTable == 0x16 || liveTable == 0x66
+        val tid = if (mgh) 0x21 else (O2_TABLES[side] ?: 0x20)
         val payload = tableRequest(Frames.CMD_READ_TABLE, tid)
-        if (payload.size != 3) throw MaxRetriesError("unexpected O2 payload for table 0x%02X".format(tid))
-        return Decode.decodeO2(tid, payload)
+        val sub = when {
+            mgh && payload.size == 6 -> payload.copyOfRange((side - 1) * 3, (side - 1) * 3 + 3)
+            payload.size == 3 -> payload
+            else -> throw MaxRetriesError("unexpected O2 payload for table 0x%02X".format(tid))
+        }
+        return Decode.decodeO2(tid, sub)
     }
 
     /** Read DTCs from the ECM ID table (byte 5 = count, bytes 6.. = codes). */

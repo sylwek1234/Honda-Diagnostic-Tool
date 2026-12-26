@@ -1,9 +1,8 @@
-﻿Wersja 0.9.164-VFR1200X_test (Android — WERSJA TESTOWA):
-- VFR1200X (38770-MGH): pełniejsze dekodowanie tabeli live 0x16 na podstawie
-  logu jałowego (821 ramek): potwierdzone RPM, akumulator (×0,1 V), wtrysk
-  (u16, jak w VFR800F), zapłon (jak w VFR800F) i spalanie; MAP i TPS jako
-  wstępne (1000 mbar = atmosfera przy wyłączonym silniku). ECT/IAT/prędkość
-  i pozostałe bajty — po kolejnej jeździe.
-- Ustalenia: 0x66 to zamrożony snapshot (freeze frame), 0xD1 bajt[4] = flaga
-  pracy silnika (jak w VFR800F), 0xD0 jest żywa.
-- Testy JVM: 181/181.
+﻿Wersja 0.9.165-VFR1200X_test (Android — WERSJA TESTOWA):
+- VFR1200X (38770-MGH): zakladka O2 obsluguje tabele 0x21 z DWOMA sondami
+  (2 x 3 B) - potwierdzone na zywym silniku (0.27 V / 0.51 V na cieplym
+  jalowym). 0x71 to prawdopodobnie zamrozona kopia (freeze frame).
+- Potwierdzone w logu 10:34: auto-rozpoznanie profilu po calid (08017D0101),
+  dekodowanie live: RPM 1096-1278, akumulator z dołkiem rozruchowym
+  9.3 V -> 14.6 V, MAP 570-680 mbar na jalowym.
+- Testy JVM: 182/182.
