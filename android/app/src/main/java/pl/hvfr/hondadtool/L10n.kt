@@ -474,6 +474,10 @@ object L10n {
         "Rozpoznano sterownik" to "ECU identified",
         "Tabela live: " to "Live table: ",
         "Tryb diagnostyczny (Skaner tabel)" to "Diagnostic mode (table scanner)",
+        // cockpit clock tile (bottom row, cycles on tap)
+        "GODZINA" to "TIME",
+        "DATA" to "DATE",
+        "CZAS PRZEJAZDU" to "RIDE TIME",
         // ROM / Flash tab
         "Kopia ROM, zapis Flash i Recovery" to "ROM backup, flash write and recovery",
         "Akumulator" to "Battery",

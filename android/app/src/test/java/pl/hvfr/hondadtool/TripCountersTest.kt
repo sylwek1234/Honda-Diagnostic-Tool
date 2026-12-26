@@ -11,6 +11,7 @@ import pl.hvfr.hondadtool.ui.AverageSpeedGate
 import pl.hvfr.hondadtool.ui.TripCounter
 import pl.hvfr.hondadtool.ui.TripResets
 import pl.hvfr.hondadtool.ui.since
+import pl.hvfr.hondadtool.ui.cockpitClockAt
 import pl.hvfr.hondadtool.ui.summaryButtonAt
 import pl.hvfr.hondadtool.ui.tripCounterAt
 
@@ -97,15 +98,24 @@ class TripCountersTest {
     @Test
     fun `bottom row hit test picks the tapped trip counter`() {
         assertEquals(TripCounter.DISTANCE, tripCounterAt(40f, 380f))
-        assertEquals(TripCounter.DISTANCE, tripCounterAt(249.9f, 440f))
-        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(250f, 340f))
-        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(489.9f, 400f))
-        assertEquals(TripCounter.FUEL, tripCounterAt(490f, 400f))
-        assertEquals(TripCounter.FUEL, tripCounterAt(850f, 400f))
+        assertEquals(TripCounter.DISTANCE, tripCounterAt(204.9f, 440f))
+        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(205f, 340f))
+        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(384.9f, 400f))
+        assertEquals(TripCounter.FUEL, tripCounterAt(385f, 400f))
+        assertEquals(TripCounter.FUEL, tripCounterAt(550f, 400f))
         assertNull(tripCounterAt(39.9f, 380f))
-        assertNull(tripCounterAt(850.1f, 380f))  // right of fuel: the summary button
+        assertNull(tripCounterAt(555f, 380f))    // the clock tile (not a trip counter)
+        assertNull(tripCounterAt(850.1f, 380f))  // right of the clock: the summary button
         assertNull(tripCounterAt(920.1f, 380f))
         assertNull(tripCounterAt(370f, 339.9f)) // divider / dashboard above
+        // clock tile zone: 4th column of the bottom row
+        assertTrue(cockpitClockAt(560f, 380f))
+        assertTrue(cockpitClockAt(675f, 440f))
+        assertTrue(cockpitClockAt(770f, 340f))
+        assertFalse(cockpitClockAt(549.9f, 380f))
+        assertFalse(cockpitClockAt(770.1f, 380f))
+        assertFalse(cockpitClockAt(675f, 339.9f))
+        assertFalse(cockpitClockAt(675f, 440.1f))
         assertNull(tripCounterAt(370f, 440.1f)) // below the card
     }
 

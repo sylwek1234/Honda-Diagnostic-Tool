@@ -435,6 +435,17 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   wpisem w `EcuProfiles.KNOWN` (menu i auto-detekcja podchwytują same).
   Testy `EcuProfilesTest` (5), `UnknownEcuTest` (5, z wymuszonym profilem);
   razem 179/179.
+  KOKPIT — ZEGAR W DOLNYM RZĘDzie OBOK DYSTANS/ŚREDNIA PRĘDKOŚĆ/ŚREDNIE SPALANIE (0.9.170-VFR1200X_test):
+  po zgłoszeniu przeprojektowane: zegar to nie nakładka na dole, tylko **4.
+  kafel dolnego rzędu deski cyfrowej**, obok DYSTANS | ŚREDNIA PRĘDKOŚĆ |
+  ŚREDNIE SPALANIE. Kolumny przetasowane (DYSTANS 40–205, ŚREDNIA PRĘDKOŚĆ
+  205–385, ŚREDNIE SPALANIE 385–550, ZEGAR 550–770, przycisk podsumowania bez
+  zmian), strefy dotyku w `TripCounters.kt` zaktualizowane. Kafel cyklicznie
+  zmienia treść po dotknięciu: **GODZINA** (HH:MM:SS, co sekundę) → **DATA**
+  (dzień tygodnia + d.MM.yyyy) → **CZAS PRZEJAZDU** (od początku sesji) →
+  GODZINA; etykieta kafla mówi, co akurat pokazuje. Nakładka z 0.9.169
+  usunięta. Testy `CockpitClockTest` (4) + strefy dotyku w `TripCountersTest`;
+  razem 192/192.
   KOKPIT — ZEGAR NA DOLE: GODZINA / DATA / CZAS PRZEJAZDU (0.9.169-VFR1200X_test):
   na dole Kokpitu jest teraz klikalna linia zegara: **godzina** (HH:MM:SS,
   odświeżana co sekundę) → po kliknięciu **data** (skrócony dzień tygodnia +

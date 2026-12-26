@@ -40,20 +40,29 @@ fun List<SampleRecord>.since(fromTs: Double?): List<SampleRecord> =
     if (fromTs == null) this else dropWhile { it.ts < fromTs }
 
 /**
- * Hit-test of the bottom row in the 960×440 dashboard design space:
- * DYSTANS (x 40..250) | ŚREDNIA PRĘDKOŚĆ (250..490) | ŚREDNIE SPALANIE
- * (490..850), all in the y 340..440 strip under the divider; to the right
- * of the fuel column sits the ride-summary button ([summaryButtonAt]).
+ * Hit-test of the bottom row in the 960×440 dashboard design space (four
+ * columns since the clock tile in 0.9.170):
+ * DYSTANS (x 40..205) | ŚREDNIA PRĘDKOŚĆ (205..385) | ŚREDNIE SPALANIE
+ * (385..550) | GODZINA/DATA/CZAS (550..770), all in the y 340..440 strip
+ * under the divider; to the right sits the ride-summary button
+ * ([summaryButtonAt]).
  */
 fun tripCounterAt(x: Float, y: Float): TripCounter? {
     if (y < 340f || y > 440f) return null
     return when {
-        x >= 40f && x < 250f -> TripCounter.DISTANCE
-        x >= 250f && x < 490f -> TripCounter.AVG_SPEED
-        x >= 490f && x <= 850f -> TripCounter.FUEL
+        x >= 40f && x < 205f -> TripCounter.DISTANCE
+        x >= 205f && x < 385f -> TripCounter.AVG_SPEED
+        x >= 385f && x <= 550f -> TripCounter.FUEL
         else -> null
     }
 }
+
+/**
+ * Clock tile zone (GODZINA / DATA / CZAS PRZEJAZDU, tap cycles the mode):
+ * the 4th column of the bottom row.
+ */
+fun cockpitClockAt(x: Float, y: Float): Boolean =
+    x >= 550f && x <= 770f && y >= 340f && y <= 440f
 
 /**
  * Ride-summary button zone: the list icon right of ŚREDNIE SPALANIE

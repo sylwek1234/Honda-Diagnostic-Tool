@@ -115,6 +115,9 @@ fun DigitalScreen(
     statsKey: Any? = null,
     resets: TripResets = TripResets.NONE,
     onReset: (TripCounter) -> Unit = {},
+    clockLabel: String = "",
+    clockText: String = "",
+    onClockCycle: () -> Unit = {},
     preview: Boolean = false,
 ) {
     val shown = if (preview) PREVIEW_SAMPLE else sample
@@ -198,6 +201,7 @@ fun DigitalScreen(
                                     val dx = tap.x / sx
                                     val dy = tap.y / sy
                                     if (summaryButtonAt(dx, dy)) showSummary = true
+                                    else if (cockpitClockAt(dx, dy)) onClockCycle()
                                     else tripCounterAt(dx, dy)?.let { resetDialog = it }
                                 }
                             }
@@ -206,7 +210,7 @@ fun DigitalScreen(
             ) {
                 drawDashboard(
                     measurer, shown, distanceText, shownAvgSpeed, fuelReadout,
-                    accelMs2, thumbnail = preview,
+                    accelMs2, clockLabel, clockText, thumbnail = preview,
                 )
             }
         }
@@ -258,6 +262,8 @@ private fun DrawScope.drawDashboard(
     shownAvgSpeed: Double?,
     fuelReadout: TripStats.FuelReadout?,
     accelMs2: Float?,
+    clockLabel: String,
+    clockText: String,
     thumbnail: Boolean,
 ) {
     val sx = size.width / DESIGN_W
@@ -479,7 +485,8 @@ private fun DrawScope.drawDashboard(
         style(28f, 10f, FontWeight.Bold, ectColor, letterSpacingPx = 1f),
     )
 
-    // ---- bottom row: DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE ----------
+    // ---- bottom row: DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE | ZEGAR --
+    // four columns since the clock tile in 0.9.170 (zones in TripCounters.kt)
     val labelStyle = style(14f, 7.5f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f)
     val valueStyle = style(36f, 12f, FontWeight.ExtraBold, VALUE_LIGHT, FontFamily.Monospace)
 
@@ -491,24 +498,31 @@ private fun DrawScope.drawDashboard(
         }
     }
 
-    drawAt(L10n.tr("DYSTANS"), 60f, 374f, 0f, labelStyle)
+    drawAt(L10n.tr("DYSTANS"), 55f, 374f, 0f, labelStyle)
     drawAt(
         valueWithUnit(distanceText, "km"),
-        60f, 412f, 0f, valueStyle,
+        55f, 412f, 0f, valueStyle,
     )
 
-    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 370f, 374f, 0.5f, labelStyle)
+    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 290f, 374f, 0.5f, labelStyle)
     drawAt(
         valueWithUnit(shownAvgSpeed?.let { "%.1f".format(it) } ?: "—", "km/h"),
-        370f, 412f, 0.5f, valueStyle,
+        290f, 412f, 0.5f, valueStyle,
     )
 
     // average fuel consumption: L/100 km whenever the bike is moving (speed > 0),
     // L/h at standstill — see TripStats.fuelReadout (computed from the zeroing point)
     val fuelValue: AnnotatedString = if (fuelReadout != null) valueWithUnit(fuelReadout.value, fuelReadout.unit)
     else buildAnnotatedString { append("—") }
-    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 705f, 374f, 0.5f, labelStyle)
-    drawAt(fuelValue, 705f, 412f, 0.5f, valueStyle)
+    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 460f, 374f, 0.5f, labelStyle)
+    drawAt(fuelValue, 460f, 412f, 0.5f, valueStyle)
+
+    // clock tile (0.9.170): tap cycles time -> date -> ride duration; the
+    // value is monospace like the other readouts, the label names the mode
+    if (!thumbnail) {
+        drawAt(clockLabel, 675f, 374f, 0.5f, labelStyle)
+        drawAt(clockText, 675f, 412f, 0.5f, valueStyle)
+    }
 
     // ---- ride-summary button (bottom-right, right of ŚREDNIE SPALANIE) ------
     // just three horizontal gray lines (no frame) — opens the ride summary

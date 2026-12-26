@@ -1,5 +1,7 @@
-﻿Wersja 0.9.169-VFR1200X_test (Android — WERSJA TESTOWA):
-- Kokpit: na dole nowa klikalna linia zegara - godzina (HH:MM:SS, co sekunde),
-  po kliknieciu data (dzien tygodnia + d.MM.yyyy), po kliknieciu aktualny
-  czas przejazdu (od poczatku sesji), kolejne klikniecie wraca do godziny.
+﻿Wersja 0.9.170-VFR1200X_test (Android — WERSJA TESTOWA):
+- Kokpit: zegar (z 0.9.169) przeniesiony z nakładki do dolnego rzedu deski
+  cyfrowej jako 4. kafel - obok DYSTANS, SREDNIA PREDKOSC i SREDNIE SPALANIE.
+  Dotkniecie kafla zmienia tresc: godzina (HH:MM:SS) -> data (dzien tygodnia
+  + d.MM.yyyy) -> czas przejazdu (od poczatku sesji) -> godzina. Kolumny
+  dolnego rzedu przetasowane, strefy dotyku licznikow zaktualizowane.
 - Testy JVM: 192/192.
