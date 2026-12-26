@@ -61,6 +61,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
 import pl.hvfr.hondadtool.core.DtcDb
+import pl.hvfr.hondadtool.core.EcuProfiles
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.GearPos
 import pl.hvfr.hondadtool.core.HondaEcu
@@ -382,6 +383,18 @@ fun App() {
     // true = the viewer shows the COMBINED session log (data + comm frames);
     // false = the classic communication log / whole app log viewer
     var appLogIsSessionFullLog by remember { mutableStateOf(false) }
+    // ECU model selection: "auto" (calibration-ID detection) or a forced profile
+    var ecuModel by remember { mutableStateOf(prefs.getString("ecu_model", EcuProfiles.AUTO) ?: EcuProfiles.AUTO) }
+    var showEcuModel by remember { mutableStateOf(false) }
+    var ecuDetectedInfo by remember { mutableStateOf("") }
+    var ecuDetectedTable by remember { mutableStateOf<Int?>(null) }
+    // brief "ECU identified" popup right after a successful connect
+    var showEcuDetected by remember { mutableStateOf(false) }
+    fun updateEcuModel(id: String) {
+        ecuModel = id
+        prefs.edit().putString("ecu_model", id).apply()
+        AppLogger.log("CONN", "Wybór modelu ECU: $id")
+    }
     // most recent live session id ("last session" log even before the save finishes)
     var lastLiveSessionId by remember { mutableStateOf<Long?>(null) }
     var recorder by remember { mutableStateOf<SessionRecorder?>(null) }
@@ -542,22 +555,35 @@ fun App() {
                     if (!ecu.wakeAndInit()) {
                         throw IllegalStateException(L10n.tr("ECU nie odpowiedział (czy zapłon jest ON?)"))
                     }
-                    // Unknown ECU (e.g. VFR1200X): none of the VFR800F live tables
+                    // ECU profile: forced from the "Model ECU…" menu, or auto-
+                    // detected from the calibration ID (bytes 0-4 of table 0x00).
+                    // Unknown ECU (e.g. VFR1200X): none of the probed live tables
                     // matched, but wake/init worked — stay connected in diagnostic
                     // mode so the table scanner (0x00-0xFF) can run.
-                    val table: Int? = ecu.detectLiveTableOrNull()
+                    val forcedProfile = EcuProfiles.byIdOrNull(ecuModel)
+                    val ecmPayload = runCatching { ecu.ecmId() }.getOrDefault(ByteArray(0))
+                    val calId = EcuProfiles.calIdOf(ecmPayload)
+                    val autoProfile = EcuProfiles.detectByCalId(calId)
+                    val profile = forcedProfile ?: autoProfile
+                    val table: Int? = ecu.detectLiveTableOrNull(
+                        profile?.liveCandidates ?: HondaEcu.LIVE_TABLE_CANDIDATES,
+                    )
+                    val resolved = forcedProfile ?: (autoProfile ?: EcuProfiles.refineByTable(table))
                     if (table != null) {
                         AppLogger.log("CONN", "Wykryto tabelę live: 0x%02X".format(table))
                     } else {
                         AppLogger.log(
                             "CONN",
-                            "Brak znanej tabeli live (0x10/0x11/0x13/0x17) — tryb diagnostyczny: " +
+                            "Brak znanej tabeli live — tryb diagnostyczny: " +
                                 "połączenie utrzymane, dostępny Skaner tabel 0x00-0xFF",
                         )
                     }
-                    val ecm = runCatching {
-                        ecu.ecmId().joinToString(" ") { "%02X".format(it) }
-                    }.getOrDefault("")
+                    AppLogger.log(
+                        "CONN",
+                        "Profil ECU: ${resolved?.name ?: "nieznany"} (calid ${calId ?: "-"}, " +
+                            "wybór: ${forcedProfile?.name ?: "auto"})",
+                    )
+                    val ecm = ecmPayload.joinToString(" ") { "%02X".format(it) }
                     // simulator sessions are NOT recorded into the history
                     val rec = if (recordSessions && !useSim) {
                         sessionStore.newRecorder("USB", ecm).also {
@@ -577,6 +603,10 @@ fun App() {
                         connectedSim = useSim
                         busy = false
                         ecuLinkUp = true
+                        ecuDetectedInfo = (resolved?.name ?: L10n.tr("Nieznany ECU")) +
+                            (calId?.let { " · " + L10n.tr("Identyfikator kalibracji: ") + it } ?: "")
+                        ecuDetectedTable = table
+                        if (!useSim) showEcuDetected = true
                         status = L10n.connectedStatus(useSim, table)
                     }
                     var readErrors = 0
@@ -2024,6 +2054,13 @@ fun App() {
                                     showScanner = true
                                 },
                             )
+                            DropdownMenuItem(
+                                text = { Text(L10n.tr("Model ECU…")) },
+                                onClick = {
+                                    menuOpen = false
+                                    showEcuModel = true
+                                },
+                            )
                             devices.forEach { dev ->
                                 DropdownMenuItem(
                                     text = { Text(L10n.tr("Wybierz port: ") + dev.deviceName) },
@@ -2547,6 +2584,85 @@ fun App() {
     // -- ROM read result dialog (explicit OK click required) -----------------
     romResult?.let { outcome ->
         RomReadResultDialog(outcome = outcome, onDismiss = { romResult = null })
+    }
+
+    // -- ECU model selection dialog -----------------------------------------
+    if (showEcuModel) {
+        AlertDialog(
+            onDismissRequest = { showEcuModel = false },
+            title = { Text(L10n.tr("Model ECU")) },
+            text = {
+                Column {
+                    if (ecuDetectedInfo.isNotBlank()) {
+                        Text(
+                            L10n.tr("Wykryto przy ostatnim połączeniu: ") + ecuDetectedInfo,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { updateEcuModel(EcuProfiles.AUTO) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = ecuModel == EcuProfiles.AUTO,
+                            onClick = { updateEcuModel(EcuProfiles.AUTO) },
+                        )
+                        Text(L10n.tr("Auto — rozpoznawanie automatyczne (zalecane)"))
+                    }
+                    EcuProfiles.KNOWN.forEach { p ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { updateEcuModel(p.id) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = ecuModel == p.id,
+                                onClick = { updateEcuModel(p.id) },
+                            )
+                            Text(p.name)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        L10n.tr("Zmiana zadziała przy następnym połączeniu."),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showEcuModel = false }) { Text(L10n.tr("Zamknij")) }
+            },
+        )
+    }
+
+    // -- brief "ECU identified" popup (auto-dismisses) -----------------------
+    if (showEcuDetected) {
+        AlertDialog(
+            onDismissRequest = { showEcuDetected = false },
+            title = { Text(L10n.tr("Rozpoznano sterownik")) },
+            text = {
+                Column {
+                    Text(ecuDetectedInfo)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        ecuDetectedTable?.let { L10n.tr("Tabela live: ") + "0x%02X".format(it) }
+                            ?: L10n.tr("Tryb diagnostyczny (Skaner tabel)"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showEcuDetected = false }) { Text("OK") }
+            },
+        )
+        LaunchedEffect(showEcuDetected) {
+            delay(3000)
+            showEcuDetected = false
+        }
     }
 
     // -- app diagnostic log dialog ------------------------------------------

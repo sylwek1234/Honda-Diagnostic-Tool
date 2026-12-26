@@ -135,8 +135,15 @@ class HondaEcu(val link: KLineLink) {
      * (e.g. VFR1200X / other Keihin K-Line ECUs) — the caller can still keep
      * the diagnostic session open for the table scanner (0x00-0xFF).
      */
-    fun detectLiveTableOrNull(): Int? {
-        for (tid in LIVE_TABLE_CANDIDATES) {
+    /**
+     * Probe the live-table candidates in order. [candidates] defaults to all
+     * known tables; an [EcuProfile] passes its own (shorter) list so a known
+     * ECU skips probing tables it cannot have.
+     */
+    fun detectLiveTableOrNull(
+        candidates: List<Int> = LIVE_TABLE_CANDIDATES,
+    ): Int? {
+        for (tid in candidates) {
             val payload = readTable(tid)
             if (payload.size == (Decode.LIVE_PAYLOAD_SIZES[tid] ?: -1)) {
                 liveTable = tid
@@ -147,8 +154,8 @@ class HondaEcu(val link: KLineLink) {
         return null
     }
 
-    fun detectLiveTable(): Int =
-        detectLiveTableOrNull()
+    fun detectLiveTable(candidates: List<Int> = LIVE_TABLE_CANDIDATES): Int =
+        detectLiveTableOrNull(candidates)
             ?: throw MaxRetriesError("no supported live table found (0x10/0x11/0x13/0x17)")
 
     /** One live-table answer: raw payload + decoded values (same read, no second request). */

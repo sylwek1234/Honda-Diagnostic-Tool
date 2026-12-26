@@ -182,6 +182,13 @@ jako tabelę live (`LIVE_TABLE_CANDIDATES` = 0x11, 0x17, 0x13, 0x10, 0x16,
 surowe payloady 0x16/0x66/0x21/0x71/0xD0/0xD1 są zapisywane do sesji
 (`raw_tables.json`) co próbkę / co ~4,5 s.
 
+**DTC dla MGHHA07:** publicznie dostępne źródła nie dokumentują identyfikatorów
+komend odczytu/kasowania DTC dla tej rodziny (MCU Innovations potwierdza tylko
+*że* funkcje są obsługiwane komercyjnie). Aplikacja **nie zgaduje** komend:
+odczyt DTC korzysta z konwencji PEP/SPC (tabela 0x00, bajt 5 = liczba kodów) —
+dla MGH zwraca więc 0 kodów i **status DTC dla tego ECU jest niezweryfikowany**,
+dopóki nie potwierdzimy formatu na realnym motocyklu.
+
 **Źródła zewnętrzne (zgodne z pomiarami):**
 - AutotronicCommunity, *Honda Keihin KLine Protocol* (GitHub) — wake/init,
   checksum `100 − (Σ AND FF)`, przykłady ramek; capture „ECU HONDA K25 901"

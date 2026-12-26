@@ -1,9 +1,10 @@
-﻿Wersja 0.9.162-VFR1200X_test (Android — WERSJA TESTOWA):
-- VFR1200X Crosstourer (ECU 38770-MGH-N12, Keihin SH7058, K-Line PGM-FI):
-  aplikacja wykrywa teraz tabelę live 0x16 (26 B) i utrzymuje normalną sesję
-  live (status "tabela 0x16"). Dekodowanie jest wstępne (RPM, TPS), ale
-  surowe payloady 0x16/0x66/0x21/0x71/0xD0/0xD1 są zapisywane do sesji —
-  z logu jazdy zdekodujemy pełny układ 26 bajtów.
-- VFR800F bez zmian (0x16/0x66 są puste, swoje tabele wykrywa jak dotąd).
-- Tryb diagnostyczny ze skanerem pozostaje dla ECU bez żadnej znanej tabeli.
-- Testy JVM: 174/174.
+﻿Wersja 0.9.163-VFR1200X_test (Android — WERSJA TESTOWA):
+- Nowe w menu: "Model ECU…" — wybór Auto (zalecane) / VFR800F (RC79) /
+  VFR1200X Crosstourer (MGH). Domyślnie auto: przy połączeniu aplikacja
+  rozpoznaje model po identyfikatorze kalibracji (bajty 0–4 tabeli 0x00)
+  i sonduje tylko tabele danego profilu; nieznany ECU = sonda wszystkich
+  tabel + tryb diagnostyczny. Wybór zapamiętywany, działa od następnego
+  połączenia; kolejne modele Hondy będą dokładane do tej listy.
+- Zaraz po połączeniu na ~3 s pokazuje się okienko "Rozpoznano sterownik":
+  profil + identyfikator kalibracji + tabela live (lub tryb diagnostyczny).
+- Testy JVM: 180/180.

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.hvfr.hondadtool.core.EcuProfiles
 import pl.hvfr.hondadtool.core.Frames
 import pl.hvfr.hondadtool.core.HondaEcu
 import pl.hvfr.hondadtool.core.KLineLink
@@ -163,6 +164,18 @@ class UnknownEcuTest {
             threw = true
         }
         assertTrue(threw)
+    }
+
+    @Test
+    fun `forced VFR800F profile makes VFR1200X fall back to diagnostic mode`() {
+        val ecu = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
+        assertTrue(ecu.wakeAndInit())
+        // user forced "VFR800F" in the menu: only its tables are probed, none
+        // exists on this ECU -> diagnostic session (the user's explicit choice)
+        assertNull(ecu.detectLiveTableOrNull(EcuProfiles.VFR800F.liveCandidates))
+        // the VFR1200X profile finds 0x16 immediately (no probing of empty tables)
+        assertEquals(0x16, ecu.detectLiveTableOrNull(EcuProfiles.VFR1200X.liveCandidates))
+        assertEquals(0x16, ecu.liveTable)
     }
 
     @Test

@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…"): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (od 0.9.160: pełny log sesji — dane + log komunikacji — jako TXT; wcześniej plik `.hvfr`, który od 0.9.160 udostępnia się przyciskiem „Plik .hvfr" w podglądzie logu) i **Log sesji** (od 0.9.160: jeden podgląd z WSZYSTKIM — metadane, DTC, próbki i surowe ramki TX/RX tej sesji — z przyciskiem „Wyślij na serwer"); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 174/174 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 4 `UnknownEcuTest` + 10 `GearFilterTest` + 12 `SessionRawTest`)
+- Testy JVM: 180/180 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 5 `UnknownEcuTest` + 10 `GearFilterTest` + 12 `SessionRawTest` + 5 `EcuProfilesTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -417,6 +417,24 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   w szerszej kolumnie). Segmenty: 0..11 = `floor(ect/10)` z ograniczeniem
   do 0..11, ponad 110 °C zapala wszystkie. Testy `TempBarTest` (4);
   razem 133/133.
+  WYBÓR MODELU ECU W MENU — AUTO PO IDENTYFIKATORZE KALIBRACJI (0.9.163-VFR1200X_test):
+  bajty 0–4 tabeli 0x00 (ECM ID) to identyfikator kalibracji ECU: VFR800F
+  (38770-MJM) = `01017A0103`, VFR1200X (38770-MGH-N12) = `08017D0101` (inne
+  warianty N12: `08017D0301`). Nowy moduł `EcuProfiles` (profile = nazwa,
+  znane calidy, kolejność tabel live): przy połączeniu aplikacja czyta ECM ID,
+  rozpoznaje profil po calid i sonduje tylko tabele tego profilu (VFR800F:
+  0x11/0x17/0x13/0x10, VFR1200X: 0x16/0x66); nieznany calid → sonda wszystkich
+  znanych tabel + klasyfikacja po znalezionej tabeli. W menu ⋮ jest pozycja
+  **„Model ECU…”** z wyborem: **Auto (zalecane)** / VFR800F (RC79) /
+  VFR1200X Crosstourer (MGH); wybór jest zapamiętywany i działa od następnego
+  połączenia (wymuszenie profilu pozwala np. na celowy tryb diagnostyczny).
+  Dialog pokazuje też, co wykryto przy ostatnim połączeniu (nazwa profilu +
+  calid); log CONN zapisuje rozpoznanie, a **zaraz po połączeniu na ~3 s
+  pojawia się okienko „Rozpoznano sterownik"** (profil + calid + tabela live
+  lub tryb diagnostyczny; znika samo lub po OK). Kolejne modele Hondy dodajemy
+  wpisem w `EcuProfiles.KNOWN` (menu i auto-detekcja podchwytują same).
+  Testy `EcuProfilesTest` (5), `UnknownEcuTest` (5, z wymuszonym profilem);
+  razem 179/179.
   VFR1200X (38770-MGH) — WYKRYWANIE TABELI LIVE 0x16 (0.9.162-VFR1200X_test):
   realny skan pełny 2026-12-26 (ECU 38770-MGH-N12, „1200X 2016 DCT", Keihin
   SH7058, K-Line PGM-FI) pokazał 7/256 tabel: 0x00 ECM ID 10 B (bajty 0–4 =

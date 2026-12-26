@@ -461,6 +461,19 @@ object L10n {
         // combined session log (data + communication frames)
         "LOG KOMUNIKACJI (ramki TX/RX):" to "COMMUNICATION LOG (TX/RX frames):",
         "Plik .hvfr" to ".hvfr file",
+        // ECU model selection
+        "Model ECU…" to "ECU model…",
+        "Model ECU" to "ECU model",
+        "Auto — rozpoznawanie automatyczne (zalecane)" to
+            "Auto — automatic detection (recommended)",
+        "Zmiana zadziała przy następnym połączeniu." to
+            "The change takes effect on the next connection.",
+        "Wykryto przy ostatnim połączeniu: " to "Detected on the last connection: ",
+        "Identyfikator kalibracji: " to "Calibration ID: ",
+        "Nieznany ECU" to "Unknown ECU",
+        "Rozpoznano sterownik" to "ECU identified",
+        "Tabela live: " to "Live table: ",
+        "Tryb diagnostyczny (Skaner tabel)" to "Diagnostic mode (table scanner)",
         // ROM / Flash tab
         "Kopia ROM, zapis Flash i Recovery" to "ROM backup, flash write and recovery",
         "Akumulator" to "Battery",
