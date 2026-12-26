@@ -1,6 +1,7 @@
 package pl.hvfr.hondadtool.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -41,11 +42,16 @@ fun HistoryDialog(
     onShareSession: (Long) -> Unit,
     /** Opens the combined session log viewer (with upload to the server). */
     onOpenSessionLog: (Long) -> Unit,
+    /** Ids locked against deletion (prefs-backed). */
+    lockedSessions: Set<Long>,
+    /** Saves a custom label and/or the delete lock for the session. */
+    onRenameSession: (Long, String, Boolean) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val btnShape = RoundedCornerShape(6.dp)
     val btnDark = Color(0xFF2C2C2E)
     var pendingDelete by remember { mutableStateOf<SessionMeta?>(null) }
+    var pendingRename by remember { mutableStateOf<SessionMeta?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -150,18 +156,20 @@ fun HistoryDialog(
                         itemsIndexed(sessions, key = { _, s -> s.id }) { index, s ->
                             if (index > 0) {
                                 HorizontalDivider(
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    thickness = 2.dp,
+                                    color = MaterialTheme.colorScheme.outline,
                                 )
                             }
                             SessionRow(
                                 s = s,
+                                locked = lockedSessions.contains(s.id),
                                 btnDark = btnDark,
                                 btnShape = btnShape,
                                 onReplay = { onReplay(s.id) },
                                 onSummary = { onSummary(s.id) },
                                 onShareSession = { onShareSession(s.id) },
                                 onOpenSessionLog = { onOpenSessionLog(s.id) },
+                                onRenameClick = { pendingRename = s },
                                 onDelete = { pendingDelete = s },
                             )
                         }
@@ -169,6 +177,53 @@ fun HistoryDialog(
                 }
             }
         }
+    }
+
+    // Custom label + delete lock (tap on the session label or the lock badge)
+    pendingRename?.let { s ->
+        val initialLocked = lockedSessions.contains(s.id)
+        var name by remember { mutableStateOf(if (s.label == "USB" || s.label == "Sesja") "" else s.label) }
+        var locked by remember { mutableStateOf(initialLocked) }
+        AlertDialog(
+            onDismissRequest = { pendingRename = null },
+            title = { Text(L10n.tr("Nazwa sesji")) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        singleLine = true,
+                        label = { Text(L10n.tr("Nazwa własna")) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = locked, onCheckedChange = { locked = it })
+                        Text(L10n.tr("Zablokuj przed usunięciem"), fontSize = 14.sp)
+                    }
+                    if (initialLocked) {
+                        Text(
+                            L10n.tr("Sesja zablokowana przed usunięciem."),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRenameSession(s.id, name.trim(), locked)
+                    pendingRename = null
+                }) { Text(L10n.tr("Zapisz")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRename = null }) { Text(L10n.tr("Anuluj")) }
+            },
+        )
     }
 
     // Confirmation before an irreversible delete (.hvfr + text log)
@@ -206,33 +261,43 @@ fun HistoryDialog(
 @Composable
 private fun SessionRow(
     s: SessionMeta,
+    locked: Boolean,
     btnDark: Color,
     btnShape: RoundedCornerShape,
     onReplay: () -> Unit,
     onSummary: () -> Unit,
     onShareSession: () -> Unit,
     onOpenSessionLog: () -> Unit,
+    onRenameClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Line 1: Label + Time span
+        // Line 1: Label (tap = rename / lock) + Time span
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                s.label.ifBlank { L10n.tr("Sesja") },
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = if (s.label.contains("SYMULATOR", ignoreCase = true)) Color(0xFF0A84FF)
-                else Color(0xFF30D158),
-            )
+            Row(
+                modifier = Modifier.clickable { onRenameClick() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    s.label.ifBlank { L10n.tr("Sesja") },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = if (s.label.contains("SYMULATOR", ignoreCase = true)) Color(0xFF0A84FF)
+                    else Color(0xFF30D158),
+                )
+                if (locked) {
+                    Text("  🔒", fontSize = 12.sp, color = Color(0xFFFFD60A))
+                }
+            }
             Text(
                 "${s.started} → ${s.ended ?: L10n.tr("w toku")}",
                 fontSize = 13.sp,
@@ -240,7 +305,7 @@ private fun SessionRow(
             )
         }
 
-        // Line 2: Stats (próbki, DTC, ECM)
+        // Line 2: Stats (próbki, DTC)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -258,14 +323,6 @@ private fun SessionRow(
                 color = if (s.dtcCount > 0) Color(0xFFFF453A) else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (s.dtcCount > 0) FontWeight.Bold else FontWeight.Normal,
             )
-            if (s.ecmId.isNotBlank()) {
-                Text("•", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
-                Text(
-                    "ECM: ${s.ecmId}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
 
         // Line 3: Primary actions (replay / summary / comm log / delete)
@@ -299,13 +356,15 @@ private fun SessionRow(
             }
 
             OutlinedButton(
-                onClick = onDelete,
+                onClick = if (locked) onRenameClick else onDelete,
                 shape = btnShape,
                 contentPadding = PaddingValues(0.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF453A)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (locked) Color(0xFFFFD60A) else Color(0xFFFF453A),
+                ),
                 modifier = Modifier.width(42.dp).height(34.dp),
             ) {
-                Text("🗑", fontSize = 14.sp)
+                Text(if (locked) "🔒" else "🗑", fontSize = 14.sp)
             }
         }
 

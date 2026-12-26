@@ -474,6 +474,14 @@ object L10n {
         "Rozpoznano sterownik" to "ECU identified",
         "Tabela live: " to "Live table: ",
         "Tryb diagnostyczny (Skaner tabel)" to "Diagnostic mode (table scanner)",
+        // session history: rename / delete lock
+        "Nazwa sesji" to "Session name",
+        "Nazwa w\u0142asna" to "Custom name",
+        "Zapisz" to "Save",
+        "Zablokuj przed usuni\u0119ciem" to "Lock against deletion",
+        "Sesja zablokowana przed usuni\u0119ciem." to "Session locked against deletion.",
+        "Nazwa sesji zmieniona." to "Session renamed.",
+        "Nie uda\u0142o si\u0119 zmieni\u0107 nazwy sesji." to "Failed to rename the session.",
         // cockpit clock tile (bottom row, cycles on tap)
         "GODZINA" to "TIME",
         "DATA" to "DATE",

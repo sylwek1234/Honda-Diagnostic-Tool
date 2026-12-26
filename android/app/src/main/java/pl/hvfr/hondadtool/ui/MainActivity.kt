@@ -392,6 +392,12 @@ fun App() {
     var ecuDetectedTable by remember { mutableStateOf<Int?>(null) }
     // brief "ECU identified" popup right after a successful connect
     var showEcuDetected by remember { mutableStateOf(false) }
+    // sessions locked against deletion (prefs-backed, device-local)
+    var lockedSessions by remember {
+        mutableStateOf(
+            prefs.getStringSet("locked_sessions", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet(),
+        )
+    }
     fun updateEcuModel(id: String) {
         ecuModel = id
         prefs.edit().putString("ecu_model", id).apply()
@@ -1305,8 +1311,34 @@ fun App() {
         }
     }
 
+    /** Renames a session (.hvfr label) and/or updates its delete lock. */
+    fun onRenameSession(id: Long, label: String, locked: Boolean) {
+        if (label.isNotBlank() && label != historySessions.firstOrNull { it.id == id }?.label) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { sessionStore.rename(id, label) }.getOrDefault(false)
+                }
+                historyMsg = if (ok) L10n.tr("Nazwa sesji zmieniona.")
+                else L10n.tr("Nie udało się zmienić nazwy sesji.")
+                AppLogger.log("HIST", "Zmiana nazwy sesji #$id: '$label' ok=$ok")
+                refreshHistory()
+            }
+        }
+        val set = lockedSessions.toMutableSet()
+        if (locked) set.add(id) else set.remove(id)
+        if (set != lockedSessions) {
+            lockedSessions = set
+            prefs.edit().putStringSet("locked_sessions", set.map { it.toString() }.toSet()).apply()
+            AppLogger.log("HIST", "Sesja #$id: blokada przed usunięciem = $locked")
+        }
+    }
+
     /** Delete a saved session (.hvfr + text log); stops replay if it was playing. */
     fun deleteSession(id: Long) {
+        if (lockedSessions.contains(id)) {
+            historyMsg = L10n.tr("Sesja zablokowana przed usunięciem.")
+            return
+        }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { sessionStore.delete(id) }.getOrDefault(false)
@@ -2294,6 +2326,8 @@ fun App() {
                 showHistory = false
                 openSessionLog(id)
             },
+            lockedSessions = lockedSessions,
+            onRenameSession = { id, label, locked -> onRenameSession(id, label, locked) },
             onDelete = { id -> deleteSession(id) },
         )
     }

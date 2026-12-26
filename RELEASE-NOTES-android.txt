@@ -1,7 +1,7 @@
-﻿Wersja 0.9.175-VFR1200X_test (Android — WERSJA TESTOWA):
-- Przykladowa sesja wbudowana w aplikacje: prawdziwa 15-minutowa jazda
-  VFR800F (sesja z 20.12, pierwsze 40 probek wyciete - 6331 probek,
-  etykieta "PRZYKLAD"). Przy pierwszym starcie kopiuje sie do historii,
-  ze mozna od razu wyprobowac Odtwarzanie / Podsumowanie / Udostepnianie
-  bez motocykla. Usunieta przez uzytkownika nie wraca.
-- Testy JVM: 194/194.
+﻿Wersja 0.9.176-VFR1200X_test (Android — WERSJA TESTOWA):
+- Historia sesji: klikniecie etykiety sesji otwiera okno z nazwa wlasna
+  (zapisywana w metadanych .hvfr, podrozujze z udostepnionym plikiem) oraz
+  blokada przed usunieciem (klodka zamiast kosza; usuniecie zablokowane).
+- Lista bardziej kompaktowa: mniejsze odstepy, bez linii "ECM: ...",
+  wyrazniejsza pozioma linia rozdzielajaca (2 px, pelny kontur).
+- Testy JVM: 195/195.

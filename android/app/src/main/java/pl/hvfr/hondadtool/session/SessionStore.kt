@@ -308,6 +308,16 @@ class SessionStore(val dir: File, val appVersion: String) {
 
     fun latest(): SavedSession? = list().firstOrNull()?.let { load(it.id) }
 
+    /** Renames a saved session (rewrites the .hvfr meta label). */
+    @Synchronized
+    fun rename(id: Long, label: String): Boolean {
+        val f = fileFor(id)
+        if (!f.isFile) return false
+        val s = load(id) ?: return false
+        save(s.copy(meta = s.meta.copy(label = label.trim())))
+        return true
+    }
+
     /**
      * Delete the session .hvfr and its companion text log (filesDir/logs/session_<id>.log).
      * Returns true only when the session file existed and was removed.

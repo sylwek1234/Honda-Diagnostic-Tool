@@ -123,6 +123,28 @@ class SessionTest {
     }
 
     @Test
+    fun `rename updates the session label in the file`() {
+        val dir = Files.createTempDirectory("hvfr-rename").toFile()
+        try {
+            val store = SessionStore(dir, "0.9.176")
+            val s = SavedSession(
+                SessionMeta(1001L, "2026-12-18 09:00:00", null, "USB", "", 1, 0),
+                listOf(samples[0]), emptyList(),
+            )
+            store.save(s, "fixed")
+            assertTrue(store.rename(1001L, "WYCIECZKA DO LUBINA"))
+            assertEquals("WYCIECZKA DO LUBINA", store.load(1001L)!!.meta.label)
+            assertEquals("WYCIECZKA DO LUBINA", store.list().first { it.id == 1001L }.label)
+            // unknown id -> false; empty label clears the custom name
+            assertFalse(store.rename(9999L, "x"))
+            assertTrue(store.rename(1001L, ""))
+            assertEquals("", store.load(1001L)!!.meta.label)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `full log contains metadata samples and dtc description`() {
         val log = FullLog.build(session, "0.9.43", "2026-12-18 12:00:00")
         assertTrue(log.contains("Honda Diagnostic Tool v0.9.43 - pełny log sesji"))
