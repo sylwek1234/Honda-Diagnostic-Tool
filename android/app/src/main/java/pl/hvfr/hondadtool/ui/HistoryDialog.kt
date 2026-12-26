@@ -37,8 +37,8 @@ fun HistoryDialog(
     onImport: () -> Unit,
     onReplay: (Long) -> Unit,
     onSummary: (Long) -> Unit,
-    /** Shares the COMBINED session log (data + communication) as a TXT file. */
-    onShareLog: (Long) -> Unit,
+    /** Shares the raw .hvfr session file (import/replay on any device). */
+    onShareSession: (Long) -> Unit,
     /** Opens the combined session log viewer (with upload to the server). */
     onOpenSessionLog: (Long) -> Unit,
     onDelete: (Long) -> Unit,
@@ -160,7 +160,7 @@ fun HistoryDialog(
                                 btnShape = btnShape,
                                 onReplay = { onReplay(s.id) },
                                 onSummary = { onSummary(s.id) },
-                                onShareLog = { onShareLog(s.id) },
+                                onShareSession = { onShareSession(s.id) },
                                 onOpenSessionLog = { onOpenSessionLog(s.id) },
                                 onDelete = { pendingDelete = s },
                             )
@@ -210,7 +210,7 @@ private fun SessionRow(
     btnShape: RoundedCornerShape,
     onReplay: () -> Unit,
     onSummary: () -> Unit,
-    onShareLog: () -> Unit,
+    onShareSession: () -> Unit,
     onOpenSessionLog: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -309,13 +309,13 @@ private fun SessionRow(
             }
         }
 
-        // Line 4: the ONE session log — shared via Udostępnij, viewed via Log sesji
+        // Line 4: session file (.hvfr) share + the combined session log viewer
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             OutlinedButton(
-                onClick = onShareLog,
+                onClick = onShareSession,
                 shape = btnShape,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(34.dp),

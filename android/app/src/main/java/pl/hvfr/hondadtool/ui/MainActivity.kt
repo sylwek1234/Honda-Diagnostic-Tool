@@ -2277,7 +2277,7 @@ fun App() {
                 }
             },
             onSummary = { id -> openSummary(id) },
-            onShareLog = { id -> shareSessionLog(id) },
+            onShareSession = { id -> shareSavedSession(id) },
             onOpenSessionLog = { id ->
                 showHistory = false
                 openSessionLog(id)

@@ -1,7 +1,6 @@
-﻿Wersja 0.9.167-VFR1200X_test (Android — WERSJA TESTOWA):
-- VFR1200X (DCT): poprawka migotania wskazania 1/N zaleznego od obrotow.
-  1. bieg startuje przez poslizg sprzegli, wiec stosunek RPM/km-h rosnie
-  z obrotami (87-118 w ruchu, do ~200 przy pelzaniu) i wypadal z klastrow
-  0.9.166. Teraz: stosunek >= 80 = zawsze 1. bieg; miedzy biegami trzymana
-  jest ostatnia wartosc; N tylko na postoju (ponizej 5 km/h).
+﻿Wersja 0.9.168-VFR1200X_test (Android — WERSJA TESTOWA):
+- Historia sesji: przycisk "Udostępnij" z powrotem wysyła plik sesji .hvfr
+  (do importu na innym telefonie / Windows). W 0.9.160-0.9.167 udostępniał
+  połączony log TXT - ten nadal jest dostępny w podglądzie "Log sesji"
+  (przycisk "Udostępnij" w podglądzie) obok "Wyślij na serwer" i "Plik .hvfr".
 - Testy JVM: 188/188.
