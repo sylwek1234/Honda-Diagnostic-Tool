@@ -1,9 +1,7 @@
-﻿Wersja 0.9.173-VFR1200X_test (Android — WERSJA TESTOWA):
-- Kokpit: poprawione rozmieszczenie dolnego rzedu - pole DYSTANS wasze
-  (40-187), wszystkie wartosci wysrodkowane w kolumnach, data w kaflu
-  zegara mniejsza czcionka i wysrodkowana (nie nachodzi na separator),
-  NOWY separator pionowy za polem zegara (przed przyciskiem podsumowania).
-  Separatory: 187/385/583/815; strefy dotyku zaktualizowane.
-- Komunikat "Polacz z ECU" czytelny: deska przygaszona (~35%), komunikat
-  na srodku w ciemnej kapsule (z 0.9.172).
+﻿Wersja 0.9.174-VFR1200X_test (Android — WERSJA TESTOWA):
+- Kokpit: separator za zegarem przesuniety blizej przycisku podsumowania
+  (x=870), a cztery pola dolnego rzedu rozmieszczone rownomiernie na
+  powstalym obszarze 40-870 (po ~207 px): DYSTANS 40-248, SREDNIA PREDKOSC
+  248-455, SREDNIE SPALANIE 455-663, ZEGAR 663-870. Strefy dotyku
+  zaktualizowane.
 - Testy JVM: 192/192.

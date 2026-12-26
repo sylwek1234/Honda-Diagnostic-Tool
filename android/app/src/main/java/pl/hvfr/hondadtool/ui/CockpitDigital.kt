@@ -330,11 +330,11 @@ private fun DrawScope.drawDashboard(
     }
 
     // ---- divider lines (y=340 + column separators at the 4-column bounds) --
-    // DYSTANS 40..187 | ŚREDNIA PRĘDKOŚĆ 187..385 | ŚREDNIE SPALANIE 385..583 |
-    // GODZINA/DATA/CZAS 583..810 | summary button 895..958
+    // DYSTANS 40..248 | ŚREDNIA PRĘDKOŚĆ 248..455 | ŚREDNIE SPALANIE 455..663 |
+    // GODZINA/DATA/CZAS 663..870 | summary button 895..958
     val divStroke = 2f * s
     drawLine(DIVIDER, Offset(40f * sx, 340f * sy), Offset(920f * sx, 340f * sy), divStroke)
-    for (vx in listOf(187, 385, 583, 815)) {
+    for (vx in listOf(248, 455, 663, 870)) {
         drawLine(DIVIDER, Offset(vx * sx, 340f * sy), Offset(vx * sx, 410f * sy), divStroke)
     }
 
@@ -501,34 +501,34 @@ private fun DrawScope.drawDashboard(
         }
     }
 
-    drawAt(L10n.tr("DYSTANS"), 113f, 374f, 0.5f, labelStyle)
+    drawAt(L10n.tr("DYSTANS"), 144f, 374f, 0.5f, labelStyle)
     drawAt(
         valueWithUnit(distanceText, "km"),
-        113f, 412f, 0.5f, valueStyle,
+        144f, 412f, 0.5f, valueStyle,
     )
 
-    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 286f, 374f, 0.5f, labelStyle)
+    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 351f, 374f, 0.5f, labelStyle)
     drawAt(
         valueWithUnit(shownAvgSpeed?.let { "%.1f".format(it) } ?: "—", "km/h"),
-        286f, 412f, 0.5f, valueStyle,
+        351f, 412f, 0.5f, valueStyle,
     )
 
     // average fuel consumption: L/100 km whenever the bike is moving (speed > 0),
     // L/h at standstill — see TripStats.fuelReadout (computed from the zeroing point)
     val fuelValue: AnnotatedString = if (fuelReadout != null) valueWithUnit(fuelReadout.value, fuelReadout.unit)
     else buildAnnotatedString { append("—") }
-    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 484f, 374f, 0.5f, labelStyle)
-    drawAt(fuelValue, 484f, 412f, 0.5f, valueStyle)
+    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 559f, 374f, 0.5f, labelStyle)
+    drawAt(fuelValue, 559f, 412f, 0.5f, valueStyle)
 
     // clock tile (0.9.170): tap cycles time -> date -> ride duration; the
     // value is monospace like the other readouts, the label names the mode.
     // The date (10 chars) needs a smaller font than the time to fit the column.
     if (!thumbnail) {
-        drawAt(clockLabel, 696f, 374f, 0.5f, labelStyle)
+        drawAt(clockLabel, 766f, 374f, 0.5f, labelStyle)
         val clockStyle = if (clockText.length > 8)
             style(30f, 10f, FontWeight.ExtraBold, VALUE_LIGHT, FontFamily.Monospace)
         else valueStyle
-        drawAt(clockText, 696f, 412f, 0.5f, clockStyle)
+        drawAt(clockText, 766f, 412f, 0.5f, clockStyle)
     }
 
     // ---- ride-summary button (bottom-right CORNER, right of the clock) ------

@@ -435,6 +435,11 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   wpisem w `EcuProfiles.KNOWN` (menu i auto-detekcja podchwytują same).
   Testy `EcuProfilesTest` (5), `UnknownEcuTest` (5, z wymuszonym profilem);
   razem 179/179.
+  KOKPIT — SEPARATOR ZA ZEGAREM PRZY PRZYCISKU, POLA RÓWNOMIERNIE (0.9.174-VFR1200X_test):
+  separator za zegarem przesunięty bliżej przycisku podsumowania (x=870),
+  a cztery pola rozmieszczone równomiernie na powstałym obszarze 40–870
+  (po ~207 px): DYSTANS 40–248 | ŚREDNIA PRĘDKOŚĆ 248–455 | ŚREDNIE
+  SPALANIE 455–663 | ZEGAR 663–870; strefy dotyku zaktualizowane.
   KOKPIT — DOLNY RZĄD PO KOREKCIE Odstępstw I SEPARATOR ZA ZEGAREM (0.9.173-VFR1200X_test):
   pole DYSTANS węższe (40–187) i wszystkie wartości **wyśrodkowane**
   w kolumnach; data w kaflu zegara rysowana mniejszą czcionką (30f) i
