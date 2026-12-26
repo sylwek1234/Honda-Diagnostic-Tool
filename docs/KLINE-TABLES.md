@@ -193,20 +193,35 @@ znacznikiem `FF FF` (ogon przesunięty o +7: BAT/SPD?/INJ/IGN = [19]/[20]/[21-22
 | 6 | IAT? (°C+40) | −8…−6 °C | ◐ stabilne = temperatura otoczenia; ❓ |
 | 7 | ? | 0x4D–0x51 | ❓ |
 | 8–10 | ? | 02–09 | ❓ |
-| 11 | temp_V (NTC — **maleje** przy rozgrzewaniu) | /255×5 V | ❓ ECT_V lub IAT_V (3,49 V na zimno) |
-| 12 | temp_C? (**rośnie** przy rozgrzewaniu: 0x35→0x52) | ?−40? | ❓ sprzeczne z [11] — do wyjaśnienia |
+| 11 | **ECT_V** (NTC — **maleje** przy rozgrzewaniu) | /255×5 V | ◐ 2,77→1,00 V w trasie; krzywa NTC inna niż VFR800F |
+| 12 | **ECT** | −40 °C | ◐ 28→71 °C w trasie (spójne z [11]: [11]↓ gdy [12]↑) |
 | 13–14 | ? | ~3,5 V / 0x33–35, prawie stałe | ❓ (2. tor czujnika gazu?) |
 | 15 | **MAP_V** | /255×5 V | ◐ 2,88 V = atmosfera (jak VFR800F 0x94) |
 | 16 | **MAP** | ×10 mbar | ◐ 1000 mbar silnik off = atmosfera; ~590 mbar zimny szybki jałowy |
 | 17–18 | nieużywane | `FF FF` | ✅ jak VFR800F [10–11] |
 | 19 | **Akumulator** | ×0,1 V | ✅ 11,7 V silnik off, 13,9–14,3 V przy pracy |
-| 20 | ? (0–23) | — | ❓ **nie prędkość** (motocykl stał); kandydat IACV |
+| 20 | **Prędkość** | km/h, raw | ✅ jazda 26.12: 0 na postojach, narastanie do 94 km/h (S); pełzanie DCT na luzie czyta 15–19 km/h |
 | 21–22 | **Wtrysk** | u16 BE, /65535×265,5 ms | ✅ 2,4–4,0 ms na jałowym |
 | 23 | **Zapłon** | −64 + raw/255×127,5° | ✅ 0° silnik off, 13–30° jałowy |
 | 24–25 | ? | — | ❓ |
 
 Spalanie liczone jak w VFR800F: L/h = RPM × PW_ms × K (2,78·10⁻⁴).
-Prędkości w 0x16 **brak** (motocykl stał — do potwierdzenia w jeździe).
+
+### 8.3. DCT — tryb i bieg (VFR1200X Crosstourer)
+
+- **Tryb DCT w tabeli 0xD0 bajt[1]** (i bajt[2] podobnie): **D=0, MT=1, S=2** —
+  potwierdzone trzema logami (13:56 D, 14:01 S, 14:05 MT, 26.12). 0xD0 jest
+  żywa także w bajtach [0], [11–12] (u16, zmienna), [19].
+- **Bieg w 0xD1 NIE JEST dostępny**: bajt[2] = 0x00 w wszystkich 975 ramkach
+  trzech jazd (D/S/MT). Bajt[4] = 1 gdy silnik pracuje, 5 w trakcie obsługi
+  sprzęgła/zmiany (S najczęściej), 0 gdy silnik off.
+- **Bieg wyliczany**: aplikacja od 0.9.166 pokazuje bieg DCT z proporcji
+  RPM/prędkość (metoda jak GIpro DS). Stałe biegów zmierzone z 3460 próbek
+  jazdy (hamowanie/stała, sprzęgło wpięte): **1.≈91,0; 2.≈68,7; 3.≈52,5;
+  4.≈44,2; 5.≈38,7; 6.≈35,2** [obr/min na km/h]. Próbki między klastrami
+  (zmiana biegu, poślizg sprzęgła) są odrzucane; postój → N.
+  W pliku .hvfr bieg zapisany jest w kodach bajtów VFR800F (01/03/06/05/02/04,
+  N=07) — przelicznik w `GearPos`.
 
 ### 8.2. Pozostałe tabele MGH w ruchu (log 10:21–10:23)
 

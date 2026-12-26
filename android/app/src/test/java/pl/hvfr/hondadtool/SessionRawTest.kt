@@ -48,6 +48,14 @@ class SessionRawTest {
     private fun gearPayload(rawGear: Int): ByteArray =
         byteArrayOf(0x81.toByte(), 0x00, rawGear.toByte(), 0x00, 0x00, 0x00)
 
+    /** 38770-MGH live table 0x16 (26 B): only RPM and speed filled. */
+    private fun live16(rpm: Int, speed: Int): ByteArray {
+        val p = ByteArray(26)
+        p[0] = (rpm shr 8).toByte(); p[1] = rpm.toByte()
+        p[20] = speed.toByte()
+        return p
+    }
+
     private fun raw(ts: Double, tableId: Int, bytes: ByteArray) =
         RawTableRecord(ts, tableId, bytes.toHexSpaced())
 
@@ -181,6 +189,32 @@ class SessionRawTest {
         )
         val session = SavedSession(meta.copy(sampleCount = 2), samples, emptyList())
         assertSame(session, SessionRebuild.rebuild(session))
+    }
+
+    @Test
+    fun `MGH session keeps computed gear instead of empty 0xD1 byte`() {
+        // VFR1200X (DCT): 0xD1 byte[2] is always 0x00 (no gear on K-Line);
+        // the gear in the samples was computed from rpm/speed while recording.
+        val ts = 2000.0
+        val samples = listOf(
+            SampleRecord(ts, 2264, 80.0, 0.0, 300, 14.0, 64, 3.2, 15.0, gear = 0x04),  // computed 6th
+            SampleRecord(ts + 0.15, 1917, 80.0, 0.0, 300, 14.0, 27, 3.0, 15.0, gear = 0x03),  // computed 2nd
+        )
+        val raws = listOf(
+            raw(ts, 0x16, live16(2264, 64)),
+            raw(ts, 0xD1, gearPayload(0x00)),   // MGH: no gear on K-Line
+            raw(ts + 0.15, 0x16, live16(1917, 27)),
+            raw(ts + 0.15, 0xD1, gearPayload(0x00)),
+        )
+        val session = SavedSession(meta.copy(sampleCount = 2), samples, emptyList(), raws)
+        val rebuilt = SessionRebuild.rebuild(session)
+        // live data re-decoded from 0x16 (rpm/speed real), gear KEPT (not nulled)
+        assertEquals(2264, rebuilt.samples[0].rpm)
+        assertEquals(64, rebuilt.samples[0].speed)
+        assertEquals(0x04, rebuilt.samples[0].gear)
+        assertEquals(1917, rebuilt.samples[1].rpm)
+        assertEquals(27, rebuilt.samples[1].speed)
+        assertEquals(0x03, rebuilt.samples[1].gear)
     }
 
     @Test

@@ -35,6 +35,13 @@ object GearPos {
         else -> BYTE_TO_GEAR[gearByte]
     }
 
+    /** Inverse of [number]: gear 1..6 -> raw byte code, 0 -> neutral byte. */
+    fun byteForGear(gear: Int): Int? = when (gear) {
+        0 -> NEUTRAL_BYTE
+        in 1..6 -> BYTE_TO_GEAR.entries.firstOrNull { it.value == gear }?.key
+        else -> null
+    }
+
     /** How long a non-adjacent reading must persist before it is accepted (ms). */
     const val JUMP_HOLD_MS = 2500L
 

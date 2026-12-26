@@ -73,7 +73,12 @@ object SessionRebuild {
         // No live-table raw data -> nothing to re-decode, keep legacy samples.
         if (liveByTs.isEmpty()) return session.samples
 
-        val hasRawGear = gearByTs.isNotEmpty()
+        // 38770-MGH (0x16/0x66, DCT): table 0xD1 carries no gear byte — the
+        // gear values saved in the samples were COMPUTED from rpm/speed at
+        // record time, so the rebuild keeps them instead of filtering 0xD1.
+        val isMgh = liveByTs.values.any { it.first == 0x16 || it.first == 0x66 }
+
+        val hasRawGear = gearByTs.isNotEmpty() && !isMgh
         val gearFilter = GearPos.GearFilter()
         var filteredGear: Int? = null
         return session.samples.map { s ->
@@ -83,6 +88,8 @@ object SessionRebuild {
             val raw = liveByTs[s.ts]
             if (raw == null) {
                 if (hasRawGear) s.copy(gear = filteredGear) else s
+            } else if (isMgh) {
+                s
             } else {
                 val d = Decode.decodeLive(raw.first, raw.second)
                 SampleRecord(

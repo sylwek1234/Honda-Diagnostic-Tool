@@ -59,11 +59,13 @@ object Decode {
             //           ~590 mbar cold fast idle)
             //   [17-18] FF FF unused (same as VFR800F [10-11])
             //   [19]    battery V ×10 (✅ 11.7 V engine off, 13.9-14.3 V running)
+            //   [20]    SPEED km/h (✅ 2026-12-26 ride: 0 at stops, ramps to
+            //           94 km/h in S mode; parked DCT creep reads ~15-19)
             //   [21-22] injector u16, ms = raw/65535*265.5 (✅ 2.4-4 ms idle)
             //   [23]    ignition deg = -64 + raw/255*127.5 (✅ 0° off, 13-30° idle)
-            //   [4]-[14], [20], [24]-[25] NOT decoded yet (ECT/IAT/speed
-            //   candidates live there; [20] is not speed — bike was parked).
-            //   Raw payloads are recorded every cycle for the next ride log.
+            //   [11]    ECT sensor voltage, falls as the engine warms (◐)
+            //   [12]    ECT °C + 40 (◐ 28→71 °C across the warm-up ride)
+            //   [4]-[10], [13]-[14], [24]-[25] NOT decoded yet (raw recorded).
             val injRaw = (values[20] shl 8) or values[21]
             val injMs = injRaw / 0xFFFF.toDouble() * 265.5
             val rpmV = values[0].toDouble()
@@ -73,11 +75,11 @@ object Decode {
                 "throttle_pct" to round1((values[2] / 1.6).coerceIn(0.0, 100.0)),
                 "map_mbar" to (values[15] * 10).toDouble(),
                 "battery_v" to round2(values[18] / 10.0),
+                "speed_kmh" to values[19].toDouble(),
                 "injector_ms" to round2(injMs),
                 "ignition_deg" to round1(-64 + values[22] / 0xFF.toDouble() * 127.5),
-                "ect_c" to 0.0,
+                "ect_c" to round1(values[11] - 40.0),
                 "iat_c" to 0.0,
-                "speed_kmh" to 0.0,
                 "fuel_lh" to round2(rpmV * injMs * FUEL_K),
                 "fuel_l100" to null,
             )

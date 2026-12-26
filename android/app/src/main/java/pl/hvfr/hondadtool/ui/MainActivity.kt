@@ -60,6 +60,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
+import pl.hvfr.hondadtool.core.DctGear
 import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.EcuProfiles
 import pl.hvfr.hondadtool.core.Flasher
@@ -658,6 +659,15 @@ fun App() {
                                                 System.nanoTime() / 1_000_000L,
                                             )
                                         }
+                                    }
+                                    // 38770-MGH (DCT): 0xD1 carries NO gear — derive
+                                    // it from the rpm/speed ratio instead (DctGear)
+                                    if (table == 0x16 || table == 0x66) {
+                                        val g = DctGear.gearFor(
+                                            (live["rpm"] ?: 0.0).toInt(),
+                                            (live["speed_kmh"] ?: 0.0).toInt(),
+                                        )
+                                        gearUpdate = if (g != null) GearPos.byteForGear(g) else GearPos.NEUTRAL_BYTE
                                     }
                                     // raw payload of one rotating unknown table
                                     if (cycle % 30 == 0) {

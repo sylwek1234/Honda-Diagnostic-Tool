@@ -1,8 +1,8 @@
-﻿Wersja 0.9.165-VFR1200X_test (Android — WERSJA TESTOWA):
-- VFR1200X (38770-MGH): zakladka O2 obsluguje tabele 0x21 z DWOMA sondami
-  (2 x 3 B) - potwierdzone na zywym silniku (0.27 V / 0.51 V na cieplym
-  jalowym). 0x71 to prawdopodobnie zamrozona kopia (freeze frame).
-- Potwierdzone w logu 10:34: auto-rozpoznanie profilu po calid (08017D0101),
-  dekodowanie live: RPM 1096-1278, akumulator z dołkiem rozruchowym
-  9.3 V -> 14.6 V, MAP 570-680 mbar na jalowym.
-- Testy JVM: 182/182.
+﻿Wersja 0.9.166-VFR1200X_test (Android — WERSJA TESTOWA):
+- VFR1200X (DCT): wskazanie BIEGU liczone z proporcji RPM/prędkość — tabela
+  0xD1 nie zawiera biegu (bajt[2]=0 w D/S/MT). Stałe biegów zmierzone z 3460
+  próbek jazdy (1.≈91 do 6.≈35,2 obr/km); między biegami i na postoju N.
+- Zdekodowane z jazdy: PRĘDKOŚĆ (bajt[20], km/h), ECT (bajt[12]-40, 28->71 °C
+  w trasie), akumulator i wtrysk potwierdzone.
+- Tryb DCT widoczny w 0xD0 bajt[1] (D=0, MT=1, S=2) - zapisywany w logu RAW.
+- Testy JVM: 185/185.
