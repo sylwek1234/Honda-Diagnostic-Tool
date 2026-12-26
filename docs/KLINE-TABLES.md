@@ -157,6 +157,40 @@ tylko po 2,5 s stabilności i dochodzi do niego krok po kroku.
 
 ---
 
+## 8. Inne ECU rodziny: 38770-MGH (VFR1200X Crosstourer DCT)
+
+**Skan pełny 0x00–0xFF, 2026-12-26 07:27** (aplikacja 0.9.161, ECU
+**38770-MGH-N12**, motocykl „1200X 2016 DCT"; Keihin **SH7058**, K-Line
+PGM-FI — protokół identyczny jak w §1, potwierdzone pierwszą próbą wake/init:
+`FE 04 72 8C` → `0E 04 72 7C`, init OK za 1. podejściem). 7/256 tabel odpowiada:
+
+| Tabela | Rozmiar | Payload (silnik OFF) | Zawartość |
+|---|---|---|---|
+| **0x00** | 10 B | `08 01 7D 01 01 01 00 00 00 00` | ECM ID — **bajty 0–4 = identyfikator kalibracji** (`08017D0101`; MCU Innovations podaje dla N12 calid `08017D0301`, software `MGHHA07`); VFR800F MJM ma tu `01017A0103` |
+| **0x16** | 26 B | `00 00 18 0B 00 00 22 4F 04 04 06 B0 36 B5 34 93 64 FF FF 74 00 00 00 80 24 6B` | **dane live** — wstępnie: [0–1] RPM u16 (0 = silnik off), [2] TPS_V (0x18 = 0,47 V — dokładnie jak zamknięty gaz VFR800F), [3] kandydat TPS % (0x0B → ~7 %); **pozostałe 22 B niezdekodowane** — dekodowanie z logu jazdy |
+| **0x66** | 26 B | j. w., inne wartości bajtów szybkozmiennych | bliźniak 0x16 (pary tabel +0x50, jak 0x17↔0x67 w capture K25) — 2. strona/bank live |
+| **0x21** | 6 B | `FF 80 00 FF 80 00` | **2 sondy O2** po 3 B (o2_v=FF → 5 V na zimno, stft=0x80 → ~0 %, heater=0) — V4 ma 2 sondy |
+| **0x71** | 6 B | `FF 80 00 FF 80 00` | bliźniak 0x21 (+0x50) |
+| **0xD0** | 20 B | `82 00 … 27` | jak VFR800F 0xD0, ale **20 B** (nie 21) i bajt[0]=0x82 (K25 capture: 0x83) — do zdekodowania |
+| **0xD1** | 6 B | `01 00 00 00 00 00` | tabela biegów **istnieje**, ale semantyka bajtów nieznana (DCT — brak bębenka; bajt[0]=0x01, bajt[2]=0x00); wymaga kalibracji jak §6 |
+
+Tabele live VFR800F (0x10/0x11/0x13/0x17) są tu **puste** — aplikacja od
+0.9.157 utrzymuje wtedy tryb diagnostyczny, a od **0.9.162** wykrywa 0x16
+jako tabelę live (`LIVE_TABLE_CANDIDATES` = 0x11, 0x17, 0x13, 0x10, 0x16,
+0x66 — VFR800F dopasowuje swoje tabele wcześniej). Dekodowanie 0x16 jest
+**wstępne** (RPM + TPS); pełny układ bajtów powstanie z logu jazdy, w którym
+surowe payloady 0x16/0x66/0x21/0x71/0xD0/0xD1 są zapisywane do sesji
+(`raw_tables.json`) co próbkę / co ~4,5 s.
+
+**Źródła zewnętrzne (zgodne z pomiarami):**
+- AutotronicCommunity, *Honda Keihin KLine Protocol* (GitHub) — wake/init,
+  checksum `100 − (Σ AND FF)`, przykłady ramek; capture „ECU HONDA K25 901"
+  pokazuje pary tabel 0x17↔0x67 i 0x21↔0x71 oraz 0xD0 (21 B) / 0xD1 (6 B).
+- MCU Innovations — VFR1200X CROSSTOURER (2012–2018): protokół *Honda Keihin
+  KLINE PGMFI*, ECU Keihin **SH7058**, lista numerów 38770-MGH-* z calid.
+
+---
+
 ## 7. Tabela 0x00 — identyfikacja ECU (10 B) ✅
 
 Przykład (VFR800F RC79): `01 01 7A 01 03 00 00 00 00 00`

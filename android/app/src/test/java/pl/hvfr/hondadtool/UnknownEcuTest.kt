@@ -13,11 +13,16 @@ import pl.hvfr.hondadtool.sim.SimTransport
 import pl.hvfr.hondadtool.transport.Transport
 
 /**
- * Virtual VFR1200X-like ECU: answers wake/init, but none of the VFR800F live
- * tables (0x10/0x11/0x13/0x17 return empty payloads); it owns the
- * VFR1200-family tables 0x00/0x16/0x21/0xD0/0xD1 instead.
+ * Virtual VFR1200X Crosstourer ECU (38770-MGH-N12), built from the REAL table
+ * scan uploaded 2026-12-26 07:27 (0.9.161, label "1200X 2016 DCT"):
+ * 0x00 ECM ID 10 B, live tables 0x16/0x66 (26 B), O2 0x21/0x71 (6 B),
+ * 0xD0 (20 B), 0xD1 gear (6 B). None of the VFR800F live tables
+ * (0x10/0x11/0x13/0x17) exists.
+ *
+ * [withoutLiveTables] = true emulates an ECU where even 0x16/0x66 are absent
+ * (pure diagnostic mode, like the first VFR1200X logs from 0.9.153).
  */
-private class UnknownEcuTransport : Transport {
+private class UnknownEcuTransport(private val withoutLiveTables: Boolean = false) : Transport {
     private var openState = false
     private var echo = ByteArray(0)
     private var reply = ByteArray(0)
@@ -64,13 +69,21 @@ private class UnknownEcuTransport : Transport {
         }
     }
 
+    /** Live table 0x16 as scanned on the real 38770-MGH-N12 (engine OFF). */
+    private fun live16(): ByteArray = hex(
+        "00 00 18 0B 00 00 22 4F 04 04 06 B0 36 B5 34 93 64 FF FF 74 00 00 00 80 24 6B",
+    )
+
     private fun replyTable(tid: Int): ByteArray {
+        if (withoutLiveTables && (tid == 0x16 || tid == 0x66)) {
+            return makeResponse(0x02, byteArrayOf(Frames.CMD_READ_TABLE.toByte(), tid.toByte()))
+        }
         val payload: ByteArray = when (tid) {
-            0x00 -> byteArrayOf(0x01, 0x01, 0x19, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00)
-            0x16 -> ByteArray(26) { (0x10 + it).toByte() }
-            0x21 -> ByteArray(6) { (0x20 + it).toByte() }
+            0x00 -> hex("08 01 7D 01 01 01 00 00 00 00")
+            0x16, 0x66 -> live16()
+            0x21, 0x71 -> hex("FF 80 00 FF 80 00")
             0xD0 -> ByteArray(20) { (0x30 + it).toByte() }
-            0xD1 -> byteArrayOf(0x00, 0x00, 0x07, 0x00, 0x01, 0x00)
+            0xD1 -> hex("01 00 00 00 00 00")
             else -> ByteArray(0) // includes VFR800F live tables 0x10/0x11/0x13/0x17
         }
         return makeResponse(0x02, byteArrayOf(Frames.CMD_READ_TABLE.toByte(), tid.toByte()) + payload)
@@ -80,24 +93,68 @@ private class UnknownEcuTransport : Transport {
         val body = byteArrayOf(respType.toByte(), (3 + data.size).toByte()) + data
         return body + byteArrayOf(Frames.checksumHonda(body).toByte())
     }
+
+    private fun hex(s: String): ByteArray =
+        s.split(" ").map { it.toInt(16).toByte() }.toByteArray()
 }
 
-/** Unknown-ECU fallback: diagnostic session without a known live table (VFR1200X). */
+/** 38770-MGH (VFR1200X Crosstourer) support: live table 0x16, scanner, diagnostic fallback. */
 class UnknownEcuTest {
 
     @Test
-    fun `unknown ECU keeps diagnostic session with no live table`() {
+    fun `VFR1200X ECU detects live table 0x16 and decodes rpm and tps`() {
         val ecu = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
+        assertTrue(ecu.wakeAndInit())
+        assertEquals(0x16, ecu.detectLiveTableOrNull())
+        assertEquals(0x16, ecu.liveTable)
+        // scanned snapshot: engine off -> RPM 0, closed throttle 0.47 V, ~7 %
+        val live = ecu.readLive()
+        assertEquals(0.0, live["rpm"]!!, 1e-9)
+        assertEquals(0.47, live["tps_v"]!!, 0.01)
+        assertEquals(6.9, live["throttle_pct"]!!, 0.05)
+    }
+
+    @Test
+    fun `VFR1200X full table scan finds the seven MGH tables`() {
+        val ecu = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
+        assertTrue(ecu.wakeAndInit())
+        assertEquals(0x16, ecu.detectLiveTableOrNull())
+        val results = LinkedHashMap<Int, String>()
+        for (tid in TableScan.FIRST_TID..TableScan.LAST_TID) {
+            val payload = runCatching { ecu.readTable(tid) }.getOrElse { ByteArray(0) }
+            results[tid] = TableScan.hex(payload)
+        }
+        assertEquals(7, TableScan.responding(results))
+        assertEquals("08 01 7D 01 01 01 00 00 00 00", results[0x00])
+        assertTrue(results[0x16]!!.startsWith("00 00 18 0B"))
+        assertTrue(results[0x66]!!.startsWith("00 00 18 0B"))
+        assertEquals("FF 80 00 FF 80 00", results[0x21])
+        assertEquals("FF 80 00 FF 80 00", results[0x71])
+        assertEquals(20, results[0xD0]!!.split(" ").size)
+        assertEquals("01 00 00 00 00 00", results[0xD1])
+        // none of the VFR800F live tables exists on this ECU
+        assertEquals("", results[0x10])
+        assertEquals("", results[0x11])
+        assertEquals("", results[0x13])
+        assertEquals("", results[0x17])
+        val txt = TableScan.txt(results)
+        assertTrue(txt.contains("0x16 <-- : 00 00 18 0B"))
+        assertTrue(txt.contains("0x10: (empty)"))
+        assertTrue(txt.contains("0x17: (empty)"))
+    }
+
+    @Test
+    fun `ECU with no responding live table keeps diagnostic session`() {
+        val ecu = HondaEcu(KLineLink(UnknownEcuTransport(withoutLiveTables = true), echo = true))
         assertTrue(ecu.wakeAndInit())
         assertNull(ecu.detectLiveTableOrNull())
         assertNull(ecu.liveTable)
         assertEquals(10, ecu.ecmId().size)
-        assertEquals(26, ecu.readTable(0x16).size)
-        assertEquals(6, ecu.readTable(0x21).size)
+        // the table scanner still works in diagnostic mode
         assertEquals(20, ecu.readTable(0xD0).size)
         assertEquals(6, ecu.readTable(0xD1).size)
         // the strict detector still throws for the normal live path
-        val strict = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
+        val strict = HondaEcu(KLineLink(UnknownEcuTransport(withoutLiveTables = true), echo = true))
         assertTrue(strict.wakeAndInit())
         var threw = false
         try {
@@ -106,27 +163,6 @@ class UnknownEcuTest {
             threw = true
         }
         assertTrue(threw)
-    }
-
-    @Test
-    fun `unknown ECU full table scan finds only VFR1200 family tables`() {
-        val ecu = HondaEcu(KLineLink(UnknownEcuTransport(), echo = true))
-        assertTrue(ecu.wakeAndInit())
-        assertNull(ecu.detectLiveTableOrNull())
-        val results = LinkedHashMap<Int, String>()
-        for (tid in TableScan.FIRST_TID..TableScan.LAST_TID) {
-            val payload = runCatching { ecu.readTable(tid) }.getOrElse { ByteArray(0) }
-            results[tid] = TableScan.hex(payload)
-        }
-        assertEquals(5, TableScan.responding(results))
-        assertEquals("01 01 19 01 01 00 00 00 00 00", results[0x00])
-        assertTrue(results[0x16]!!.startsWith("10 11 12"))
-        assertEquals("", results[0x10])
-        assertEquals("", results[0x11])
-        val txt = TableScan.txt(results)
-        assertTrue(txt.contains("0x16 <-- : 10 11 12"))
-        assertTrue(txt.contains("0x10: (empty)"))
-        assertTrue(txt.contains("0x17: (empty)"))
     }
 
     @Test

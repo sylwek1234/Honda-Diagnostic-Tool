@@ -1,9 +1,9 @@
-﻿Wersja 0.9.161-VFR1200X_test (Android — WERSJA TESTOWA):
-- Odtwarzanie starych sesji (nagranych przed 0.9.158) nie pokazuje już skoków
-  biegów typu 1 -> 3 -> 2 ani "-": zapisane surowe bajty biegu (0xD1) są teraz
-  przepuszczane przez ten sam filtr co na żywo. Sesje z 0.9.158+ przechodzą
-  bez zmian, pliki z Windows (bez biegu) są nietknięte.
-- Zawiera nadal: pełny "Log sesji" z logiem komunikacji i wysyłką na serwer
-  (0.9.160), surowy zapis sesji (0.9.159), filtr biegów (0.9.158) i tryb
-  diagnostyczny VFR1200X.
-- Testy JVM: 173/173.
+﻿Wersja 0.9.162-VFR1200X_test (Android — WERSJA TESTOWA):
+- VFR1200X Crosstourer (ECU 38770-MGH-N12, Keihin SH7058, K-Line PGM-FI):
+  aplikacja wykrywa teraz tabelę live 0x16 (26 B) i utrzymuje normalną sesję
+  live (status "tabela 0x16"). Dekodowanie jest wstępne (RPM, TPS), ale
+  surowe payloady 0x16/0x66/0x21/0x71/0xD0/0xD1 są zapisywane do sesji —
+  z logu jazdy zdekodujemy pełny układ 26 bajtów.
+- VFR800F bez zmian (0x16/0x66 są puste, swoje tabele wykrywa jak dotąd).
+- Tryb diagnostyczny ze skanerem pozostaje dla ECU bez żadnej znanej tabeli.
+- Testy JVM: 174/174.

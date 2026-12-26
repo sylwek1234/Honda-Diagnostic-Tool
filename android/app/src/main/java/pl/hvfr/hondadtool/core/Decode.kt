@@ -7,7 +7,11 @@ package pl.hvfr.hondadtool.core
  */
 object Decode {
     // Live payload sizes (bytes on the bus)
-    val LIVE_PAYLOAD_SIZES = mapOf(0x10 to 17, 0x11 to 20, 0x13 to 14, 0x17 to 19)
+    val LIVE_PAYLOAD_SIZES = mapOf(
+        0x10 to 17, 0x11 to 20, 0x13 to 14, 0x17 to 19,
+        // 38770-MGH (VFR1200X Crosstourer) live tables — 26 B, scan 2026-12-26
+        0x16 to 26, 0x66 to 26,
+    )
 
     // Fuel-flow calibration constant: L/h = RPM * PW_ms * K
     const val FUEL_K = 2.78e-4
@@ -33,12 +37,38 @@ object Decode {
             0x11 -> { values.add(u16()); values.add(u8()); values.add(u8()); values.add(u16()) }
             0x13 -> { values.add(0xFFL); values.add(0xFFL) } // padded (2x 0xFF at idx 9)
             0x17 -> { values.add(u16()); values.add(u8()); values.add(u8()); values.add(u8()) }
+            // 38770-MGH (VFR1200X): 26 B = RPM u16 + 24 raw bytes; full field
+            // layout to be decoded from ride logs (raw payloads are recorded)
+            0x16, 0x66 -> repeat(12) { values.add(u8()) }
         }
         return values
     }
 
     /** Convert raw values to a named map (indices match HondaECU). */
     fun conv(values: List<Long>, tableId: Int): Map<String, Double?> {
+        if (tableId == 0x16 || tableId == 0x66) {
+            // PROVISIONAL decode for 38770-MGH (VFR1200X Crosstourer, scan
+            // 2026-12-26): byte[0-1] = RPM (0x0000 engine off), byte[2] =
+            // throttle-sensor voltage (0x18 = 0.47 V, same as the VFR800F
+            // closed-throttle value), byte[3] = throttle % candidate
+            // (0x0B -> ~7 %). The remaining 22 bytes are NOT decoded yet —
+            // they are recorded raw every cycle (raw_tables / comm log) and
+            // will be mapped from a ride log (ECT/IAT/MAP/battery/speed...).
+            return mapOf(
+                "rpm" to values[0].toDouble(),
+                "tps_v" to round2(values[1] / 0xFF.toDouble() * 5.0),
+                "throttle_pct" to round1((values[2] / 1.6).coerceIn(0.0, 100.0)),
+                "ect_c" to 0.0,
+                "iat_c" to 0.0,
+                "map_mbar" to 0.0,
+                "battery_v" to 0.0,
+                "speed_kmh" to 0.0,
+                "injector_ms" to 0.0,
+                "ignition_deg" to 0.0,
+                "fuel_lh" to 0.0,
+                "fuel_l100" to null,
+            )
+        }
         val out = mutableMapOf<String, Double?>(
             "rpm" to values[0].toDouble(),
             "tps_v" to round2(values[1] / 0xFF.toDouble() * 5.0),

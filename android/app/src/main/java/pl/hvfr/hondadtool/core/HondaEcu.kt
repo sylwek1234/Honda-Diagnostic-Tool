@@ -14,8 +14,10 @@ class HondaEcu(val link: KLineLink) {
     var lastActivityMs = 0L
 
     companion object {
-        // Candidate "main" live tables, richest first (HondaECU auto-detects alike)
-        val LIVE_TABLE_CANDIDATES = listOf(0x11, 0x17, 0x13, 0x10)
+        // Candidate "main" live tables, richest first (HondaECU auto-detects
+        // alike). 0x16/0x66 = 38770-MGH (VFR1200X Crosstourer, 26 B) — probed
+        // LAST so VFR800F-family ECUs always match their own tables first.
+        val LIVE_TABLE_CANDIDATES = listOf(0x11, 0x17, 0x13, 0x10, 0x16, 0x66)
         val O2_TABLES = mapOf(1 to 0x20, 2 to 0x21)
 
         /** Gear/shifter-drum table (discovered 2026-12-24, byte[2] = position). */

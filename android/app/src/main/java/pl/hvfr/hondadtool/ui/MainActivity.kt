@@ -590,7 +590,11 @@ fun App() {
                     // rotation of not-yet-fully-decoded tables: recorded to the
                     // app log every 30th cycle so new fields (fuel level...)
                     // can be reverse-engineered from ride logs later
-                    val rawRotation = listOf(0xD0, 0x60, 0x70, 0x20, 0xD1)
+                    // rotation of not-yet-fully-decoded tables: recorded to the
+                    // app log every 30th cycle so new fields (fuel level...)
+                    // can be reverse-engineered from ride logs later; 0x66/0x21/0x71
+                    // exist only on 38770-MGH (VFR1200X), empty on VFR800F
+                    val rawRotation = listOf(0xD0, 0x60, 0x70, 0x20, 0xD1, 0x66, 0x21, 0x71)
                     while (isActive) {
                         var rawLiveTid = -1
                         var rawLivePayload: ByteArray? = null
