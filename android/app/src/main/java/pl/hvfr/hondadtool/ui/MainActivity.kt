@@ -1904,15 +1904,18 @@ fun App() {
         if (!connected) status = L10n.tr("rozłączono")
         refreshDevices()
         // bundled demo session (real VFR800F ride): copy once into the history
-        // so Replay can be tried without a bike; deleted stays deleted
-        if (!prefs.getBoolean("sample_session_added", false)) {
+        // so Replay can be tried without a bike; deleted stays deleted. Fixed
+        // id 1 — coexists with the user's original recording of the same ride.
+        if (!prefs.getBoolean("sample_session_v2_added", false)) {
             runCatching {
-                val created = SampleSession.ensure(
-                    File(ctx.filesDir, "sessions"),
-                ) { ctx.assets.open(SampleSession.ASSET).use { it.readBytes() } }
-                if (created) AppLogger.log("HIST", "Dodano sesję przykładową (PRZYKŁAD)")
+                SampleSession.ensure(File(ctx.filesDir, "sessions")) {
+                    ctx.assets.open(SampleSession.ASSET).use { it.readBytes() }
+                }
             }
-            prefs.edit().putBoolean("sample_session_added", true).apply()
+            if (SampleSession.targetFile(File(ctx.filesDir, "sessions")).isFile) {
+                prefs.edit().putBoolean("sample_session_v2_added", true).apply()
+                AppLogger.log("HIST", "Sesja przykładowa (PRZYKŁAD) dostępna w historii")
+            }
         }
         // autoconnect: the cable may already be attached when the app starts —
         // retry the connection until the ignition is turned on

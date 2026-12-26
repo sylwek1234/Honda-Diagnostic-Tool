@@ -19,7 +19,7 @@ class SampleSessionTest {
             assertTrue(SampleSession.ensure(dir) { reads++; bytes })
             assertEquals(1, reads)
             assertArrayEquals(bytes, SampleSession.targetFile(dir).readBytes())
-            assertEquals(SampleSession.FILE_NAME, SampleSession.targetFile(dir).name)
+            assertEquals("session_1.hvfr", SampleSession.targetFile(dir).name)
 
             // second call: the file exists -> the asset is not read again,
             // and a user-modified file is left untouched

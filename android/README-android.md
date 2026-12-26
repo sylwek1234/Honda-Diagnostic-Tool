@@ -443,15 +443,18 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   **blokadą przed usunięciem** (kłódka 🔒 zamiast kosza, usunięcie zablokowane;
   blokada lokalna dla telefonu, przechowywana w ustawieniach). Testy
   `SessionTest` (+1 rename); razem 195/195.
-  PRZYKŁADOWA SESJA W HISTORII (0.9.175-VFR1200X_test):
+  PRZYKŁADOWA SESJA W HISTORII (0.9.175-VFR1200X_test; poprawka 0.9.178):
   w APK jest wbudowana prawdziwa 15-minutowa jazda VFR800F (RC79, sesja
   z 20.12, pierwsze 40 próbek wycięte na życzenie — 6331 próbki, etykieta
   „PRZYKŁAD”). Przy pierwszym starcie aplikacji kopiuje się do historii
-  (plik `session_1797767704577.hvfr`), żeby można było od razu wypróbować
-  Odtwarzanie / Podsumowanie / Udostępnianie bez motocykla. Usunięta
-  przez użytkownika nie wraca (flaga w ustawieniach). Logika kopii w
-  `session/SampleSession.kt`; asset `sample_session.hvfr`. Testy
-  `SampleSessionTest` (2); razem 194/194.
+  (plik `session_1.hvfr`, **stałe id 1** — od 0.9.178; wcześniej użyto
+  id oryginału i na telefonie autora sesja „nie pojawiała się”, bo plik
+  o tym id już istniał), żeby można było od razu wypróbować Odtwarzanie /
+  Podsumowanie / Udostępnianie bez motocykla. Usunięta przez użytkownika
+  nie wraca (flaga `sample_session_v2_added`; nieudana kopia ponawiana
+  przy następnym starcie). Logika kopii w `session/SampleSession.kt`;
+  asset `sample_session.hvfr`. Testy `SampleSessionTest` (2); razem
+  194/194 (licznik wg 0.9.175).
   KOKPIT — SEPARATOR ZA ZEGAREM PRZY PRZYCISKU, POLA RÓWNOMIERNIE (0.9.174-VFR1200X_test):
   separator za zegarem przesunięty bliżej przycisku podsumowania (x=870),
   a cztery pola rozmieszczone równomiernie na powstałym obszarze 40–870

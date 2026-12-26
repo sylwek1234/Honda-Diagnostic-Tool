@@ -1,5 +1,8 @@
-﻿Wersja 0.9.177-VFR1200X_test (Android — WERSJA TESTOWA):
-- Historia sesji: wiersz pokazuje nazwe (pogrubiona, zwykly kolor) z
-  unikalnym numerem sesji (#id), a pod nia jedna linie: data rozpoczecia
-  z godzina, czas trwania sesji (MM:SS / H:MM:SS), probki i DTC.
+﻿Wersja 0.9.178-VFR1200X_test (Android — WERSJA TESTOWA):
+- Poprawka przykladowej sesji: przyklejone bylo ID oryginalnego nagrania
+  (1797767704577), wiec u autora sesji nie pojawiala sie w historii (plik
+  o tym ID juz istnial). Teraz przykladowa sesja ma stale ID 1
+  (session_1.hvfr) i pojawia sie OBOK oryginalnej; flaga migracji
+  sample_session_v2_added - nieudana kopia ponawiana przy nastepnym
+  starcie.
 - Testy JVM: 198/198.
