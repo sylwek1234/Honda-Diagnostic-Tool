@@ -277,53 +277,37 @@ private fun SessionRow(
             .padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Line 1: Label (tap = rename / lock) + Time span
+        // Line 1: name (bold, normal color) + unique number + lock badge;
+        // tap opens the rename / delete-lock dialog
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onRenameClick() },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.clickable { onRenameClick() },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    s.label.ifBlank { L10n.tr("Sesja") },
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = if (s.label.contains("SYMULATOR", ignoreCase = true)) Color(0xFF0A84FF)
-                    else Color(0xFF30D158),
-                )
-                if (locked) {
-                    Text("  🔒", fontSize = 12.sp, color = Color(0xFFFFD60A))
-                }
-            }
             Text(
-                "${s.started} → ${s.ended ?: L10n.tr("w toku")}",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                s.label.ifBlank { L10n.tr("Sesja") },
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = Color(0xFFE4E6EA),
             )
-        }
-
-        // Line 2: Stats (próbki, DTC)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             Text(
-                L10n.histSamples(s.sampleCount),
+                "  #${s.id}",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text("•", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
-            Text(
-                L10n.histDtc(s.dtcCount),
-                fontSize = 12.sp,
-                color = if (s.dtcCount > 0) Color(0xFFFF453A) else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (s.dtcCount > 0) FontWeight.Bold else FontWeight.Normal,
-            )
+            if (locked) {
+                Text("  🔒", fontSize = 12.sp, color = Color(0xFFFFD60A))
+            }
         }
+
+        // Line 2: one start date+time · duration · samples · DTC
+        Text(
+            "${s.started} · ${SessionFmt.durationText(s.started, s.ended)} · " +
+                "${L10n.histSamples(s.sampleCount)} • ${L10n.histDtc(s.dtcCount)}",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         // Line 3: Primary actions (replay / summary / comm log / delete)
         Row(

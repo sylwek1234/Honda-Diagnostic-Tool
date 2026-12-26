@@ -1,7 +1,5 @@
-﻿Wersja 0.9.176-VFR1200X_test (Android — WERSJA TESTOWA):
-- Historia sesji: klikniecie etykiety sesji otwiera okno z nazwa wlasna
-  (zapisywana w metadanych .hvfr, podrozujze z udostepnionym plikiem) oraz
-  blokada przed usunieciem (klodka zamiast kosza; usuniecie zablokowane).
-- Lista bardziej kompaktowa: mniejsze odstepy, bez linii "ECM: ...",
-  wyrazniejsza pozioma linia rozdzielajaca (2 px, pelny kontur).
-- Testy JVM: 195/195.
+﻿Wersja 0.9.177-VFR1200X_test (Android — WERSJA TESTOWA):
+- Historia sesji: wiersz pokazuje nazwe (pogrubiona, zwykly kolor) z
+  unikalnym numerem sesji (#id), a pod nia jedna linie: data rozpoczecia
+  z godzina, czas trwania sesji (MM:SS / H:MM:SS), probki i DTC.
+- Testy JVM: 198/198.

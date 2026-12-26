@@ -465,6 +465,12 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   DYSTANS 40–187 | ŚREDNIA PRĘDKOŚĆ 187–385 | ŚREDNIE SPALANIE 385–583 |
   ZEGAR 583–830 | przycisk 895–958; separatory 187/385/583/815; strefy
   dotyku zaktualizowane.
+  HISTORIA — WIERSZ SESJI: NAZWA+NUMER, DATA STARTU, CZAS TRWANIA (0.9.177-VFR1200X_test):
+  wiersz sesji pokazuje teraz: **nazwę (pogrubioną, w zwykłym kolorze —
+  bez zielonego) z unikalnym numerem sesji (#id)**, pod nią jedną linię:
+  **data rozpoczęcia z godziną · czas trwania sesji** (MM:SS / H:MM:SS,
+  liczone ze znaczników started/ended; „w toku” liczy na bieżąco) ·
+  próbki • DTC. Testy `SessionFmtTest` (3); razem 198/198.
   KOKPIT — KOMUNIKAT „POŁĄCZ Z ECU” CZYTELNY (0.9.172-VFR1200X_test):
   komunikat „Połącz z ECU, aby zobaczyć wskaźniki” (bez połączenia) leciał
   wprost na narysowane pola deski i był nieczytelny. Teraz przy braku danych
