@@ -435,6 +435,16 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   wpisem w `EcuProfiles.KNOWN` (menu i auto-detekcja podchwytują same).
   Testy `EcuProfilesTest` (5), `UnknownEcuTest` (5, z wymuszonym profilem);
   razem 179/179.
+  VFR1200X (38770-MGH) — DEKODOWANIE TABELI 0x16 Z LOGU JAŁOWEGO (0.9.164-VFR1200X_test):
+  821 ramek 0x16 z pracującego silnika (AP-ID d83d2b25, 0.9.162) pozwoliły
+  zdekodować layout: struktura odpowiada VFR800F 0x10 z ogonem przesuniętym
+  o +7 — potwierdzone ✅ RPM [0–1] (jałowy 1381–2293), akumulator [19]×0,1 V
+  (11,7 V off → 13,9–14,3 V), wtrysk [21–22] u16 (2,4–4 ms jałowego), zapłon
+  [23] (0° off, 13–30° jałowy); ◐ MAP [15]/[16]×10 mbar (1000 mbar = atmosfera)
+  i TPS [2]/[3] (0,47 V, ~7 % luzu). Spalanie liczone jak w VFR800F. Pozostałe
+  bajty ([4–14], [20], [24–25]) i prędkość — z kolejnej jazdy; 0x66 okazała
+  się zamrożonym snapshotem (freeze frame), 0xD1[4] = flaga pracy silnika.
+  Pełna tabela w `docs/KLINE-TABLES.md` §8.1–8.2.
   VFR1200X (38770-MGH) — WYKRYWANIE TABELI LIVE 0x16 (0.9.162-VFR1200X_test):
   realny skan pełny 2026-12-26 (ECU 38770-MGH-N12, „1200X 2016 DCT", Keihin
   SH7058, K-Line PGM-FI) pokazał 7/256 tabel: 0x00 ECM ID 10 B (bajty 0–4 =

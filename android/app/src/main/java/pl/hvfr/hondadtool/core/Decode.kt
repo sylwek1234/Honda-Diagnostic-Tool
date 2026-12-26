@@ -47,25 +47,38 @@ object Decode {
     /** Convert raw values to a named map (indices match HondaECU). */
     fun conv(values: List<Long>, tableId: Int): Map<String, Double?> {
         if (tableId == 0x16 || tableId == 0x66) {
-            // PROVISIONAL decode for 38770-MGH (VFR1200X Crosstourer, scan
-            // 2026-12-26): byte[0-1] = RPM (0x0000 engine off), byte[2] =
-            // throttle-sensor voltage (0x18 = 0.47 V, same as the VFR800F
-            // closed-throttle value), byte[3] = throttle % candidate
-            // (0x0B -> ~7 %). The remaining 22 bytes are NOT decoded yet —
-            // they are recorded raw every cycle (raw_tables / comm log) and
-            // will be mapped from a ride log (ECT/IAT/MAP/battery/speed...).
+            // 38770-MGH (VFR1200X Crosstourer) live table, 26 B — layout
+            // decoded 2026-12-26 from an 821-frame idle log (engine off +
+            // running). The structure mirrors the VFR800F 0x10 with 7 extra
+            // sensor bytes before the FF FF marker (tail shift = +7):
+            //   [0-1]   RPM u16 (✅ idle 1400-2300 confirmed)
+            //   [2]     throttle-sensor voltage (✅ 0.47 V closed, like VFR800F)
+            //   [3]     throttle % (◐ ~7 % at idle — offset differs from VFR800F)
+            //   [15]    MAP voltage raw (2.88 V = atmospheric, like VFR800F 0x94)
+            //   [16]    MAP mbar / 10 (◐ 1000 mbar engine off = atmospheric,
+            //           ~590 mbar cold fast idle)
+            //   [17-18] FF FF unused (same as VFR800F [10-11])
+            //   [19]    battery V ×10 (✅ 11.7 V engine off, 13.9-14.3 V running)
+            //   [21-22] injector u16, ms = raw/65535*265.5 (✅ 2.4-4 ms idle)
+            //   [23]    ignition deg = -64 + raw/255*127.5 (✅ 0° off, 13-30° idle)
+            //   [4]-[14], [20], [24]-[25] NOT decoded yet (ECT/IAT/speed
+            //   candidates live there; [20] is not speed — bike was parked).
+            //   Raw payloads are recorded every cycle for the next ride log.
+            val injRaw = (values[20] shl 8) or values[21]
+            val injMs = injRaw / 0xFFFF.toDouble() * 265.5
+            val rpmV = values[0].toDouble()
             return mapOf(
-                "rpm" to values[0].toDouble(),
+                "rpm" to rpmV,
                 "tps_v" to round2(values[1] / 0xFF.toDouble() * 5.0),
                 "throttle_pct" to round1((values[2] / 1.6).coerceIn(0.0, 100.0)),
+                "map_mbar" to (values[15] * 10).toDouble(),
+                "battery_v" to round2(values[18] / 10.0),
+                "injector_ms" to round2(injMs),
+                "ignition_deg" to round1(-64 + values[22] / 0xFF.toDouble() * 127.5),
                 "ect_c" to 0.0,
                 "iat_c" to 0.0,
-                "map_mbar" to 0.0,
-                "battery_v" to 0.0,
                 "speed_kmh" to 0.0,
-                "injector_ms" to 0.0,
-                "ignition_deg" to 0.0,
-                "fuel_lh" to 0.0,
+                "fuel_lh" to round2(rpmV * injMs * FUEL_K),
                 "fuel_l100" to null,
             )
         }

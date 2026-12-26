@@ -108,12 +108,35 @@ class UnknownEcuTest {
         assertTrue(ecu.wakeAndInit())
         assertEquals(0x16, ecu.detectLiveTableOrNull())
         assertEquals(0x16, ecu.liveTable)
-        // scanned snapshot: engine off -> RPM 0, closed throttle 0.47 V, ~7 %
+        // scanned snapshot: engine off -> RPM 0, closed throttle 0.47 V, ~7 %,
+        // battery 11.6 V, atmospheric MAP 1000 mbar, no injection, 0° ignition
         val live = ecu.readLive()
         assertEquals(0.0, live["rpm"]!!, 1e-9)
         assertEquals(0.47, live["tps_v"]!!, 0.01)
         assertEquals(6.9, live["throttle_pct"]!!, 0.05)
+        assertEquals(11.6, live["battery_v"]!!, 0.01)
+        assertEquals(1000.0, live["map_mbar"]!!, 1e-9)
+        assertEquals(0.0, live["injector_ms"]!!, 1e-9)
+        assertEquals(0.0, live["ignition_deg"]!!, 1e-9)
     }
+
+    @Test
+    fun `VFR1200X running idle frame decodes battery injector ignition and fuel`() {
+        // real frame from the 2026-12-26 10:23:15 log (rpm blip 2293)
+        val payload = hexBytes(
+            "08 F5 18 0B 00 00 21 4D 03 02 04 77 4E B2 35 5A 3B FF FF 8B 00 03 25 9A 19 2A",
+        )
+        val d = pl.hvfr.hondadtool.core.Decode.decodeLive(0x16, payload)
+        assertEquals(2293.0, d["rpm"]!!, 1e-9)
+        assertEquals(13.9, d["battery_v"]!!, 0.01)
+        assertEquals(590.0, d["map_mbar"]!!, 1e-9)
+        assertEquals(3.26, d["injector_ms"]!!, 0.01)
+        assertEquals(13.0, d["ignition_deg"]!!, 0.05)
+        assertTrue(d["fuel_lh"]!! in 1.9..2.3)   // rpm x inj x K
+    }
+
+    private fun hexBytes(s: String): ByteArray =
+        s.split(" ").map { it.toInt(16).toByte() }.toByteArray()
 
     @Test
     fun `VFR1200X full table scan finds the seven MGH tables`() {

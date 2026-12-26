@@ -167,8 +167,8 @@ PGM-FI — protokół identyczny jak w §1, potwierdzone pierwszą próbą wake/
 | Tabela | Rozmiar | Payload (silnik OFF) | Zawartość |
 |---|---|---|---|
 | **0x00** | 10 B | `08 01 7D 01 01 01 00 00 00 00` | ECM ID — **bajty 0–4 = identyfikator kalibracji** (`08017D0101`; MCU Innovations podaje dla N12 calid `08017D0301`, software `MGHHA07`); VFR800F MJM ma tu `01017A0103` |
-| **0x16** | 26 B | `00 00 18 0B 00 00 22 4F 04 04 06 B0 36 B5 34 93 64 FF FF 74 00 00 00 80 24 6B` | **dane live** — wstępnie: [0–1] RPM u16 (0 = silnik off), [2] TPS_V (0x18 = 0,47 V — dokładnie jak zamknięty gaz VFR800F), [3] kandydat TPS % (0x0B → ~7 %); **pozostałe 22 B niezdekodowane** — dekodowanie z logu jazdy |
-| **0x66** | 26 B | j. w., inne wartości bajtów szybkozmiennych | bliźniak 0x16 (pary tabel +0x50, jak 0x17↔0x67 w capture K25) — 2. strona/bank live |
+| **0x16** | 26 B | `00 00 18 0B 00 00 22 4F 04 04 06 B0 36 B5 34 93 64 FF FF 74 00 00 00 80 24 6B` | **dane live** — layout zdekodowany 2026-12-26 z logu jałowego (821 ramek); patrz tabela poniżej |
+| **0x66** | 26 B | struktura j. w. | **zamrożona kopia** 0x16 (freeze frame): 3 odczyty w trakcie jałowego silnika identyczne bajt w bajt (bat 7,7 V, wtrysk 0) — **to nie jest strumień live**; odpowiednik +0x50 jak 0x17↔0x67 w capture K25 |
 | **0x21** | 6 B | `FF 80 00 FF 80 00` | **2 sondy O2** po 3 B (o2_v=FF → 5 V na zimno, stft=0x80 → ~0 %, heater=0) — V4 ma 2 sondy |
 | **0x71** | 6 B | `FF 80 00 FF 80 00` | bliźniak 0x21 (+0x50) |
 | **0xD0** | 20 B | `82 00 … 27` | jak VFR800F 0xD0, ale **20 B** (nie 21) i bajt[0]=0x82 (K25 capture: 0x83) — do zdekodowania |
@@ -177,10 +177,45 @@ PGM-FI — protokół identyczny jak w §1, potwierdzone pierwszą próbą wake/
 Tabele live VFR800F (0x10/0x11/0x13/0x17) są tu **puste** — aplikacja od
 0.9.157 utrzymuje wtedy tryb diagnostyczny, a od **0.9.162** wykrywa 0x16
 jako tabelę live (`LIVE_TABLE_CANDIDATES` = 0x11, 0x17, 0x13, 0x10, 0x16,
-0x66 — VFR800F dopasowuje swoje tabele wcześniej). Dekodowanie 0x16 jest
-**wstępne** (RPM + TPS); pełny układ bajtów powstanie z logu jazdy, w którym
-surowe payloady 0x16/0x66/0x21/0x71/0xD0/0xD1 są zapisywane do sesji
-(`raw_tables.json`) co próbkę / co ~4,5 s.
+0x66 — VFR800F dopasowuje swoje tabele wcześniej).
+
+### 8.1. Layout tabeli 0x16 (zdekodowany 2026-12-26, log jałowy 821 ramek)
+
+Struktura **odpowiada VFR800F 0x10** z 7 dodatkowymi bajtami czujników przed
+znacznikiem `FF FF` (ogon przesunięty o +7: BAT/SPD?/INJ/IGN = [19]/[20]/[21-22]/[23]):
+
+| Bajt | Pole | Skala | Weryfikacja |
+|---|---|---|---|
+| 0–1 | **RPM** | u16 BE, raw = obr/min | ✅ jałowy 1381–2293, 0 = silnik off |
+| 2 | **TPS_V** | /255×5 V | ✅ 0,47 V zamknięty gaz (identycznie jak VFR800F) |
+| 3 | **TPS %** | /1,6 | ◐ ~7 % na luzie (ofset inny niż VFR800F) |
+| 4–5 | ? | 0–9 | ❓ słabo skorelowane z RPM |
+| 6 | IAT? (°C+40) | −8…−6 °C | ◐ stabilne = temperatura otoczenia; ❓ |
+| 7 | ? | 0x4D–0x51 | ❓ |
+| 8–10 | ? | 02–09 | ❓ |
+| 11 | temp_V (NTC — **maleje** przy rozgrzewaniu) | /255×5 V | ❓ ECT_V lub IAT_V (3,49 V na zimno) |
+| 12 | temp_C? (**rośnie** przy rozgrzewaniu: 0x35→0x52) | ?−40? | ❓ sprzeczne z [11] — do wyjaśnienia |
+| 13–14 | ? | ~3,5 V / 0x33–35, prawie stałe | ❓ (2. tor czujnika gazu?) |
+| 15 | **MAP_V** | /255×5 V | ◐ 2,88 V = atmosfera (jak VFR800F 0x94) |
+| 16 | **MAP** | ×10 mbar | ◐ 1000 mbar silnik off = atmosfera; ~590 mbar zimny szybki jałowy |
+| 17–18 | nieużywane | `FF FF` | ✅ jak VFR800F [10–11] |
+| 19 | **Akumulator** | ×0,1 V | ✅ 11,7 V silnik off, 13,9–14,3 V przy pracy |
+| 20 | ? (0–23) | — | ❓ **nie prędkość** (motocykl stał); kandydat IACV |
+| 21–22 | **Wtrysk** | u16 BE, /65535×265,5 ms | ✅ 2,4–4,0 ms na jałowym |
+| 23 | **Zapłon** | −64 + raw/255×127,5° | ✅ 0° silnik off, 13–30° jałowy |
+| 24–25 | ? | — | ❓ |
+
+Spalanie liczone jak w VFR800F: L/h = RPM × PW_ms × K (2,78·10⁻⁴).
+Prędkości w 0x16 **brak** (motocykl stał — do potwierdzenia w jeździe).
+
+### 8.2. Pozostałe tabele MGH w ruchu (log 10:21–10:23)
+
+- **0xD1**: bajt[4] = **1 gdy silnik pracuje / 0 gdy off** (✅ zgodne z VFR800F);
+  bajt[2] = 0x00 przy DCT w P — kalibracja biegów dopiero w jeździe.
+- **0xD0**: **żywa** — zmieniają się bajt[0] (0x82/0x01), [11–12] (u16 347–364)
+  i [19]; zawartość do zdekodowania.
+- **0x21 / 0x71**: `FF 80 00 FF 80 00` bez zmian nawet przy pracującym silniku —
+  statyczne lub zamrożone; do weryfikacji w jeździe (sondy rozgrzane).
 
 **DTC dla MGHHA07:** publicznie dostępne źródła nie dokumentują identyfikatorów
 komend odczytu/kasowania DTC dla tej rodziny (MCU Innovations potwierdza tylko

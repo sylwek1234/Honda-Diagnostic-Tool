@@ -1,10 +1,9 @@
-﻿Wersja 0.9.163-VFR1200X_test (Android — WERSJA TESTOWA):
-- Nowe w menu: "Model ECU…" — wybór Auto (zalecane) / VFR800F (RC79) /
-  VFR1200X Crosstourer (MGH). Domyślnie auto: przy połączeniu aplikacja
-  rozpoznaje model po identyfikatorze kalibracji (bajty 0–4 tabeli 0x00)
-  i sonduje tylko tabele danego profilu; nieznany ECU = sonda wszystkich
-  tabel + tryb diagnostyczny. Wybór zapamiętywany, działa od następnego
-  połączenia; kolejne modele Hondy będą dokładane do tej listy.
-- Zaraz po połączeniu na ~3 s pokazuje się okienko "Rozpoznano sterownik":
-  profil + identyfikator kalibracji + tabela live (lub tryb diagnostyczny).
-- Testy JVM: 180/180.
+﻿Wersja 0.9.164-VFR1200X_test (Android — WERSJA TESTOWA):
+- VFR1200X (38770-MGH): pełniejsze dekodowanie tabeli live 0x16 na podstawie
+  logu jałowego (821 ramek): potwierdzone RPM, akumulator (×0,1 V), wtrysk
+  (u16, jak w VFR800F), zapłon (jak w VFR800F) i spalanie; MAP i TPS jako
+  wstępne (1000 mbar = atmosfera przy wyłączonym silniku). ECT/IAT/prędkość
+  i pozostałe bajty — po kolejnej jeździe.
+- Ustalenia: 0x66 to zamrożony snapshot (freeze frame), 0xD1 bajt[4] = flaga
+  pracy silnika (jak w VFR800F), 0xD0 jest żywa.
+- Testy JVM: 181/181.
