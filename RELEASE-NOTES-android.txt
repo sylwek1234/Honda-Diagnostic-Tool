@@ -1,8 +1,7 @@
-﻿Wersja 0.9.166-VFR1200X_test (Android — WERSJA TESTOWA):
-- VFR1200X (DCT): wskazanie BIEGU liczone z proporcji RPM/prędkość — tabela
-  0xD1 nie zawiera biegu (bajt[2]=0 w D/S/MT). Stałe biegów zmierzone z 3460
-  próbek jazdy (1.≈91 do 6.≈35,2 obr/km); między biegami i na postoju N.
-- Zdekodowane z jazdy: PRĘDKOŚĆ (bajt[20], km/h), ECT (bajt[12]-40, 28->71 °C
-  w trasie), akumulator i wtrysk potwierdzone.
-- Tryb DCT widoczny w 0xD0 bajt[1] (D=0, MT=1, S=2) - zapisywany w logu RAW.
-- Testy JVM: 185/185.
+﻿Wersja 0.9.167-VFR1200X_test (Android — WERSJA TESTOWA):
+- VFR1200X (DCT): poprawka migotania wskazania 1/N zaleznego od obrotow.
+  1. bieg startuje przez poslizg sprzegli, wiec stosunek RPM/km-h rosnie
+  z obrotami (87-118 w ruchu, do ~200 przy pelzaniu) i wypadal z klastrow
+  0.9.166. Teraz: stosunek >= 80 = zawsze 1. bieg; miedzy biegami trzymana
+  jest ostatnia wartosc; N tylko na postoju (ponizej 5 km/h).
+- Testy JVM: 188/188.

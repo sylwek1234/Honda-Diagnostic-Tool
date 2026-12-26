@@ -30,10 +30,23 @@ object DctGear {
     /** Max distance from a cluster centre before the sample is discarded. */
     const val MAX_CLUSTER_DISTANCE = 4.5
 
-    /** Gear 1..6 for an rpm/speed sample, or null when undeterminable. */
+    /**
+     * 1st gear engages through a slipping clutch at low speed, so the ratio
+     * inflates well above the cluster centre (measured 87-118 rpm/km/h while
+     * moving, up to ~200 during creep). No other gear reaches that high, so
+     * everything above the 2nd-gear slip ceiling (~76) is 1st.
+     */
+    const val FIRST_SLIP_MIN_RATIO = 80.0
+
+    /**
+     * Gear 1..6 for an rpm/speed sample, or null when undeterminable.
+     * null means "between gears / clutch slip" — the caller should KEEP the
+     * previously shown gear instead of flashing neutral.
+     */
     fun gearFor(rpm: Int, speedKmh: Int): Int? {
         if (speedKmh < MIN_SPEED_KMH || rpm < MIN_RPM) return null
         val ratio = rpm.toDouble() / speedKmh
+        if (ratio >= FIRST_SLIP_MIN_RATIO) return 1
         var best = -1
         var bestDist = Double.MAX_VALUE
         for (i in RATIOS.indices) {

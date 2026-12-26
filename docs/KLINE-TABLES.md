@@ -218,8 +218,12 @@ Spalanie liczone jak w VFR800F: L/h = RPM × PW_ms × K (2,78·10⁻⁴).
 - **Bieg wyliczany**: aplikacja od 0.9.166 pokazuje bieg DCT z proporcji
   RPM/prędkość (metoda jak GIpro DS). Stałe biegów zmierzone z 3460 próbek
   jazdy (hamowanie/stała, sprzęgło wpięte): **1.≈91,0; 2.≈68,7; 3.≈52,5;
-  4.≈44,2; 5.≈38,7; 6.≈35,2** [obr/min na km/h]. Próbki między klastrami
-  (zmiana biegu, poślizg sprzęgła) są odrzucane; postój → N.
+  4.≈44,2; 5.≈38,7; 6.≈35,2** [obr/min na km/h]. 1. bieg startuje przez
+  **poślizg sprzęgła** — stosunek zależy od obrotów i potrafi być zawyżony
+  do ~120-200 (log 14:17); dlatego wszystko powyżej ~80 liczone jest jako
+  1. bieg (inaczej wskaźnik migał 1↔N zależnie od obrotów — zgłoszone 26.12).
+  Próbki między klastrami (zmiana biegu, duży poślizg) → **trzymany ostatni
+  bieg**; N tylko na postoju (prędkość < 5 km/h).
   W pliku .hvfr bieg zapisany jest w kodach bajtów VFR800F (01/03/06/05/02/04,
   N=07) — przelicznik w `GearPos`.
 

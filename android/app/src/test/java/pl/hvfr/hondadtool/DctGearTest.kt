@@ -42,6 +42,19 @@ class DctGearTest {
     }
 
     @Test
+    fun `first gear clutch slip keeps gear one instead of neutral`() {
+        // real samples from the 14:17 ride: slipping 1st inflates the ratio
+        assertEquals(1, DctGear.gearFor(1606, 8))    // ratio 200.8 — creep slip
+        assertEquals(1, DctGear.gearFor(1209, 10))   // ratio 120.9
+        assertEquals(1, DctGear.gearFor(2000, 21))   // ratio 95.2
+        assertEquals(1, DctGear.gearFor(1700, 19))   // ratio 89.5
+        // heavy 2nd-gear slip (ratio ~79) stays out of the 1st band: hold last
+        assertNull(DctGear.gearFor(1500, 19))        // ratio 78.9
+        assertEquals(2, DctGear.gearFor(1374, 20))   // ratio 68.7 — 2nd
+        assertEquals(3, DctGear.gearFor(1400, 25))   // ratio 56.0 — 3rd
+    }
+
+    @Test
     fun `gear number converts to the display byte code`() {
         assertEquals(0x01, GearPos.byteForGear(1))
         assertEquals(0x03, GearPos.byteForGear(2))

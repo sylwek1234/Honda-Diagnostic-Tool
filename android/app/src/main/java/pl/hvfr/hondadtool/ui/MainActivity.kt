@@ -661,13 +661,18 @@ fun App() {
                                         }
                                     }
                                     // 38770-MGH (DCT): 0xD1 carries NO gear — derive
-                                    // it from the rpm/speed ratio instead (DctGear)
+                                    // it from the rpm/speed ratio instead (DctGear).
+                                    // Between gears / during clutch slip DctGear
+                                    // returns null: HOLD the last shown gear; N only
+                                    // when standing (speed < 5).
                                     if (table == 0x16 || table == 0x66) {
-                                        val g = DctGear.gearFor(
-                                            (live["rpm"] ?: 0.0).toInt(),
-                                            (live["speed_kmh"] ?: 0.0).toInt(),
-                                        )
-                                        gearUpdate = if (g != null) GearPos.byteForGear(g) else GearPos.NEUTRAL_BYTE
+                                        val dctRpm = (live["rpm"] ?: 0.0).toInt()
+                                        val dctSpeed = (live["speed_kmh"] ?: 0.0).toInt()
+                                        gearUpdate = when {
+                                            dctSpeed < 5 -> GearPos.NEUTRAL_BYTE
+                                            else -> DctGear.gearFor(dctRpm, dctSpeed)
+                                                ?.let { GearPos.byteForGear(it) }
+                                        }
                                     }
                                     // raw payload of one rotating unknown table
                                     if (cycle % 30 == 0) {
