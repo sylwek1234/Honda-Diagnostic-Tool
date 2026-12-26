@@ -22,7 +22,7 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 1068
-        versionName = "0.9.168-VFR1200X_test"
+        versionName = "0.9.168"
         buildConfigField("String", "UPDATE_CHANNEL", "\"$updateChannel\"")
         // unique marker so publish_android.py can verify the APK's update channel
         buildConfigField("String", "UPDATE_CHANNEL_MARKER", "\"HVFR-UPDATE-CHANNEL:$updateChannel\"")

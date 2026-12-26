@@ -1,6 +1,26 @@
-﻿Wersja 0.9.168-VFR1200X_test (Android — WERSJA TESTOWA):
-- Historia sesji: przycisk "Udostępnij" z powrotem wysyła plik sesji .hvfr
-  (do importu na innym telefonie / Windows). W 0.9.160-0.9.167 udostępniał
-  połączony log TXT - ten nadal jest dostępny w podglądzie "Log sesji"
-  (przycisk "Udostępnij" w podglądzie) obok "Wyślij na serwer" i "Plik .hvfr".
+﻿Wersja 0.9.168 (Android) - najwazniejsze zmiany od 0.9.153:
+
+- Wskaznik biegu: nowy filtr stanow przejsciowych czujnika pozycji (tabela
+  0xD1) - koniec ze skokami typu 1->3->2 i "-" w trakcie zmiany biegow.
+- Pelny surowy zapis sesji: plik .hvfr zawiera surowe payloady tabel ECU
+  (raw_tables.json); Odtwarzanie, Podsumowanie i pelny log TXT przeliczaja
+  dane z surowych payloadow aktualnymi reguami (dekodowanie, TPS, filtr
+  biegow). Stare sesje dzialaja bez zmian.
+- Historia sesji: jeden przycisk "Log sesji" - pelny log sesji (metadane,
+  DTC, probki z kolumna gear + surowe ramki TX/RX) z mozliwoscia wysylki na
+  serwer; "Udostepnij" wysyla plik .hvfr (import/odtwarzanie na innym
+  urzadzeniu); w podgladzie dodatkowo "Plik .hvfr".
+- Menu "Model ECU...": automatyczne rozpoznanie sterownika po identyfikatorze
+  kalibracji (bajty 0-4 tabeli 0x00) + reczny wybor profilu; nowe modele
+  Hondy beda dolaczane do listy.
+- Nowy obslugiwany model: Honda VFR1200X Crosstourer DCT (ECU 38770-MGH,
+  Keihin SH7058) - dane live (RPM, predkosc, ECT, akumulator, wtrysk, zaplon,
+  MAP, TPS, spalanie), dwie sondy lambda, tryb DCT (D/S/MT), wskazanie biegu
+  liczone z proporcji RPM/predkosc (biegu nie ma w tabelach K-Line).
+- Nieznane ECU: polaczenie utrzymywane w trybie diagnostycznym z pelnym
+  Skanerem tabel 0x00-0xFF.
+- Uwaga dla VFR1200X: odczyt DTC dla tego ECU jest niezweryfikowany (moze
+  zwracac pusta liste).
+- Rozne: [GEAR] w logu zawiera surowy bajt czujnika (rawGear=), poprawki
+  udostepniania .hvfr, kolumna gear w pelnym logu TXT.
 - Testy JVM: 188/188.
