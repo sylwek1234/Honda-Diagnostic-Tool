@@ -10,6 +10,9 @@ import kotlin.math.max
  * Formatters for the cockpit bottom clock line. The line cycles on tap:
  * current time -> date -> current ride duration -> back to time.
  *
+ * The date is shown WITHOUT the weekday (owner request, 26.12: the tile is
+ * too narrow for "sob, 26.12.2026" — it overlapped the neighbouring fields).
+ *
  * Ride duration = last sample timestamp - first sample timestamp of the
  * shown session (live recorder or replay slice). With session recording
  * disabled the live buffer keeps only the last ~9 minutes, so the duration
@@ -19,13 +22,13 @@ import kotlin.math.max
  */
 object CockpitClock {
     private const val TIME_PATTERN = "HH:mm:ss"
-    private const val DATE_PATTERN = "EEE, d.MM.yyyy"
+    private const val DATE_PATTERN = "d.MM.yyyy"
 
     /** Current wall-clock time, e.g. "14:23:07". */
     fun timeText(date: Date): String =
         SimpleDateFormat(TIME_PATTERN, Locale.US).format(date)
 
-    /** Date with a short weekday in [locale], e.g. "sob, 26.12.2026". */
+    /** Date without the weekday, e.g. "26.12.2026". */
     fun dateText(date: Date, locale: Locale): String =
         SimpleDateFormat(DATE_PATTERN, locale).format(date)
 

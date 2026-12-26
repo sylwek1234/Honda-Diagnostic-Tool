@@ -41,18 +41,18 @@ fun List<SampleRecord>.since(fromTs: Double?): List<SampleRecord> =
 
 /**
  * Hit-test of the bottom row in the 960×440 dashboard design space (four
- * columns since the clock tile in 0.9.170):
- * DYSTANS (x 40..205) | ŚREDNIA PRĘDKOŚĆ (205..385) | ŚREDNIE SPALANIE
- * (385..550) | GODZINA/DATA/CZAS (550..770), all in the y 340..440 strip
+ * evenly spaced columns since the clock tile in 0.9.170):
+ * DYSTANS (x 40..242) | ŚREDNIA PRĘDKOŚĆ (242..445) | ŚREDNIE SPALANIE
+ * (445..647) | GODZINA/DATA/CZAS (647..850), all in the y 340..440 strip
  * under the divider; to the right sits the ride-summary button
  * ([summaryButtonAt]).
  */
 fun tripCounterAt(x: Float, y: Float): TripCounter? {
     if (y < 340f || y > 440f) return null
     return when {
-        x >= 40f && x < 205f -> TripCounter.DISTANCE
-        x >= 205f && x < 385f -> TripCounter.AVG_SPEED
-        x >= 385f && x <= 550f -> TripCounter.FUEL
+        x >= 40f && x < 242f -> TripCounter.DISTANCE
+        x >= 242f && x < 445f -> TripCounter.AVG_SPEED
+        x >= 445f && x <= 647f -> TripCounter.FUEL
         else -> null
     }
 }
@@ -62,11 +62,11 @@ fun tripCounterAt(x: Float, y: Float): TripCounter? {
  * the 4th column of the bottom row.
  */
 fun cockpitClockAt(x: Float, y: Float): Boolean =
-    x >= 550f && x <= 770f && y >= 340f && y <= 440f
+    x >= 645f && x <= 855f && y >= 340f && y <= 440f
 
 /**
- * Ride-summary button zone: the list icon right of ŚREDNIE SPALANIE
- * (icon drawn at x 872..928 / y 362..418; the touch zone is a bit larger).
+ * Ride-summary button zone: the list icon in the BOTTOM-RIGHT CORNER
+ * (icon drawn at x 902..958 / y 362..418; the touch zone is a bit larger).
  */
 fun summaryButtonAt(x: Float, y: Float): Boolean =
-    x >= 855f && x <= 945f && y >= 345f && y <= 438f
+    x >= 895f && x <= 958f && y >= 345f && y <= 438f

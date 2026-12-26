@@ -329,10 +329,10 @@ private fun DrawScope.drawDashboard(
         }
     }
 
-    // ---- divider lines (y=340 + column separators at x=320/640) -----------
+    // ---- divider lines (y=340 + column separators at the 4-column bounds) --
     val divStroke = 2f * s
     drawLine(DIVIDER, Offset(40f * sx, 340f * sy), Offset(920f * sx, 340f * sy), divStroke)
-    for (vx in listOf(250, 490)) {
+    for (vx in listOf(242, 445, 647)) {
         drawLine(DIVIDER, Offset(vx * sx, 340f * sy), Offset(vx * sx, 410f * sy), divStroke)
     }
 
@@ -486,7 +486,8 @@ private fun DrawScope.drawDashboard(
     )
 
     // ---- bottom row: DYSTANS | ŚREDNIA PRĘDKOŚĆ | ŚREDNIE SPALANIE | ZEGAR --
-    // four columns since the clock tile in 0.9.170 (zones in TripCounters.kt)
+    // four columns since the clock tile in 0.9.170 — evenly spaced across the
+    // row (bounds 40/242/445/647/850, separators in TripCounters.kt)
     val labelStyle = style(14f, 7.5f, FontWeight.Bold, LABEL_GRAY, letterSpacingPx = 2f)
     val valueStyle = style(36f, 12f, FontWeight.ExtraBold, VALUE_LIGHT, FontFamily.Monospace)
 
@@ -498,41 +499,41 @@ private fun DrawScope.drawDashboard(
         }
     }
 
-    drawAt(L10n.tr("DYSTANS"), 55f, 374f, 0f, labelStyle)
+    drawAt(L10n.tr("DYSTANS"), 60f, 374f, 0f, labelStyle)
     drawAt(
         valueWithUnit(distanceText, "km"),
-        55f, 412f, 0f, valueStyle,
+        60f, 412f, 0f, valueStyle,
     )
 
-    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 290f, 374f, 0.5f, labelStyle)
+    drawAt(L10n.tr("ŚREDNIA PRĘDKOŚĆ"), 343f, 374f, 0.5f, labelStyle)
     drawAt(
         valueWithUnit(shownAvgSpeed?.let { "%.1f".format(it) } ?: "—", "km/h"),
-        290f, 412f, 0.5f, valueStyle,
+        343f, 412f, 0.5f, valueStyle,
     )
 
     // average fuel consumption: L/100 km whenever the bike is moving (speed > 0),
     // L/h at standstill — see TripStats.fuelReadout (computed from the zeroing point)
     val fuelValue: AnnotatedString = if (fuelReadout != null) valueWithUnit(fuelReadout.value, fuelReadout.unit)
     else buildAnnotatedString { append("—") }
-    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 460f, 374f, 0.5f, labelStyle)
-    drawAt(fuelValue, 460f, 412f, 0.5f, valueStyle)
+    drawAt(L10n.tr("ŚREDNIE SPALANIE"), 546f, 374f, 0.5f, labelStyle)
+    drawAt(fuelValue, 546f, 412f, 0.5f, valueStyle)
 
     // clock tile (0.9.170): tap cycles time -> date -> ride duration; the
     // value is monospace like the other readouts, the label names the mode
     if (!thumbnail) {
-        drawAt(clockLabel, 675f, 374f, 0.5f, labelStyle)
-        drawAt(clockText, 675f, 412f, 0.5f, valueStyle)
+        drawAt(clockLabel, 748f, 374f, 0.5f, labelStyle)
+        drawAt(clockText, 748f, 412f, 0.5f, valueStyle)
     }
 
-    // ---- ride-summary button (bottom-right, right of ŚREDNIE SPALANIE) ------
+    // ---- ride-summary button (bottom-right CORNER, right of the clock) ------
     // just three horizontal gray lines (no frame) — opens the ride summary
     if (!thumbnail) {
         for (i in 0..2) {
             val y = 376f + i * 12f
-            val endX = if (i == 2) 906f else 916f
+            val endX = if (i == 2) 936f else 946f
             drawLine(
                 KMH_GRAY,
-                Offset(884f * sx, y * sy), Offset(endX * sx, y * sy),
+                Offset(914f * sx, y * sy), Offset(endX * sx, y * sy),
                 strokeWidth = 5f * s, cap = StrokeCap.Round,
             )
         }

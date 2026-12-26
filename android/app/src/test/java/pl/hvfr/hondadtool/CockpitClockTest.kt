@@ -34,14 +34,12 @@ class CockpitClockTest {
     }
 
     @Test
-    fun `date text renders day month year with weekday prefix`() {
+    fun `date text renders day month year without the weekday`() {
         val pl = CockpitClock.dateText(noon(2026, 12, 26), Locale("pl"))
         val en = CockpitClock.dateText(noon(2026, 12, 26), Locale.US)
-        assertTrue(pl, pl.contains("26.12.2026"))
-        // CLDR may append a period to the Polish short weekday ("sob.")
-        assertEquals("sob", pl.substringBefore(',').trimEnd('.'))
-        assertTrue(en, en.contains("26.12.2026"))
-        assertTrue(en, en.startsWith("Sat"))
+        // owner request 26.12: no weekday — the tile is too narrow for it
+        assertEquals("26.12.2026", pl)
+        assertEquals("26.12.2026", en)
     }
 
     @Test

@@ -438,11 +438,19 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   KOKPIT — ZEGAR W DOLNYM RZĘDzie OBOK DYSTANS/ŚREDNIA PRĘDKOŚĆ/ŚREDNIE SPALANIE (0.9.170-VFR1200X_test):
   po zgłoszeniu przeprojektowane: zegar to nie nakładka na dole, tylko **4.
   kafel dolnego rzędu deski cyfrowej**, obok DYSTANS | ŚREDNIA PRĘDKOŚĆ |
-  ŚREDNIE SPALANIE. Kolumny przetasowane (DYSTANS 40–205, ŚREDNIA PRĘDKOŚĆ
-  205–385, ŚREDNIE SPALANIE 385–550, ZEGAR 550–770, przycisk podsumowania bez
-  zmian), strefy dotyku w `TripCounters.kt` zaktualizowane. Kafel cyklicznie
+  ŚREDNIE SPALANIE. Kolumny rozmieszczone
+  równomiernie (DYSTANS 40–242, ŚREDNIA PRĘDKOŚĆ 242–445, ŚREDNIE SPALANIE
+  445–647, ZEGAR 647–850), strefy dotyku
+  w `TripCounters.kt` zaktualizowane, **pionowe separatory pól** na nowych
+  granicach (0.9.171 — po 0.9.170 stały na starych pozycjach 250/490 i
+  wyglądały jak zniknięte), poprawione odstępy w poziomie. Data
+  separatory pól** przestawione na nowe granice (0.9.171 — po 0.9.170
+n  stały na starych pozycjach 250/490 i wyglądały jak zniknięte). Data
+  w kaflu **bez dnia tygodnia** (0.9.171 — „sob, 26.12.2026” nachodziło
+  na sąsiednie pole). **Przycisk podsumowania przesunięty w prawy róg**
+  (ikona 914–946, strefa dotyku 895–958). Kafel cyklicznie
   zmienia treść po dotknięciu: **GODZINA** (HH:MM:SS, co sekundę) → **DATA**
-  (dzień tygodnia + d.MM.yyyy) → **CZAS PRZEJAZDU** (od początku sesji) →
+  (d.MM.yyyy) → **CZAS PRZEJAZDU** (od początku sesji) →
   GODZINA; etykieta kafla mówi, co akurat pokazuje. Nakładka z 0.9.169
   usunięta. Testy `CockpitClockTest` (4) + strefy dotyku w `TripCountersTest`;
   razem 192/192.
