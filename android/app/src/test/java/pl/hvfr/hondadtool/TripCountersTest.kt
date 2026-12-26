@@ -98,24 +98,23 @@ class TripCountersTest {
     @Test
     fun `bottom row hit test picks the tapped trip counter`() {
         assertEquals(TripCounter.DISTANCE, tripCounterAt(40f, 380f))
-        assertEquals(TripCounter.DISTANCE, tripCounterAt(241.9f, 440f))
-        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(242f, 340f))
-        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(444.9f, 400f))
-        assertEquals(TripCounter.FUEL, tripCounterAt(445f, 400f))
-        assertEquals(TripCounter.FUEL, tripCounterAt(647f, 400f))
+        assertEquals(TripCounter.DISTANCE, tripCounterAt(186.9f, 440f))
+        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(187f, 340f))
+        assertEquals(TripCounter.AVG_SPEED, tripCounterAt(384.9f, 400f))
+        assertEquals(TripCounter.FUEL, tripCounterAt(385f, 400f))
+        assertEquals(TripCounter.FUEL, tripCounterAt(583f, 400f))
         assertNull(tripCounterAt(39.9f, 380f))
-        assertNull(tripCounterAt(660f, 380f))    // the clock tile (not a trip counter)
-        assertNull(tripCounterAt(850.1f, 380f))  // right of the clock: the summary button
-        assertNull(tripCounterAt(920.1f, 380f))
+        assertNull(tripCounterAt(600f, 380f))    // the clock tile (not a trip counter)
+        assertNull(tripCounterAt(890f, 380f))    // right of the clock: the summary button
         assertNull(tripCounterAt(370f, 339.9f)) // divider / dashboard above
         // clock tile zone: 4th column of the bottom row
-        assertTrue(cockpitClockAt(650f, 380f))
-        assertTrue(cockpitClockAt(748f, 440f))
-        assertTrue(cockpitClockAt(854.9f, 340f))
-        assertFalse(cockpitClockAt(644.9f, 380f))
-        assertFalse(cockpitClockAt(855.1f, 380f))
-        assertFalse(cockpitClockAt(748f, 339.9f))
-        assertFalse(cockpitClockAt(748f, 440.1f))
+        assertTrue(cockpitClockAt(590f, 380f))
+        assertTrue(cockpitClockAt(696f, 440f))
+        assertTrue(cockpitClockAt(829.9f, 340f))
+        assertFalse(cockpitClockAt(582.9f, 380f))
+        assertFalse(cockpitClockAt(830.1f, 380f))
+        assertFalse(cockpitClockAt(696f, 339.9f))
+        assertFalse(cockpitClockAt(696f, 440.1f))
         assertNull(tripCounterAt(370f, 440.1f)) // below the card
     }
 

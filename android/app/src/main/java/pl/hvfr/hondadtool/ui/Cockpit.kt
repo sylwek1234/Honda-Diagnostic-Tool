@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -105,15 +107,20 @@ fun CockpitTab(
             clockLabel = clockLabel,
             clockText = clockText,
             onClockCycle = { clockMode = (clockMode + 1) % 3 },
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .alpha(if (sample == null) 0.35f else 1f),
         )
         if (sample == null) {
             Text(
                 L10n.tr("Połącz z ECU, aby zobaczyć wskaźniki."),
-                fontSize = if (landscape) 12.sp else 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = if (landscape) 13.sp else 15.sp,
+                color = Color(0xFFE4E6EA),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color(0xF0141416), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
             )
         }
     }

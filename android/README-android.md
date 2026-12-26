@@ -435,6 +435,19 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   wpisem w `EcuProfiles.KNOWN` (menu i auto-detekcja podchwytują same).
   Testy `EcuProfilesTest` (5), `UnknownEcuTest` (5, z wymuszonym profilem);
   razem 179/179.
+  KOKPIT — DOLNY RZĄD PO KOREKCIE Odstępstw I SEPARATOR ZA ZEGAREM (0.9.173-VFR1200X_test):
+  pole DYSTANS węższe (40–187) i wszystkie wartości **wyśrodkowane**
+  w kolumnach; data w kaflu zegara rysowana mniejszą czcionką (30f) i
+  wyśrodkowana — nie nachodzi już na separator; **NOWY separator pionowy
+  za polem zegara** (x=815, przed przyciskiem podsumowania). Granice:
+  DYSTANS 40–187 | ŚREDNIA PRĘDKOŚĆ 187–385 | ŚREDNIE SPALANIE 385–583 |
+  ZEGAR 583–830 | przycisk 895–958; separatory 187/385/583/815; strefy
+  dotyku zaktualizowane.
+  KOKPIT — KOMUNIKAT „POŁĄCZ Z ECU” CZYTELNY (0.9.172-VFR1200X_test):
+  komunikat „Połącz z ECU, aby zobaczyć wskaźniki” (bez połączenia) leciał
+  wprost na narysowane pola deski i był nieczytelny. Teraz przy braku danych
+  cała deska jest przygaszona (przezroczystość ~35%), a komunikat jest na
+  środku ekranu w solidnej ciemnej kapsule.
   KOKPIT — ZEGAR W DOLNYM RZĘDzie OBOK DYSTANS/ŚREDNIA PRĘDKOŚĆ/ŚREDNIE SPALANIE (0.9.170-VFR1200X_test):
   po zgłoszeniu przeprojektowane: zegar to nie nakładka na dole, tylko **4.
   kafel dolnego rzędu deski cyfrowej**, obok DYSTANS | ŚREDNIA PRĘDKOŚĆ |
