@@ -84,6 +84,7 @@ import pl.hvfr.hondadtool.session.SessionMeta
 import pl.hvfr.hondadtool.session.SessionLog
 import pl.hvfr.hondadtool.session.SessionRebuild
 import pl.hvfr.hondadtool.session.SessionRecorder
+import pl.hvfr.hondadtool.session.SampleSession
 import pl.hvfr.hondadtool.session.SessionStore
 import pl.hvfr.hondadtool.session.Sharing
 import pl.hvfr.hondadtool.session.clampTps
@@ -1870,6 +1871,17 @@ fun App() {
         AppLogger.log("APP-ID", "ID instalacji: $installId")
         if (!connected) status = L10n.tr("rozłączono")
         refreshDevices()
+        // bundled demo session (real VFR800F ride): copy once into the history
+        // so Replay can be tried without a bike; deleted stays deleted
+        if (!prefs.getBoolean("sample_session_added", false)) {
+            runCatching {
+                val created = SampleSession.ensure(
+                    File(ctx.filesDir, "sessions"),
+                ) { ctx.assets.open(SampleSession.ASSET).use { it.readBytes() } }
+                if (created) AppLogger.log("HIST", "Dodano sesję przykładową (PRZYKŁAD)")
+            }
+            prefs.edit().putBoolean("sample_session_added", true).apply()
+        }
         // autoconnect: the cable may already be attached when the app starts —
         // retry the connection until the ignition is turned on
         maybeAutoConnect(null)

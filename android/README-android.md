@@ -21,7 +21,7 @@ Wersja mobilna diagnostyki Hondy K-Line na **kabel KKL (FTDI FT232RL) + adapter 
 - **Sesje i historia**: każda sesja live jest na stałe nagrywana (próbki, metadane, zdarzenia DTC) do pliku `.hvfr` w `filesDir/sessions/` oraz czytelnego logu w `filesDir/logs/` (oba domyślnie włączone, konfigurowalne w Ustawieniach); zapis przy rozłączeniu, cykliczny checkpoint i ręcznie **menu ⋮ → „Zapisz sesję teraz”**
 - **Historia sesji** (menu ⋮ → „Historia sesji…"): lista zapisanych sesji, przyciski **Odtwórz** (replay na wykresie i parametrach: Pauza/Wznów, Stop, suwak przez całą sesję), **Udostępnij** (plik `.hvfr` przez FileProvider; w 0.9.160–0.9.167 przycisk udostępniał połączony log TXT — przywrócone w 0.9.168 po zgłoszeniu, TXT udostępnia się z podglądu „Log sesji") i **Log sesji** (od 0.9.160: jeden podgląd z WSZYSTKIM — metadane, DTC, próbki i surowe ramki TX/RX tej sesji — z przyciskami „Wyślij na serwer", „Udostępnij" (TXT) i „Plik .hvfr"); **Importuj** (od 0.9.96, przycisk na górnym pasku okna Historii): wybór pliku `.hvfr` udostępnionego z Windows lub innego telefonu — sesja trafia do historii (ponowny import nie nadpisuje istniejącej); przełączenie zakładki nie przerywa odtwarzania (od 0.9.97)
 - **Aktualizacja** (od 0.9.36, świadoma kanału od 0.9.127): sprawdzanie manifestu przy starcie + **menu ⋮ → „Aktualizacje…”** (okno z wersją, statusem, przyciskami Sprawdź/Pobierz/Zainstaluj) → APK z SHA-256 → systemowy instalator. Buildy robocze (`draft`, domyślne) sprawdzają `android/draft/manifest.json`, a potem oficjalny; buildy oficjalne (`-PupdateChannel=official`) tylko oficjalny.
-- Testy JVM: 192/192 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 6 `UnknownEcuTest` + 10 `GearFilterTest` + 13 `SessionRawTest` + 5 `EcuProfilesTest` + 3 `DctGearTest` + 4 `CockpitClockTest`)
+- Testy JVM: 194/194 (5 `ConnectionPolicyTest` + 6 `ReplayTest` + 5 `FlasherTest` + 3 `FuelDisplayTest` + 9 `FramesTest` + 5 `LinkTest` + 4 `LiveCellsTest` + 4 `GaugeMathTest` + 4 `GaugeColorsTest` + 5 `TempBarTest` + 6 `DigitCellsTest` + 8 `TripCountersTest` + 4 `AverageSpeedGateTest` + 3 `ReadoutGateTest` + 3 `CockpitStyleTest` + 3 `DigitalRpmTest` + 4 `TableScanTest` + 7 `ChartAxisTest` + 5 `ChartCurveTest` + 7 `RideSummaryTest` + 9 `SessionTest` + 3 `SessionLogTest` + 3 `TpsClampTest` + 13 `UpdaterTest` + 3 `GearPosTest` + 8 `TripStatsTest` + 9 `SpeedSmootherTest` + 6 `UnknownEcuTest` + 10 `GearFilterTest` + 13 `SessionRawTest` + 5 `EcuProfilesTest` + 3 `DctGearTest` + 4 `CockpitClockTest` + 2 `SampleSessionTest`)
 
 ## Aktualizacje
 - Manifesty: oficjalny `http://88.156.223.110/android/manifest.json`
@@ -435,6 +435,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   wpisem w `EcuProfiles.KNOWN` (menu i auto-detekcja podchwytują same).
   Testy `EcuProfilesTest` (5), `UnknownEcuTest` (5, z wymuszonym profilem);
   razem 179/179.
+  PRZYKŁADOWA SESJA W HISTORII (0.9.175-VFR1200X_test):
+  w APK jest wbudowana prawdziwa 15-minutowa jazda VFR800F (RC79, sesja
+  z 20.12, pierwsze 40 próbek wycięte na życzenie — 6331 próbki, etykieta
+  „PRZYKŁAD”). Przy pierwszym starcie aplikacji kopiuje się do historii
+  (plik `session_1797767704577.hvfr`), żeby można było od razu wypróbować
+  Odtwarzanie / Podsumowanie / Udostępnianie bez motocykla. Usunięta
+  przez użytkownika nie wraca (flaga w ustawieniach). Logika kopii w
+  `session/SampleSession.kt`; asset `sample_session.hvfr`. Testy
+  `SampleSessionTest` (2); razem 194/194.
   KOKPIT — SEPARATOR ZA ZEGAREM PRZY PRZYCISKU, POLA RÓWNOMIERNIE (0.9.174-VFR1200X_test):
   separator za zegarem przesunięty bliżej przycisku podsumowania (x=870),
   a cztery pola rozmieszczone równomiernie na powstałym obszarze 40–870

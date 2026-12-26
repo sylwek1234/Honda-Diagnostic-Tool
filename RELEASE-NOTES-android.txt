@@ -1,7 +1,7 @@
-﻿Wersja 0.9.174-VFR1200X_test (Android — WERSJA TESTOWA):
-- Kokpit: separator za zegarem przesuniety blizej przycisku podsumowania
-  (x=870), a cztery pola dolnego rzedu rozmieszczone rownomiernie na
-  powstalym obszarze 40-870 (po ~207 px): DYSTANS 40-248, SREDNIA PREDKOSC
-  248-455, SREDNIE SPALANIE 455-663, ZEGAR 663-870. Strefy dotyku
-  zaktualizowane.
-- Testy JVM: 192/192.
+﻿Wersja 0.9.175-VFR1200X_test (Android — WERSJA TESTOWA):
+- Przykladowa sesja wbudowana w aplikacje: prawdziwa 15-minutowa jazda
+  VFR800F (sesja z 20.12, pierwsze 40 probek wyciete - 6331 probek,
+  etykieta "PRZYKLAD"). Przy pierwszym starcie kopiuje sie do historii,
+  ze mozna od razu wyprobowac Odtwarzanie / Podsumowanie / Udostepnianie
+  bez motocykla. Usunieta przez uzytkownika nie wraca.
+- Testy JVM: 194/194.
