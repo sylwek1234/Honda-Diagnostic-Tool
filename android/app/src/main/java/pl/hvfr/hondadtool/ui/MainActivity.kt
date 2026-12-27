@@ -1394,6 +1394,23 @@ fun App() {
         backupsDir.mkdirs()
         val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
         val outFile = File(backupsDir, "ROM_${sizeKb}k_$stamp.bin")
+        // resume: continue the NEWEST partial dump smaller than the selected
+        // size (absolute addresses, so a dump from another size selection
+        // below the target is still valid — e.g. 512 kB partial for a 256 kB read)
+        var startOffset = 0
+        val partial = backupsDir.listFiles { f ->
+            f.isFile && f.name.startsWith("ROM_") && f.name.endsWith(".bin") &&
+                f.length() > 0 && f.length() < sizeKb * 1024L
+        }?.maxByOrNull { it.lastModified() }
+        if (partial != null) {
+            startOffset = partial.length().toInt()
+            outFile.delete()
+            partial.copyTo(outFile, overwrite = true)
+            AppLogger.log(
+                "ROM",
+                "Wznawiam odczyt z ${partial.name} (startOffset=$startOffset B)",
+            )
+        }
 
         scope.launch {
             try {
@@ -1407,6 +1424,7 @@ fun App() {
                                 romSizeKb = sizeKb,
                                 chunk = 12,
                                 retries = 3,
+                                startOffset = startOffset,
                                 withSecurity = true,
                                 onInstruction = { stepMsg ->
                                     scope.launch(Dispatchers.Main) {

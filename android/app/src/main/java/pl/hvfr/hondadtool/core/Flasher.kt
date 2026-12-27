@@ -160,6 +160,11 @@ object Flasher {
      * Dump the ECU ROM to `outFile`.
      * [onProgress]: (doneBytes, totalBytes, percent, etaSeconds) -> Boolean (return true to abort).
      */
+    /** Long flash reads: re-init the ECU session every 5 minutes (VT1300CT
+     *  died mid-read after ~11 min; the read command is stateless so the
+     *  dump continues seamlessly after the re-init). */
+    const val REINIT_EVERY_MS = 300_000L
+
     fun readFlash(
         ecu: HondaEcu,
         outFile: File,
@@ -242,6 +247,7 @@ object Flasher {
 
         val started = System.currentTimeMillis()
         var writeStartMs = 0L
+        var lastInitMs = started
         var aborted = false
         var addr = startOffset
         var curChunk = chunk
@@ -257,6 +263,15 @@ object Flasher {
             }
 
             while (addr < romSize && !aborted) {
+                // long reads: the ECU diagnostic session may expire after ~10 min
+                // (VT1300CT died at 37% after 11 min) — re-init periodically;
+                // the read command is stateless (absolute address), so the
+                // dump continues seamlessly after the re-init
+                if (System.currentTimeMillis() - lastInitMs > REINIT_EVERY_MS && addr > startOffset) {
+                    AppLogger.log("ROM", "Re-init ECU w trakcie odczytu (@ ${addr} B)")
+                    runCatching { ecu.wakeAndInit(attempts = 2) }
+                    lastInitMs = System.currentTimeMillis()
+                }
                 val chunkNow = minOf(curChunk, romSize - addr)
                 // 4 data bytes, exactly like the Windows reference:
                 // [addr >> 16, addr & 0xFF, (addr >> 8) & 0xFF, chunk]
