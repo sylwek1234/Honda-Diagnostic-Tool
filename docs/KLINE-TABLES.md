@@ -169,6 +169,13 @@ tylko po 2,5 s stabilności i dochodzi do niego krok po kroku.
 | **0xD0** | 14 B | `82 00 … 00` | bajt[0]=0x82 (znacznik rodziny) |
 | **0xD1** | 6 B | `03 00 00 00 00 00` | tabela biegów istnieje (bajt[0]=0x03); kalibracja biegów wymaga jazdy |
 
+**ROM: 256 kB, odczyt działa (27.12)** — security access przeszedł (ECU odpowiedział
+na klucze, co ciekawe tekstami ASCII „I am” / „Fin.”), odczyt 512 kB padł po ~10,5 min
+na 0x30000 (limit sesji ECU), odczyt 256 kB **ukończony**: checksuma `0x3FFF8` stored
+`0x0E` = computed ✓, software ID **„MFRA105”** w 0x3FFDE, calid `01007B0402` w 0x211F1,
+struktura: kod 0–144 kB, wymazane ~80 kB, blok końcowy z ID i sumą. Wgrywanie ROM
+dla tego ECU pozostaje zablokowane (0.9.180).
+
 Detektor aplikacji znajduje 0x11 automatycznie (20 B = rozmiar kandydata
 0x11, sonda pierwszy). Profil VT1300CT (calid `01007B0402`) dodany 0.9.179.
 
