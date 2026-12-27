@@ -34,8 +34,17 @@ object EcuProfiles {
         liveCandidates = listOf(0x16, 0x66),
     )
 
+    /** VT1300CT (VT1300, ECU Keihin 38770-MFR-673, scan 2026-12-27):
+     *  live 0x11 (20 B, VFR800F layout + 3 tail bytes) + twin 0x61. */
+    val VT1300CT = EcuProfile(
+        id = "vt1300ct",
+        name = "VT1300CT (VT1300)",
+        calIds = setOf("01007B0402"),
+        liveCandidates = listOf(0x11, 0x61),
+    )
+
     /** User-selectable profiles — the menu lists these (new models go here). */
-    val KNOWN = listOf(VFR800F, VFR1200X)
+    val KNOWN = listOf(VFR800F, VFR1200X, VT1300CT)
 
     /** Settings value meaning "detect automatically" (default). */
     const val AUTO = "auto"

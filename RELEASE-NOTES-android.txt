@@ -1,8 +1,8 @@
-﻿Wersja 0.9.178-VFR1200X_test (Android — WERSJA TESTOWA):
-- Poprawka przykladowej sesji: przyklejone bylo ID oryginalnego nagrania
-  (1797767704577), wiec u autora sesji nie pojawiala sie w historii (plik
-  o tym ID juz istnial). Teraz przykladowa sesja ma stale ID 1
-  (session_1.hvfr) i pojawia sie OBOK oryginalnej; flaga migracji
-  sample_session_v2_added - nieudana kopia ponawiana przy nastepnym
-  starcie.
+﻿Wersja 0.9.179-VFR1200X_test (Android — WERSJA TESTOWA):
+- Nowy model: VT1300CT (V-twin 1312 cc) - skan pelny z 27.12 pokazal dane
+  live w tabeli 0x11 (20 B) o layoucie IDENTYCZNYM z VFR800F - dekoder
+  potwierdzony na silniku off (TPS 0,51 V, ECT 13 st. C, IAT 11 st. C,
+  MAP 970 mbar, BAT 12,0 V, zaplon 0 st.). Profil VT1300CT dodany do
+  menu "Model ECU..." (rozpoznanie po calid 01007B0402), detektor znajduje
+  0x11 automatycznie.
 - Testy JVM: 198/198.

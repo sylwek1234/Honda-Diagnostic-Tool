@@ -52,6 +52,7 @@ class EcuProfilesTest {
         assertEquals(EcuProfiles.VFR1200X, EcuProfiles.byIdOrNull("vfr1200x"))
         assertNull(EcuProfiles.byIdOrNull(EcuProfiles.AUTO))
         assertNull(EcuProfiles.byIdOrNull(null))
+        assertEquals(EcuProfiles.VT1300CT, EcuProfiles.detectByCalId("01007B0402"))   // VT1300CT scan 26.12
         assertNull(EcuProfiles.byIdOrNull("cb500x"))
         // every listed profile is user-selectable and has a unique id
         assertEquals(EcuProfiles.KNOWN.size, EcuProfiles.KNOWN.map { it.id }.distinct().size)

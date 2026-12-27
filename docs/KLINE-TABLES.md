@@ -157,6 +157,23 @@ tylko po 2,5 s stabilności i dochodzi do niego krok po kroku.
 
 ---
 
+## 7b. Inne ECU rodziny: VT1300CT (V-twin 1312 cc, Keihin 38770-MFR-673)
+
+**Skan pełny 0x00–0xFF, 2026-12-27** (aplikacja 0.9.178). 7/256 tabel odpowiada:
+
+| Tabela | Rozmiar | Payload (silnik off) | Zawartość |
+|---|---|---|---|
+| **0x00** | 10 B | `01 00 7B 04 02 01 00 00 00 00` | ECM ID — calid `01007B0402` (bajty 0–4) |
+| **0x11** | 20 B | `00 00 1A 00 B3 35 B6 33 8E 61 FF FF 78 00 00 00 80 6E 48 C3` | **dane live — LAYOUT IDENTYCZNY z VFR800F 0x10** (RPM/TPS/ECT/IAT/MAP/BAT/SPD/INJ/IGN potwierdzone na silniku off; wartości: TPS 0,51 V, ECT 13 °C, IAT 11 °C, MAP 970 mbar, BAT 12,0 V, zapłon 0°) + 3 bajty ogona ([17–19], u nas mapowane jako IACV — do potwierdzenia) |
+| **0x61** | 20 B | struktura j. w., inne wartości | bliźniak 0x11 (+0x50 — wzorzec par rodzinny) |
+| **0xD0** | 14 B | `82 00 … 00` | bajt[0]=0x82 (znacznik rodziny) |
+| **0xD1** | 6 B | `03 00 00 00 00 00` | tabela biegów istnieje (bajt[0]=0x03); kalibracja biegów wymaga jazdy |
+
+Detektor aplikacji znajduje 0x11 automatycznie (20 B = rozmiar kandydata
+0x11, sonda pierwszy). Profil VT1300CT (calid `01007B0402`) dodany 0.9.179.
+
+---
+
 ## 8. Inne ECU rodziny: 38770-MGH (VFR1200X Crosstourer DCT)
 
 **Skan pełny 0x00–0xFF, 2026-12-26 07:27** (aplikacja 0.9.161, ECU

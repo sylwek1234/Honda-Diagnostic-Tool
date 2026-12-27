@@ -443,6 +443,14 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   **blokadą przed usunięciem** (kłódka 🔒 zamiast kosza, usunięcie zablokowane;
   blokada lokalna dla telefonu, przechowywana w ustawieniach). Testy
   `SessionTest` (+1 rename); razem 195/195.
+  NOWY MODEL: VT1300CT — AUTOMATYCZNA OBSŁUGA LIVE (0.9.179-VFR1200X_test):
+  skan pełny z 27.12 (VT1300CT, calid 01007B0402): live w tabeli 0x11
+  (20 B) o layoucie IDENTYCZNYM z VFR800F — dekoder 0x11 potwierdzony na
+  silniku off (TPS 0,51 V, ECT 13 °C, IAT 11 °C, MAP 970 mbar, BAT 12,0 V,
+  zapłon 0°) + bliźniak 0x61 (+0x50), 0xD0 (14 B), 0xD1 (biegi, bajt[0]=03).
+  Profil VT1300CT dodany do „Model ECU…” (rozpoznanie po calid), detektor
+  znajduje 0x11 automatycznie. Testy `EcuProfilesTest` (+asercja VT1300CT);
+  razem 198/198.
   PRZYKŁADOWA SESJA W HISTORII (0.9.175-VFR1200X_test; poprawka 0.9.178):
   w APK jest wbudowana prawdziwa 15-minutowa jazda VFR800F (RC79, sesja
   z 20.12, pierwsze 40 próbek wycięte na życzenie — 6331 próbki, etykieta
