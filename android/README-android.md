@@ -443,7 +443,13 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   **blokadą przed usunięciem** (kłódka 🔒 zamiast kosza, usunięcie zablokowane;
   blokada lokalna dla telefonu, przechowywana w ustawieniach). Testy
   `SessionTest` (+1 rename); razem 195/195.
-  NOWY MODEL: VT1300CT — AUTOMATYCZNA OBSŁUGA LIVE (0.9.179-VFR1200X_test):
+  ROM ZAPIS — BLOKADA DLA NIEZWERYFIKOWANYCH ECU (0.9.180-VFR1200X_test):
+  po próbie zgrywania ROM na VT1300CT zablokowane jest **Wgrywanie ROM**
+  dla profili innych niż VFR800F (RC79, live 0x10) i nieznanych ECU:
+  dotknięcie „Wgraj ROM” pokazuje komunikat **„Wgrywanie ROM — funkcja
+  w przygotowaniu… może trwale uszkodzić ECU”** (symulator bez zmian).
+  Odczyt ROM pozostaje dostępny (nieinwazyjny; na niezweryfikowanych ECU
+  kończy się błędem security).   NOWY MODEL: VT1300CT — AUTOMATYCZNA OBSŁUGA LIVE (0.9.179-VFR1200X_test):
   skan pełny z 27.12 (VT1300CT, calid 01007B0402): live w tabeli 0x11
   (20 B) o layoucie IDENTYCZNYM z VFR800F — dekoder 0x11 potwierdzony na
   silniku off (TPS 0,51 V, ECT 13 °C, IAT 11 °C, MAP 970 mbar, BAT 12,0 V,

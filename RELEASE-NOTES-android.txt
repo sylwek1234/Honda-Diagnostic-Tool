@@ -1,8 +1,6 @@
-﻿Wersja 0.9.179-VFR1200X_test (Android — WERSJA TESTOWA):
-- Nowy model: VT1300CT (V-twin 1312 cc) - skan pelny z 27.12 pokazal dane
-  live w tabeli 0x11 (20 B) o layoucie IDENTYCZNYM z VFR800F - dekoder
-  potwierdzony na silniku off (TPS 0,51 V, ECT 13 st. C, IAT 11 st. C,
-  MAP 970 mbar, BAT 12,0 V, zaplon 0 st.). Profil VT1300CT dodany do
-  menu "Model ECU..." (rozpoznanie po calid 01007B0402), detektor znajduje
-  0x11 automatycznie.
+﻿Wersja 0.9.180-VFR1200X_test (Android — WERSJA TESTOWA):
+- Bezpieczestwo: Wgrywanie ROM zablokowane dla wszystkich ECU innych niz
+  VFR800F (RC79) i nieznanych - dotkniecie "Wgraj ROM" pokazuje komunikat
+  "Wgrywanie ROM - funkcja w przygotowaniu... moze trwale uszkodzic ECU".
+  Odczyt ROM pozostaje dostepny (nieinwazyjny).
 - Testy JVM: 198/198.

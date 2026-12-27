@@ -62,6 +62,7 @@ import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
 import pl.hvfr.hondadtool.core.DctGear
 import pl.hvfr.hondadtool.core.DtcDb
+import pl.hvfr.hondadtool.core.EcuProfile
 import pl.hvfr.hondadtool.core.EcuProfiles
 import pl.hvfr.hondadtool.core.Flasher
 import pl.hvfr.hondadtool.core.GearPos
@@ -398,6 +399,10 @@ fun App() {
             prefs.getStringSet("locked_sessions", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet(),
         )
     }
+    // ECU profile resolved at connect (drives the ROM flash-write guard)
+    var activeProfile by remember { mutableStateOf<EcuProfile?>(null) }
+    // ROM flash-write blocked for unverified ECU profiles
+    var flashBlocked by remember { mutableStateOf(false) }
     fun updateEcuModel(id: String) {
         ecuModel = id
         prefs.edit().putString("ecu_model", id).apply()
@@ -614,6 +619,7 @@ fun App() {
                         ecuDetectedInfo = (resolved?.name ?: L10n.tr("Nieznany ECU")) +
                             (calId?.let { " · " + L10n.tr("Identyfikator kalibracji: ") + it } ?: "")
                         ecuDetectedTable = table
+                        activeProfile = resolved
                         if (!useSim) showEcuDetected = true
                         status = L10n.connectedStatus(useSim, table)
                     }
@@ -1529,9 +1535,20 @@ fun App() {
         AppLogger.log("FLASH", "ANULOWANO przez użytkownika (etap: ${romProcedure ?: "zapis"})")
     }
 
+    /** True when ROM FLASH WRITE is allowed for the connected ECU: verified
+     *  only for the VFR800F (RC79) family — live table 0x10 (17 B). The
+     *  simulator is always allowed. Other profiles/unknown ECUs get a
+     *  "function in preparation" warning instead (may brick the ECU). */
+    fun flashWriteAllowed(useSimFlag: Boolean, table: Int?, profile: EcuProfile?): Boolean =
+        useSimFlag || (profile?.id == EcuProfiles.VFR800F.id && table == 0x10)
+
     fun startFlashWrite(binBytes: ByteArray, fileName: String, recover: Boolean) {
         val s = liveSession
         if (!connected || busy || s == null || flashActive || readActive) return
+        if (!flashWriteAllowed(connectedSim, ecuDetectedTable, activeProfile)) {
+            flashBlocked = true
+            return
+        }
         flashActive = true
         flashCancelReq = false
         flashProgress = 0
@@ -2648,6 +2665,26 @@ fun App() {
     // -- ROM read result dialog (explicit OK click required) -----------------
     romResult?.let { outcome ->
         RomReadResultDialog(outcome = outcome, onDismiss = { romResult = null })
+    }
+
+    // -- ROM flash-write blocked for unverified ECU profiles -----------------
+    if (flashBlocked) {
+        AlertDialog(
+            onDismissRequest = { flashBlocked = false },
+            title = { Text(L10n.tr("Wgrywanie ROM — funkcja w przygotowaniu")) },
+            text = {
+                Text(
+                    L10n.tr(
+                        "Wgrywanie ROM nie jest jeszcze zweryfikowane dla tego modelu ECU " +
+                            "i może go trwale uszkodzić. Funkcja jest zablokowana. " +
+                            "Aktualnie wspierane jest tylko VFR800F (RC79).",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { flashBlocked = false }) { Text(L10n.tr("Zamknij")) }
+            },
+        )
     }
 
     // -- ECU model selection dialog -----------------------------------------

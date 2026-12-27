@@ -482,6 +482,15 @@ object L10n {
         "Sesja zablokowana przed usuni\u0119ciem." to "Session locked against deletion.",
         "Nazwa sesji zmieniona." to "Session renamed.",
         "Nie uda\u0142o si\u0119 zmieni\u0107 nazwy sesji." to "Failed to rename the session.",
+        // ROM flash-write blocked on unverified ECU profiles
+        "Wgrywanie ROM — funkcja w przygotowaniu" to
+            "ROM flash — function in preparation",
+        "Wgrywanie ROM nie jest jeszcze zweryfikowane dla tego modelu ECU " +
+            "i może go trwale uszkodzić. Funkcja jest zablokowana. " +
+            "Aktualnie wspierane jest tylko VFR800F (RC79)." to
+            "ROM flashing is not yet verified for this ECU model and may " +
+            "permanently damage it. Flashing is blocked. Only the VFR800F " +
+            "(RC79) is currently supported.",
         // cockpit clock tile (bottom row, cycles on tap)
         "GODZINA" to "TIME",
         "DATA" to "DATE",
