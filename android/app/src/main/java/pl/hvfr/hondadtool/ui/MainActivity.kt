@@ -413,6 +413,9 @@ fun App() {
     var btAwaitingPermission by remember { mutableStateOf(false) }
     // set true by the permission callback -> the LaunchedEffect below connects
     var btDoConnect by remember { mutableStateOf(false) }
+    // armed = the BT retry supervisor keeps retrying the saved bridge until the
+    // ECU answers (ignition ON); disarmed by manual disconnect / USB priority
+    var btAutoArmed by remember { mutableStateOf(false) }
     val btPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -546,6 +549,7 @@ fun App() {
     /** Menu "Rozłącz": save/stop the session and stop automatic retries. */
     fun manualDisconnect() {
         autoConnectArmed = false
+        btAutoArmed = false
         disconnect()
     }
 
@@ -559,12 +563,24 @@ fun App() {
 
     fun connect(useSim: Boolean, device: UsbDevice?, quiet: Boolean = false, btMac: String? = null) {
         val isBt = btMac != null
-        connectedViaBt = isBt
+        if (busy && !isBt) {
+            // USB/sim has priority over a running BT attempt or session:
+            // save + drop it and proceed with the new connect
+            disconnect()
+        }
         if (busy) return
+        connectedViaBt = isBt
         disconnect()
         // connecting (ECU or simulator) ends any running replay — the live view
         // must not mix with the replayed session
         stopReplay()
+        if (isBt) {
+            // keep retrying the bridge until the ECU answers (ignition ON)
+            btAutoArmed = true
+        } else {
+            // USB/sim priority: stop the BT retry supervisor
+            btAutoArmed = false
+        }
         if (useSim) {
             // manual simulator run: do not fire a USB auto-connect in the background
             autoConnectArmed = false
@@ -589,6 +605,7 @@ fun App() {
         }
         sessionJob = scope.launch {
             var boundSessionId: Long? = null
+            var openedTransport: Transport? = null
             try {
                 AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName ?: btMac ?: "USB"})")
                 val transport: Transport = when {
@@ -603,7 +620,7 @@ fun App() {
                             ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
                         UsbSerialTransport(manager, device ?: throw IllegalStateException(L10n.tr("brak urządzenia USB")))
                     }
-                }
+                }.also { openedTransport = it }
                 withContext(Dispatchers.IO) {
                     transport.open()
                     // visible confirmation that the BT/SPP link itself is up
@@ -893,6 +910,9 @@ fun App() {
                 // keep retrying while the cable stays attached and autoc. is on
             } finally {
                 if (sessionToken == token) busy = false
+                // an attempt that never reached the live session must not leak
+                // its socket (the ESP32 accepts only one SPP connection)
+                if (!connected) runCatching { openedTransport?.close() }
             }
         }
     }
@@ -907,6 +927,30 @@ fun App() {
             return@LaunchedEffect
         }
         connect(false, null, btMac = saved)
+    }
+
+    // BT auto-retry supervisor: like the USB supervisor for the cable, it keeps
+    // retrying the saved bridge (every 5 s) until the ECU answers — so turning
+    // the ignition ON connects automatically. USB connect disarms it (priority).
+    LaunchedEffect(Unit) {
+        var lastAttemptMs = 0L
+        while (isActive) {
+            delay(1000)
+            val now = System.currentTimeMillis()
+            if (replay != null || !autoConnectDue(
+                    true, btAutoArmed, connected, busy, now, lastAttemptMs,
+                    retryMs = 5000L,
+                )
+            ) continue
+            val saved = btDeviceMac
+            if (saved.isBlank()) continue
+            if (android.os.Build.VERSION.SDK_INT >= 31 &&
+                ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) continue
+            lastAttemptMs = now
+            connect(false, null, btMac = saved, quiet = true)
+        }
     }
 
     fun connectDeviceWithPermission(dev: UsbDevice) {
@@ -2015,9 +2059,28 @@ fun App() {
                 AppLogger.log("HIST", "Sesja przykładowa (PRZYKŁAD) dostępna w historii")
             }
         }
-        // autoconnect: the cable may already be attached when the app starts —
-        // retry the connection until the ignition is turned on
-        maybeAutoConnect(null)
+        // startup auto-connect: a configured BT bridge wins — connect to it
+        // right away (permission was granted when the device was picked);
+        // without a saved BT device keep the USB-cable autoconnect behaviour
+        val savedBt = btDeviceMac
+        if (savedBt.isNotBlank()) {
+            autoConnectArmed = false
+            if (android.os.Build.VERSION.SDK_INT >= 31 &&
+                ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                // permission revoked since the pick: ask once, the launcher connects
+                btAwaitingPermission = true
+                btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                delay(1200) // let the BT stack settle after app start
+                btDoConnect = true
+            }
+        } else {
+            // autoconnect: the cable may already be attached when the app starts —
+            // retry the connection until the ignition is turned on
+            maybeAutoConnect(null)
+        }
         // Startup auto-update check: opens the update dialog when a newer version
         // exists (with "Pomiń tę wersję" to skip it for this versionCode).
         checkUpdates(silent = true, startup = true)

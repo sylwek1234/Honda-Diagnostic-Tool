@@ -457,6 +457,12 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Profil VT1300CT dodany do „Model ECU…” (rozpoznanie po calid), detektor
   znajduje 0x11 automatycznie. Testy `EcuProfilesTest` (+asercja VT1300CT);
   razem 198/198.
+  AUTOPOLĄCZENIE BLUETOOTH (0.9.187-VFR1200X_test):
+  - po uruchomieniu aplikacja sama łączy się z zapisanym mostkiem BT,
+  - nadzorca BT ponawia próbę co 5 s, aż ECU odpowie (włączenie zapłonu),
+  - połączenie przez USB ma priorytet: zrywa BT i zatrzymuje ponawianie
+    (manualDisconnect też zatrzymuje),
+  - nieudana próba zamyka gniazdo SPP (ESP32 przyjmuje jedno połączenie).
   WYSYŁKA LOGU — FALLBACK NA PEŁNY LOG Z DYSKU (0.9.185-VFR1200X_test):
   wysyłka z widoku przefiltrowanego po sesji (log komunikacji/log sesji bez
   wpisów) wysyła zamiast symbolu zastępczego **pełny log z dysku**
