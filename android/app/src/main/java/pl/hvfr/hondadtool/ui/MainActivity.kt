@@ -597,6 +597,13 @@ fun App() {
                 }
                 withContext(Dispatchers.IO) {
                     transport.open()
+                    // visible confirmation that the BT/SPP link itself is up
+                    // (before the ECU wake attempt)
+                    withContext(Dispatchers.Main) {
+                        if (btMac != null) {
+                            status = L10n.tr("Bluetooth połączony — szukam ECU...")
+                        }
+                    }
                     val link = KLineLink(transport, echo = if (useSim) true else echoMode)
                     val ecu = HondaEcu(link)
                     if (!ecu.wakeAndInit()) {

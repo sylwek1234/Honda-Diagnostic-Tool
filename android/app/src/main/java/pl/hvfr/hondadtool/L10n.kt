@@ -483,6 +483,8 @@ object L10n {
         // Bluetooth K-Line bridge (ESP32 + L9637D)
         "Po\u0142\u0105cz przez Bluetooth" to "Connect via Bluetooth",
         "\u0142\u010cz\u0119 przez Bluetooth..." to "connecting Bluetooth...",
+        "Bluetooth połączony — szukam ECU..." to
+            "Bluetooth connected — searching for ECU...",
         "Wybierz urz\u0105dzenie Bluetooth" to "Select Bluetooth device",
         "Brak sparowanych urz\u0105dze\u0144 Bluetooth." to "No paired Bluetooth devices.",
         "(bez nazwy)" to "(no name)",
