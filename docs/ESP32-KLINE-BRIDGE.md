@@ -19,7 +19,7 @@ protokołu w ESP32.
 | GND | masa wspólna z ESP32 |
 | TXD | GPIO17 (TX2 ESP32) |
 | RXD | GPIO16 (RX2 ESP32) |
-| K (bus) | K-Line motocykla (DLC Honda: pin 4 / O-W) |
+| K (bus) | K-Line motocykla (złącze Honda 4P: pin 1 — przez adapter na OBD-II pin 7) |
 
 ## Aplikacja
 
@@ -56,16 +56,17 @@ buck 12 V→5 V podpięta do gniazda USB ESP32** (żadnego powerbanku).
 
 ### Adapter DLC → OBD-II (zastosowany montaż)
 
-Mostek jest montowany przez adapter DLC→OBD-II o odwzorowaniu:
+Mostek jest montowany przez adapter złącza **Honda 4P → OBD-II**
+(numeracja pinów jak na wtyczce Hondy: 1–2 górny rząd, 3–4 dolny rząd):
 
-| Zacisk adaptera | Sygnał | OBD-II pin |
+| Pin złącza Honda 4P | Sygnał | OBD-II pin |
 |---|---|---|
-| 1 | K-Line (DLC pin 4 / O-W) | 7 |
-| 2 | GND (DLC) | 4 + 5 |
-| 3 | VBAT / +12 V (DLC) | 16 |
-| 4 | GND (DLC) | 4 + 5 |
+| 1 (górny rząd, lewy) | K-Line | 7 |
+| 2 (górny rząd, prawy) | GND | 4 + 5 |
+| 3 (dolny rząd, lewy) | VBAT / +12 V | 16 |
+| 4 (dolny rząd, prawy) | GND | 4 + 5 |
 
-Okablowanie mostka na zaciskach adaptera:
+Okablowanie mostka (na pinach złącza Honda 4P / zaciskach adaptera):
 
 ```
 1 (K-Line)  ──► L9637D K
