@@ -206,7 +206,10 @@ object AppLogger {
      * Returns a status message string for the UI.
      */
     suspend fun uploadToServer(textOverride: String? = null): String = withContext(Dispatchers.IO) {
-        val text = if (textOverride != null) withUploadHeader(textOverride) else getUploadText()
+        // pusty/krótki textOverride (np. sesja bez wpisu komunikacji) ->
+        // wyślij pełny log z dysku, żeby nic nie przepadło
+        val override = textOverride?.takeIf { it.length >= 400 }
+        val text = if (override != null) withUploadHeader(override) else getUploadText()
         try {
             val conn = (URL(UPLOAD_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

@@ -457,6 +457,12 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Profil VT1300CT dodany do „Model ECU…” (rozpoznanie po calid), detektor
   znajduje 0x11 automatycznie. Testy `EcuProfilesTest` (+asercja VT1300CT);
   razem 198/198.
+  WYSYŁKA LOGU — FALLBACK NA PEŁNY LOG Z DYSKU (0.9.185-VFR1200X_test):
+  wysyłka z widoku przefiltrowanego po sesji (log komunikacji/log sesji bez
+  wpisów) wysyła zamiast symbolu zastępczego **pełny log z dysku**
+  (`app_debug.log`) — żeby diagnoza błędów (np. połączenia BT) nie traciła
+  szczegółów. `AppLogger.uploadToServer`:
+  textOverride krótszy niż 400 znaków → wysyłany jest pełny log z dysku.
   PRZYKŁADOWA SESJA W HISTORII (0.9.175-VFR1200X_test; poprawka 0.9.178):
   w APK jest wbudowana prawdziwa 15-minutowa jazda VFR800F (RC79, sesja
   z 20.12, pierwsze 40 próbek wycięte na życzenie — 6331 próbki, etykieta

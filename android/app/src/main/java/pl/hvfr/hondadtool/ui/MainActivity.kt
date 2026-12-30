@@ -408,18 +408,27 @@ fun App() {
     // Bluetooth K-Line bridge (ESP32 + L9637D): device picker + saved MAC
     var showBtPicker by remember { mutableStateOf(false) }
     var btDeviceMac by remember { mutableStateOf(prefs.getString("bt_device", "") ?: "") }
+    // what to do after the BLUETOOTH_CONNECT permission is granted:
+    // true = connect to the saved device, false = open the picker
+    var btAwaitingPermission by remember { mutableStateOf(false) }
+    // set true by the permission callback -> the LaunchedEffect below connects
+    var btDoConnect by remember { mutableStateOf(false) }
     val btPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) showBtPicker = true
-        else status = L10n.tr("Brak uprawnienia Bluetooth")
+        if (granted) {
+            if (btAwaitingPermission) btDoConnect = true else showBtPicker = true
+        } else status = L10n.tr("Brak uprawnienia Bluetooth")
     }
-    fun startBtPicker() {
+    fun startBtPermissionThen(quick: Boolean) {
         if (android.os.Build.VERSION.SDK_INT >= 31 &&
             ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
+            btAwaitingPermission = quick
             btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+        } else if (quick) {
+            btDoConnect = true
         } else {
             showBtPicker = true
         }
@@ -886,6 +895,18 @@ fun App() {
                 if (sessionToken == token) busy = false
             }
         }
+    }
+    // Bluetooth: connect to the saved bridge after the permission flow
+    // completes (the launcher callback only sets flags)
+    LaunchedEffect(btDoConnect) {
+        if (!btDoConnect) return@LaunchedEffect
+        btDoConnect = false
+        val saved = btDeviceMac
+        if (saved.isBlank()) {
+            showBtPicker = true
+            return@LaunchedEffect
+        }
+        connect(false, null, btMac = saved)
     }
 
     fun connectDeviceWithPermission(dev: UsbDevice) {
@@ -2135,7 +2156,22 @@ fun App() {
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
-                                        startBtPicker()
+                                        if (ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        ) btDoConnect = true
+                                        else {
+                                            btAwaitingPermission = true
+                                            btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                                        }
+                                    },
+                                )
+                                // change the saved bridge (open the picker again)
+                                DropdownMenuItem(
+                                    text = { Text(L10n.tr("Zmień urządzenie Bluetooth…")) },
+                                    enabled = !busy,
+                                    onClick = {
+                                        menuOpen = false
+                                        startBtPermissionThen(quick = false)
                                     },
                                 )
                             }
