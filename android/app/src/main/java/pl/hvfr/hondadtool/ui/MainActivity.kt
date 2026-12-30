@@ -42,6 +42,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -422,6 +425,11 @@ fun App() {
     // last bridge transport (false = Bluetooth, true = Wi-Fi): startup
     // auto-connect and the retry supervisor follow it
     var bridgeWifiMode by remember { mutableStateOf(prefs.getBoolean("bridge_wifi", false)) }
+    // Wi-Fi bridge: remembered network (SSID) + "already joined" flag
+    var wifiBridgeSsid by remember {
+        mutableStateOf(prefs.getString("wifi_bridge_ssid", "HONDA-KLINE") ?: "HONDA-KLINE")
+    }
+    var wifiAwaitingReturn by remember { mutableStateOf(false) }
     val btPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -647,7 +655,7 @@ fun App() {
                         val btDev = btAdapter.getRemoteDevice(btMac)
                         pl.hvfr.hondadtool.transport.BtSppTransport(btDev)
                     }
-                    wifi -> TcpTransport(TcpTransport.BRIDGE_HOST, TcpTransport.BRIDGE_PORT)
+                    wifi -> TcpTransport(ctx, TcpTransport.BRIDGE_HOST, TcpTransport.BRIDGE_PORT)
                     else -> {
                         val manager =
                             ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
@@ -1005,6 +1013,62 @@ fun App() {
             lastAttemptMs = now
             connect(false, null, btMac = saved, quiet = true)
         }
+    }
+    /** SSID of the currently joined Wi-Fi network (null when unreadable). */
+    fun currentWifiSsid(): String? = runCatching {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE)
+            as android.net.wifi.WifiManager
+        val s = wm.connectionInfo?.ssid
+        when {
+            s == null || s == "<unknown ssid>" || s.startsWith("0x") -> null
+            else -> s.removeSurrounding("\"")
+        }
+    }.getOrNull()
+
+    fun openWifiSettings() {
+        val intent = if (android.os.Build.VERSION.SDK_INT >= 29)
+            Intent(android.provider.Settings.Panel.ACTION_WIFI)
+        else Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+        ctx.startActivity(intent)
+    }
+
+    /** Menu "Połącz przez Wi-Fi": join the bridge AP once, then connect directly. */
+    fun connectWifiFlow() {
+        val ssid = currentWifiSsid()
+        when {
+            ssid != null && ssid == wifiBridgeSsid ->
+                connect(false, null, wifi = true)          // already on the bridge AP
+            ssid != null && ssid != wifiBridgeSsid -> {
+                wifiAwaitingReturn = true
+                status = L10n.tr("Wybierz sieć mostka w ustawieniach Wi-Fi...")
+                openWifiSettings()
+            }
+            prefs.getBoolean("wifi_bridge_set", false) ->
+                connect(false, null, wifi = true)          // joined before, SSID hidden by OS
+            else -> {
+                wifiAwaitingReturn = true
+                status = L10n.tr("Wybierz sieć mostka w ustawieniach Wi-Fi...")
+                openWifiSettings()
+            }
+        }
+    }
+
+    // returning from Wi-Fi settings: remember the joined network and connect
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && wifiAwaitingReturn) {
+                wifiAwaitingReturn = false
+                prefs.edit().putBoolean("wifi_bridge_set", true).apply()
+                currentWifiSsid()?.let {
+                    wifiBridgeSsid = it
+                    prefs.edit().putString("wifi_bridge_ssid", it).apply()
+                }
+                connect(false, null, wifi = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
     fun connectDeviceWithPermission(dev: UsbDevice) {
@@ -2309,7 +2373,7 @@ fun App() {
                                     enabled = !busy,
                                     onClick = {
                                         menuOpen = false
-                                        connect(false, null, wifi = true)
+                                        connectWifiFlow()
                                     },
                                 )
                             }

@@ -490,6 +490,8 @@ object L10n {
         "\u0142\u010cz\u0119 przez Wi-Fi..." to "connecting Wi-Fi...",
         "Wi-Fi po\u0142\u0105czony — szukam ECU..." to
             "Wi-Fi connected — searching for ECU...",
+        "Wybierz sieć mostka w ustawieniach Wi-Fi..." to
+            "Select the bridge network in Wi-Fi settings...",
         "Wybierz urz\u0105dzenie Bluetooth" to "Select Bluetooth device",
         "Zmie\u0144 urz\u0105dzenie Bluetooth\u2026" to "Change Bluetooth device\u2026",
         "Brak sparowanych urz\u0105dze\u0144 Bluetooth." to "No paired Bluetooth devices.",

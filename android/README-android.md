@@ -457,6 +457,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Profil VT1300CT dodany do „Model ECU…” (rozpoznanie po calid), detektor
   znajduje 0x11 automatycznie. Testy `EcuProfilesTest` (+asercja VT1300CT);
   razem 198/198.
+  WI-FI: WYBÓR SIECI PRZY PIERWSZYM POŁĄCZENIU (0.9.189-VFR1200X_test):
+  „Połącz przez Wi-Fi” otwiera wybór sieci (ustawienia Wi-Fi) przy
+  pierwszym użyciu i po powrocie zapamiętuje SSID mostka
+  (wifi_bridge_ssid/wifi_bridge_set) — kolejne kliknięcia łączą się od razu.
+  WI-FI: GNIAZDO WIĄZANE DO INTERFEJSU WI-FI (0.9.190-VFR1200X_test):
+  TcpTransport tworzy socket przez socketFactory sieci Wi-Fi
+  (ConnectivityManager) — gdy AP mostka nie ma internetu, Android nie
+  wysyła ruchu na LTE (z logu: prób z /192.168.1.84 i /10.168.133.151
+  zamiast z sieci mostka).
   FOREGROUND SERVICE + MOSTEK WI-FI (0.9.188-VFR1200X_test):
   - aktywna sesja żyje we foreground service (`LiveLinkService`, typ
     connectedDevice) z powiadomieniem i partial wakelockiem — wygaszony

@@ -1,5 +1,8 @@
 package pl.hvfr.hondadtool.transport
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -14,7 +17,7 @@ import java.net.SocketTimeoutException
  * AP the phone has no internet (uploads resume after the session ends,
  * the phone falls back to mobile data on its own).
  */
-class TcpTransport(private val host: String, private val port: Int) : Transport {
+class TcpTransport(private val context: Context, private val host: String, private val port: Int) : Transport {
 
     private var socket: Socket? = null
 
@@ -22,7 +25,7 @@ class TcpTransport(private val host: String, private val port: Int) : Transport 
         get() = socket?.isConnected == true && socket?.isClosed == false
 
     override fun open() {
-        val s = Socket()
+        val s = wifiBoundSocket() ?: Socket()
         try {
             s.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
             s.tcpNoDelay = true     // forward the wake bytes without Nagle delay
@@ -33,6 +36,21 @@ class TcpTransport(private val host: String, private val port: Int) : Transport 
         }
         socket = s
     }
+
+    /**
+     * Socket bound to the Wi-Fi network. With the bridge AP connected but
+     * without internet, Android keeps mobile data as the default network
+     * and an unbound socket would try to reach 192.168.4.1 over LTE
+     * (EHOSTUNREACH). Binding pins the socket to the Wi-Fi interface.
+     */
+    private fun wifiBoundSocket(): Socket? = runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as ConnectivityManager
+        val wifi = cm.allNetworks.firstOrNull {
+            cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        } ?: return null
+        wifi.socketFactory.createSocket()
+    }.getOrNull()
 
     override fun close() {
         runCatching { socket?.close() }

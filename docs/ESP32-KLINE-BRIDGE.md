@@ -32,6 +32,9 @@ protokołu w ESP32.
  nie ma internetu (wysyłka logów/sesji po rozłączeniu). Ostatnio
  używany transport (Wi-Fi/BT) jest zapamiętywany — aplikacja łączy się
  przy starcie przez niego i go ponawia aż do odpowiedzi ECU.
+  Przy pierwszym użyciu „Połącz przez Wi-Fi” otwiera wybór sieci
+  (ustawienia Wi-Fi) i po powrocie zapamiętuje SSID mostka — kolejne
+  kliknięcia łączą się bezpośrednio.
  Odbiór rozmowy / wygaszony ekran nie przerywają sesji (foreground
  service LiveLinkService z powiadomieniem i wakelockiem).
 
