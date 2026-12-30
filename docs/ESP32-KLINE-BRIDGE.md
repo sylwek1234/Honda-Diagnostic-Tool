@@ -27,6 +27,33 @@ menu ⋮ → **„Połącz przez Bluetooth"** → wybór sparowanego urządzenia
 (wymagane uprawnienie BLUETOOTH_CONNECT na Androidzie 12+) → połączenie
 działa jak po kablu: wake/init, profile ECU (auto po calid), live, skaner.
 
+## Zasilanie mostka
+
+Wariant zalecany dla montażu na stałe: **+12 V i masa z DLC + przetwornica
+buck 12 V→5 V podpięta do gniazda USB ESP32** (żadnego powerbanku).
+
+- **Nigdy nie zasilać z linii K-Line** (DLC pin 4 / O-W) — to linia danych;
+  w spoczynku leży na ~12 V (podciągnięta w ECU), więc multimetrem wygląda
+  jak zasilanie, ale nie daje prądu — obciążenie jej unieruchamia
+  komunikację i może uszkodzić nadajnik w ECU.
+- Właściwe piny DLC znajdź multimetrem: masa = ciągłość z minusem
+  akumulatora; +12 V = trzyma 12 V **pod małym obciążeniem** (żaróweczka /
+  rezystor 470 Ω) — K-Line pod obciążeniem wyraźnie spada. Sprawdź też,
+  czy 12 V jest po zapłonie, czy stałe.
+- **Zasilanie stałe = ryzyko rozładowania** akumulatora (ESP32 pobiera
+  ciągle ~30–50 mA; mały akumulator motocyklowy padnie po 1–2 tygodniach
+  postoju) — preferuj źródło przełączane zapłonem albo dodaj przełącznik.
+- Przetwornica: wejście odporne do ≥40 V (load dump; LM2596/mini-560),
+  wyjście 5 V/1 A wystarczy (szczyty ESP32+BT ~150 mA); na wejściu
+  **bezpiecznik 0,5 A** i TVS (np. SMBJ33A); na wyjściu kondensator
+  470–1000 µF pomaga przetrwać spadki przy rozruchu (ESP32 może wtedy
+  zrestartować się — aplikacja i tak połączy się ponownie).
+- **Masa wspólna**: minus DLC = minus przetwornicy = GND ESP32 = masa
+  motocykla. Nie zasilać jednocześnie z dwóch źródeł (przetwornica +
+  powerbank).
+- L9637D bez zmian: **VS** → +12 V zapłonu (może być pin DLC +12 V),
+  **VCC** → 3,3 V z ESP32, **K** → DLC pin 4.
+
 ## Ograniczenia / uwagi
 
 - **VLinker MC+ / ELM327**: adaptery rodziny ELM przepuszczają tylko
