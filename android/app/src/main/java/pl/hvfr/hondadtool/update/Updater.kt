@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
+import pl.hvfr.hondadtool.core.HttpNet
 import java.net.URL
 import java.security.MessageDigest
 
@@ -100,7 +101,7 @@ object Updater {
 
     /** Fetch the manifest over HTTP(S). */
     fun fetchManifest(url: String = MANIFEST_URL, timeoutMs: Int = 8_000): UpdateInfo {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val conn = HttpNet.open(URL(url)).apply {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             requestMethod = "GET"
@@ -243,7 +244,7 @@ object Updater {
         cancel: () -> Boolean = { false },
         timeoutMs: Int = CHUNK_TIMEOUT_MS,
     ): File {
-        val conn = (URL(info.url).openConnection() as HttpURLConnection).apply {
+        val conn = HttpNet.open(URL(info.url)).apply {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             requestMethod = "GET"

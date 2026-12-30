@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.L10n
 import java.io.File
 import java.net.HttpURLConnection
+import pl.hvfr.hondadtool.core.HttpNet
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -211,7 +212,7 @@ object AppLogger {
         val override = textOverride?.takeIf { it.length >= 400 }
         val text = if (override != null) withUploadHeader(override) else getUploadText()
         try {
-            val conn = (URL(UPLOAD_URL).openConnection() as HttpURLConnection).apply {
+            val conn = HttpNet.open(URL(UPLOAD_URL)).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 8000

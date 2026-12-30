@@ -64,6 +64,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.hvfr.hondadtool.BuildConfig
 import pl.hvfr.hondadtool.core.DctGear
+import pl.hvfr.hondadtool.core.HttpNet
 import pl.hvfr.hondadtool.core.DtcDb
 import pl.hvfr.hondadtool.core.EcuProfile
 import pl.hvfr.hondadtool.core.EcuProfiles
@@ -581,6 +582,25 @@ fun App() {
         }
     }
 
+    /**
+     * Pin the app's process default network to a validated non-Wi-Fi network
+     * (mobile data) while the bridge AP has no internet — LTE stays active
+     * for everything the app does that is not explicitly bound to Wi-Fi
+     * (the bridge TCP socket is bound to Wi-Fi, HTTP goes via HttpNet).
+     */
+    fun preferLteDefault() {
+        runCatching {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as android.net.ConnectivityManager
+            val net = cm.allNetworks.firstOrNull { n ->
+                val caps = cm.getNetworkCapabilities(n)
+                caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true &&
+                    !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+            }
+            cm.bindProcessToNetwork(net)   // null = back to the system default
+        }
+    }
+
     fun connect(
         useSim: Boolean,
         device: UsbDevice?,
@@ -668,6 +688,7 @@ fun App() {
                     // (before the ECU wake attempt)
                     withContext(Dispatchers.Main) {
                         if (wifi) {
+                            preferLteDefault()   // keep mobile data active for app traffic
                             status = L10n.tr("Wi-Fi połączony — szukam ECU...")
                         } else if (btMac != null) {
                             status = L10n.tr("Bluetooth połączony — szukam ECU...")
@@ -2160,6 +2181,8 @@ fun App() {
     }
 
     LaunchedEffect(Unit) {
+        HttpNet.init(ctx)
+        preferLteDefault()
         AppLogger.log("APP-ID", "ID instalacji: $installId")
         // Android 13+: ask once for notifications so the foreground-service
         // notification (live session) is visible

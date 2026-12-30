@@ -461,6 +461,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   „Połącz przez Wi-Fi” otwiera wybór sieci (ustawienia Wi-Fi) przy
   pierwszym użyciu i po powrocie zapamiętuje SSID mostka
   (wifi_bridge_ssid/wifi_bridge_set) — kolejne kliknięcia łączą się od razu.
+  LTE POZOSTAJE AKTYWNE (0.9.192-VFR1200X_test):
+  proces aplikacji jest przypinany do zwalidowanej sieci LTE
+  (bindProcessToNetwork) na czas sesji Wi-Fi — ruch aplikacji nie
+  trafia na martwe AP; dla innych aplikacji decyduje ustawienie
+  systemowe (np. Samsung: „Dane komórkowe zawsze aktywne”).
+  HTTP PO SIECI Z INTERNETEM (0.9.191-VFR1200X_test):
+  `HttpNet` wiąże wysyłkę logów/sesji i sprawdzenie aktualizacji do
+  zwalidowanej sieci nie-Wi-Fi (LTE) — działa nawet w trakcie sesji
+  na AP mostka bez internetu; bez takiej sieci fallback na domyślną.
   WI-FI: GNIAZDO WIĄZANE DO INTERFEJSU WI-FI (0.9.190-VFR1200X_test):
   TcpTransport tworzy socket przez socketFactory sieci Wi-Fi
   (ConnectivityManager) — gdy AP mostka nie ma internetu, Android nie
