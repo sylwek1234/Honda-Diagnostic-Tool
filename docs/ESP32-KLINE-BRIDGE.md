@@ -56,6 +56,11 @@ buck 12 V→5 V podpięta do gniazda USB ESP32** (żadnego powerbanku).
   **bezpiecznik 0,5 A** i TVS (np. SMBJ33A); na wyjściu kondensator
   470–1000 µF pomaga przetrwać spadki przy rozruchu (ESP32 może wtedy
   zrestartować się — aplikacja i tak połączy się ponownie).
+  Moduł LM2596S jest **regulowany**: potencjometrem ustaw **5,00 V
+  multimetrem ZANIM podłączysz ESP32** (moduł przychodzi z losowym
+  ustawieniem — za wysokie napięcie uszkadza AMS1117/CP2102), a po
+  ustawieniu **zablokuj potencjometr** (kropka lakieru/klej na gorąco —
+  wibracje potrafią go przekręcić).
 - **Masa wspólna**: minus DLC = minus przetwornicy = GND ESP32 = masa
   motocykla. Nie zasilać jednocześnie z dwóch źródeł (przetwornica +
   powerbank).
