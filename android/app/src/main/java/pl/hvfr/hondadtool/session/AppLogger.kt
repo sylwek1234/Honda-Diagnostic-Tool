@@ -228,12 +228,14 @@ object AppLogger {
                 log("UPLOAD", "Log wysłany pomyślnie na serwer ($code): $resp")
                 L10n.tr("Wysłano na serwer pomyślnie ✓")
             } else {
-                val err = L10n.tr("Błąd serwera HTTP ") + code
+                val err = L10n.tr("Błąd serwera HTTP ") + code +
+                    " (sieć: ${HttpNet.lastChoice})"
                 log("UPLOAD_ERR", err)
                 err
             }
         } catch (e: Exception) {
-            val err = L10n.tr("Błąd wysyłania: ") + (e.message?.take(80) ?: "")
+            val err = L10n.tr("Błąd wysyłania: ") + (e.message?.take(80) ?: "") +
+                " (sieć: ${HttpNet.lastChoice})"
             log("UPLOAD_ERR", err)
             err
         }
