@@ -49,6 +49,10 @@ class ConnectionPolicyTest {
         assertEquals(LinkIndicator.SIMULATOR, linkIndicator(connected = true, linkUp = true, sim = true))
         assertEquals(LinkIndicator.NO_LINK, linkIndicator(connected = true, linkUp = false, sim = true))
         assertEquals(LinkIndicator.NO_LINK, linkIndicator(connected = false, linkUp = true, sim = true))
+        // Bluetooth transport: blue while the ECU is silent, green when it answers
+        assertEquals(LinkIndicator.BLUETOOTH, linkIndicator(connected = true, linkUp = false, sim = false, bt = true))
+        assertEquals(LinkIndicator.LINKED, linkIndicator(connected = true, linkUp = true, sim = false, bt = true))
+        assertEquals(LinkIndicator.NO_LINK, linkIndicator(connected = false, linkUp = false, sim = false, bt = true))
     }
 
     @Test

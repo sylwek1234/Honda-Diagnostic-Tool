@@ -403,6 +403,8 @@ fun App() {
     var activeProfile by remember { mutableStateOf<EcuProfile?>(null) }
     // ROM flash-write blocked for unverified ECU profiles
     var flashBlocked by remember { mutableStateOf(false) }
+    // transport of the CURRENT session: true = Bluetooth bridge, false = USB
+    var connectedViaBt by remember { mutableStateOf(false) }
     // Bluetooth K-Line bridge (ESP32 + L9637D): device picker + saved MAC
     var showBtPicker by remember { mutableStateOf(false) }
     var btDeviceMac by remember { mutableStateOf(prefs.getString("bt_device", "") ?: "") }
@@ -516,6 +518,7 @@ fun App() {
         }
         connected = false
         connectedSim = false
+        connectedViaBt = false
         ecuLinkUp = false
         busy = false
         status = endStatus ?: L10n.tr("rozłączono")
@@ -546,6 +549,8 @@ fun App() {
     }
 
     fun connect(useSim: Boolean, device: UsbDevice?, quiet: Boolean = false, btMac: String? = null) {
+        val isBt = btMac != null
+        connectedViaBt = isBt
         if (busy) return
         disconnect()
         // connecting (ECU or simulator) ends any running replay — the live view
@@ -645,12 +650,13 @@ fun App() {
                         connectedSim = useSim
                         busy = false
                         ecuLinkUp = true
-                        ecuDetectedInfo = (resolved?.name ?: L10n.tr("Nieznany ECU")) +
+                        ecuDetectedInfo = (if (isBt) "Bluetooth · " else "") +
+                            (resolved?.name ?: L10n.tr("Nieznany ECU")) +
                             (calId?.let { " · " + L10n.tr("Identyfikator kalibracji: ") + it } ?: "")
                         ecuDetectedTable = table
                         activeProfile = resolved
                         if (!useSim) showEcuDetected = true
-                        status = L10n.connectedStatus(useSim, table)
+                        status = L10n.connectedStatus(useSim, table, isBt)
                     }
                     var readErrors = 0
                     var lastOkMs = System.currentTimeMillis()
@@ -737,7 +743,7 @@ fun App() {
                                 withContext(Dispatchers.Main) {
                                     if (sessionToken == token && connected) {
                                         ecuLinkUp = true
-                                        status = L10n.connectedStatus(useSim, table)
+                                        status = L10n.connectedStatus(useSim, table, isBt)
                                     }
                                 }
                             }
@@ -2029,9 +2035,10 @@ fun App() {
     // Top bar colour reflects the LIVE connection state:
     // green = ECU answering, orange = simulator, red = disconnected / ECU silent
     // (turns red at once when reads fail, not only after the 3 min grace).
-    val topBarColor = when (linkIndicator(connected, ecuLinkUp, connectedSim)) {
+    val topBarColor = when (linkIndicator(connected, ecuLinkUp, connectedSim, connectedViaBt)) {
         LinkIndicator.LINKED -> Color(0xFF1B873F)
         LinkIndicator.SIMULATOR -> Color(0xFFC96A00)
+        LinkIndicator.BLUETOOTH -> Color(0xFF1B6EF3)
         LinkIndicator.NO_LINK -> Color(0xFFC62828)
     }
 

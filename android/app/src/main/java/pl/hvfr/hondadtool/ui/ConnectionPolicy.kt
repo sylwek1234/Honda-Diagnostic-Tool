@@ -1,15 +1,16 @@
 package pl.hvfr.hondadtool.ui
 
 /** Top-bar connection indicator (green = live ECU, orange = simulator, red = no link). */
-enum class LinkIndicator { LINKED, SIMULATOR, NO_LINK }
+enum class LinkIndicator { LINKED, SIMULATOR, BLUETOOTH, NO_LINK }
 
 /**
  * Top-bar state must follow the LIVE ECU link, not just the session lifetime:
  * when the ECU stops answering during the 3 min grace period the session is
  * kept for self-heal, but the top bar turns red immediately.
  */
-fun linkIndicator(connected: Boolean, linkUp: Boolean, sim: Boolean): LinkIndicator = when {
-    !connected || !linkUp -> LinkIndicator.NO_LINK
+fun linkIndicator(connected: Boolean, linkUp: Boolean, sim: Boolean, bt: Boolean = false): LinkIndicator = when {
+    !connected || !linkUp -> if (bt && connected) LinkIndicator.BLUETOOTH   // BT up, ECU silent → blue
+                             else LinkIndicator.NO_LINK
     sim -> LinkIndicator.SIMULATOR
     else -> LinkIndicator.LINKED
 }

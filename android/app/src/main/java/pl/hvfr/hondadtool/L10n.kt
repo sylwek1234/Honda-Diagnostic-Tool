@@ -32,12 +32,18 @@ object L10n {
         if (isEn) (if (sim) "connecting to simulator..." else "connecting USB...")
         else (if (sim) "łączę z symulatorem..." else "łączę USB...")
 
-    fun connectedStatus(sim: Boolean, table: Int?) =
-        if (table == null) {
-            if (isEn) "connected (${if (sim) "SIMULATOR" else "USB"}, diagnostic mode — no known live table; open Table scanner)"
-            else "połączono (${if (sim) "SYMULATOR" else "USB"}, tryb diagnostyczny — brak znanej tabeli live; otwórz Skaner tabel)"
-        } else if (isEn) "connected (${if (sim) "SIMULATOR" else "USB"}, table 0x%02X)".format(table)
-        else "połączono (${if (sim) "SYMULATOR" else "USB"}, tabela 0x%02X)".format(table)
+    fun connectedStatus(sim: Boolean, table: Int?, bt: Boolean = false): String {
+        val via = when {
+            sim -> "SYMULATOR"
+            bt -> "BLUETOOTH"
+            else -> "USB"
+        }
+        return if (table == null) {
+            if (isEn) "connected ($via, diagnostic mode — no known live table; open Table scanner)"
+            else "połączono ($via, tryb diagnostyczny — brak znanej tabeli live; otwórz Skaner tabel)"
+        } else if (isEn) "connected ($via, table 0x%02X)".format(table)
+        else "połączono ($via, tabela 0x%02X)".format(table)
+    }
 
     fun sessionSaved(id: Long, n: Int) =
         if (isEn) "Session #$id saved ($n samples)" else "Zapisano sesję #$id ($n próbek)"
