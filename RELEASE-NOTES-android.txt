@@ -1,9 +1,9 @@
-﻿Wersja 0.9.181-VFR1200X_test (Android — WERSJA TESTOWA):
-- ROM odczyt: wznowienie - "Zgraj ROM" kontynuuje najnowszy czesciowy zrzut
-  ROM_*.bin mniejszy niz wybrany rozmiar (adresy absolutne; czesciowy zrzut
-  z proby 512 kB jest wazny dla odczytu 256 kB).
-- Dlugie odczyty: okresowy re-init ECU co 5 min w trakcie odczytu (VT1300CT
-  padl po ~11 min na 0x30000; odczyt jest bezstanowy - adres absolutny).
-- Wlasciciel VT1300CT: wybrac 256 kB i powtorzyc - wznowienie startuje od
-  192 kB i od razu testuje sciane 0x30000.
-- Testy JVM: 198/198.
+﻿Wersja 0.9.182-VFR1200X_test (Android — WERSJA TESTOWA):
+- Nowy transport: Bluetooth Classic SPP dla mostka ESP32 + L9637D
+  (nazwa "HONDA-KLINE", 10400 bps). Menu "Polacz przez Bluetooth" -
+  wybor sparowanego mostka (MAC zapamietany), uprawnienie BLUETOOTH_CONNECT
+  na Androidzie 12+. Wake metoda "80x0x00" (BREAK niewykonalny po SPP).
+- Firmware i podlaczenie: tools/esp32_kline_bridge/ i
+  docs/ESP32-KLINE-BRIDGE.md. VLinker MC+/ELM327 nie obsluguje surowych
+  ramek Hondy (rodzina ELM przepuszcza tylko komendy OBD).
+- Testy JVM: 200/200.

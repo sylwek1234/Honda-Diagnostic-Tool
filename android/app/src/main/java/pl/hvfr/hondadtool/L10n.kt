@@ -474,6 +474,15 @@ object L10n {
         "Rozpoznano sterownik" to "ECU identified",
         "Tabela live: " to "Live table: ",
         "Tryb diagnostyczny (Skaner tabel)" to "Diagnostic mode (table scanner)",
+        // Bluetooth K-Line bridge (ESP32 + L9637D)
+        "Po\u0142\u0105cz przez Bluetooth" to "Connect via Bluetooth",
+        "\u0142\u010cz\u0119 przez Bluetooth..." to "connecting Bluetooth...",
+        "Wybierz urz\u0105dzenie Bluetooth" to "Select Bluetooth device",
+        "Brak sparowanych urz\u0105dze\u0144 Bluetooth." to "No paired Bluetooth devices.",
+        "(bez nazwy)" to "(no name)",
+        "Mostek: ESP32 + L9637D (SPP, 10400 bps)" to "Bridge: ESP32 + L9637D (SPP, 10400 bps)",
+        "Bluetooth niedost\u0119pny" to "Bluetooth unavailable",
+        "Brak uprawnienia Bluetooth" to "Bluetooth permission missing",
         // session history: rename / delete lock
         "Nazwa sesji" to "Session name",
         "Nazwa w\u0142asna" to "Custom name",

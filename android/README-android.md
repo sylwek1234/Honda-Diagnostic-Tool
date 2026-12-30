@@ -488,6 +488,15 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   **data rozpoczęcia z godziną · czas trwania sesji** (MM:SS / H:MM:SS,
   liczone ze znaczników started/ended; „w toku” liczy na bieżąco) ·
   próbki • DTC. Testy `SessionFmtTest` (3); razem 198/198.
+  POŁĄCZENIE PRZEZ BLUETOOTH — MOST ESP32 + L9637D (0.9.182-VFR1200X_test):
+  nowy transport **Bluetooth Classic SPP**: telefon ↔ ESP32 (SPP,
+  „HONDA-KLINE”) ↔ L9637D ↔ K-Line 10400 bps. Menu ⋮ → „Połącz przez
+  Bluetooth” → wybór sparowanego mostka (zapisany MAC, uprawnienie
+  BLUETOOTH_CONNECT na Androidzie 12+). Wake przez metodę „80×0x00”
+  (BREAK niewykonalny po SPP). Firmware mostka + podłączenie:
+  `tools/esp32_kline_bridge/` i `docs/ESP32-KLINE-BRIDGE.md`. Uwaga:
+  adaptery rodziny ELM327 (VLinker MC+ i inne) nie przepuszczaj surowych
+  ramek Hondy. Testy `BtSppTransportTest` (2); razem 200/200.
   KOKPIT — KOMUNIKAT „POŁĄCZ Z ECU” CZYTELNY (0.9.172-VFR1200X_test):
   komunikat „Połącz z ECU, aby zobaczyć wskaźniki” (bez połączenia) leciał
   wprost na narysowane pola deski i był nieczytelny. Teraz przy braku danych

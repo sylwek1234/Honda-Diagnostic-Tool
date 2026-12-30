@@ -403,6 +403,25 @@ fun App() {
     var activeProfile by remember { mutableStateOf<EcuProfile?>(null) }
     // ROM flash-write blocked for unverified ECU profiles
     var flashBlocked by remember { mutableStateOf(false) }
+    // Bluetooth K-Line bridge (ESP32 + L9637D): device picker + saved MAC
+    var showBtPicker by remember { mutableStateOf(false) }
+    var btDeviceMac by remember { mutableStateOf(prefs.getString("bt_device", "") ?: "") }
+    val btPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) showBtPicker = true
+        else status = L10n.tr("Brak uprawnienia Bluetooth")
+    }
+    fun startBtPicker() {
+        if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            showBtPicker = true
+        }
+    }
     fun updateEcuModel(id: String) {
         ecuModel = id
         prefs.edit().putString("ecu_model", id).apply()
@@ -526,7 +545,7 @@ fun App() {
         }
     }
 
-    fun connect(useSim: Boolean, device: UsbDevice?, quiet: Boolean = false) {
+    fun connect(useSim: Boolean, device: UsbDevice?, quiet: Boolean = false, btMac: String? = null) {
         if (busy) return
         disconnect()
         // connecting (ECU or simulator) ends any running replay — the live view
@@ -549,17 +568,27 @@ fun App() {
         val token = System.nanoTime()
         sessionToken = token
         busy = true
-        status = if (quiet) L10n.tr("Automatyczne ponawianie połączenia z ECU...") else L10n.connecting(useSim)
+        status = when {
+            quiet -> L10n.tr("Automatyczne ponawianie połączenia z ECU...")
+            btMac != null -> L10n.tr("łączę przez Bluetooth...")
+            else -> L10n.connecting(useSim)
+        }
         sessionJob = scope.launch {
             var boundSessionId: Long? = null
             try {
-                AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName})")
-                val transport: Transport = if (useSim) {
-                    SimTransport(ctx)
-                } else {
-                    val manager =
-                        ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
-                    UsbSerialTransport(manager, device ?: throw IllegalStateException(L10n.tr("brak urządzenia USB")))
+                AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName ?: btMac ?: "USB"})")
+                val transport: Transport = when {
+                    useSim -> SimTransport(ctx)
+                    btMac != null -> {
+                        val btAdapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+                        val btDev = btAdapter.getRemoteDevice(btMac)
+                        pl.hvfr.hondadtool.transport.BtSppTransport(btDev)
+                    }
+                    else -> {
+                        val manager =
+                            ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
+                        UsbSerialTransport(manager, device ?: throw IllegalStateException(L10n.tr("brak urządzenia USB")))
+                    }
                 }
                 withContext(Dispatchers.IO) {
                     transport.open()
@@ -2085,6 +2114,17 @@ fun App() {
                                     },
                                 )
                             }
+                            // 2b. Bluetooth K-Line bridge (ESP32 + L9637D)
+                            if (!connected) {
+                                DropdownMenuItem(
+                                    text = { Text(L10n.tr("Połącz przez Bluetooth")) },
+                                    enabled = !busy,
+                                    onClick = {
+                                        menuOpen = false
+                                        startBtPicker()
+                                    },
+                                )
+                            }
                             // 3. Settings
                             DropdownMenuItem(
                                 text = { Text(L10n.tr("Ustawienia…")) },
@@ -2782,6 +2822,52 @@ fun App() {
             delay(3000)
             showEcuDetected = false
         }
+    }
+
+    // -- Bluetooth device picker (bonded devices) ----------------------------
+    if (showBtPicker) {
+        val btAdapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        val bonded = runCatching {
+            btAdapter?.bondedDevices?.sortedWith(
+                compareBy({ it.name == null }, { it.name ?: it.address }),
+            ) ?: emptySet()
+        }.getOrDefault(emptySet())
+        AlertDialog(
+            onDismissRequest = { showBtPicker = false },
+            title = { Text(L10n.tr("Wybierz urządzenie Bluetooth")) },
+            text = {
+                Column {
+                    if (bonded.isEmpty()) {
+                        Text(L10n.tr("Brak sparowanych urządzeń Bluetooth."))
+                    } else {
+                        bonded.forEach { dev ->
+                            Text(
+                                (dev.name ?: L10n.tr("(bez nazwy)")) + " · " + dev.address,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        btDeviceMac = dev.address
+                                        prefs.edit().putString("bt_device", dev.address).apply()
+                                        showBtPicker = false
+                                        connect(false, null, btMac = dev.address)
+                                    }
+                                    .padding(vertical = 10.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        L10n.tr("Mostek: ESP32 + L9637D (SPP, 10400 bps)"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBtPicker = false }) { Text(L10n.tr("Anuluj")) }
+            },
+        )
     }
 
     // -- app diagnostic log dialog ------------------------------------------
