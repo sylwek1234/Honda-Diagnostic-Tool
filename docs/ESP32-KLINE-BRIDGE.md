@@ -21,6 +21,20 @@ protokołu w ESP32.
 | RXD | GPIO16 (RX2 ESP32) |
 | K (bus) | K-Line motocykla (złącze Honda 4P: pin 1 — przez adapter na OBD-II pin 7) |
 
+## Wariant Wi-Fi (zalecany)
+
+	ools/esp32_kline_bridge_wifi/esp32_kline_bridge_wifi.ino — mostek
+ otwiera AP **„HONDA-KLINE”** (otwarty, IP 192.168.4.1) i serwer TCP na
+ porcie **35000**; przelot bajt↔bajt na Serial2 (10400 8N1, GPIO16/17).
+ Telefon dołącza do AP raz w ustawieniach systemowych, a aplikacja
+ łączy się sama (menu ⋮ → „Połącz przez Wi-Fi”). Zaleta: brak parowania
+ i brak uprawnienia BLUETOOTH_CONNECT; wada: w trakcie sesji telefon
+ nie ma internetu (wysyłka logów/sesji po rozłączeniu). Ostatnio
+ używany transport (Wi-Fi/BT) jest zapamiętywany — aplikacja łączy się
+ przy starcie przez niego i go ponawia aż do odpowiedzi ECU.
+ Odbiór rozmowy / wygaszony ekran nie przerywają sesji (foreground
+ service LiveLinkService z powiadomieniem i wakelockiem).
+
 ## Aplikacja
 
 menu ⋮ → **„Połącz przez Bluetooth"** → wybór sparowanego urządzenia

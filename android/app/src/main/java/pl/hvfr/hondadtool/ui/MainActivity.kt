@@ -76,6 +76,7 @@ import pl.hvfr.hondadtool.session.DtcEvent
 import pl.hvfr.hondadtool.session.DtcReport
 import pl.hvfr.hondadtool.session.FullLog
 import pl.hvfr.hondadtool.session.LogArchive
+import pl.hvfr.hondadtool.session.LiveLinkService
 import pl.hvfr.hondadtool.session.RawTableRecord
 import pl.hvfr.hondadtool.session.RideSummaryCalc
 import pl.hvfr.hondadtool.session.RomDownloads
@@ -93,6 +94,7 @@ import pl.hvfr.hondadtool.session.nowStamp
 import pl.hvfr.hondadtool.session.replayIntervalMs
 import pl.hvfr.hondadtool.session.toHexSpaced
 import pl.hvfr.hondadtool.sim.SimTransport
+import pl.hvfr.hondadtool.transport.TcpTransport
 import pl.hvfr.hondadtool.transport.Transport
 import pl.hvfr.hondadtool.transport.UsbSerialTransport
 import pl.hvfr.hondadtool.update.Installer
@@ -403,8 +405,9 @@ fun App() {
     var activeProfile by remember { mutableStateOf<EcuProfile?>(null) }
     // ROM flash-write blocked for unverified ECU profiles
     var flashBlocked by remember { mutableStateOf(false) }
-    // transport of the CURRENT session: true = Bluetooth bridge, false = USB
+    // transport of the CURRENT session: true = bridge (BT/Wi-Fi), false = USB
     var connectedViaBt by remember { mutableStateOf(false) }
+    var connectedViaWifi by remember { mutableStateOf(false) }
     // Bluetooth K-Line bridge (ESP32 + L9637D): device picker + saved MAC
     var showBtPicker by remember { mutableStateOf(false) }
     var btDeviceMac by remember { mutableStateOf(prefs.getString("bt_device", "") ?: "") }
@@ -416,6 +419,9 @@ fun App() {
     // armed = the BT retry supervisor keeps retrying the saved bridge until the
     // ECU answers (ignition ON); disarmed by manual disconnect / USB priority
     var btAutoArmed by remember { mutableStateOf(false) }
+    // last bridge transport (false = Bluetooth, true = Wi-Fi): startup
+    // auto-connect and the retry supervisor follow it
+    var bridgeWifiMode by remember { mutableStateOf(prefs.getBoolean("bridge_wifi", false)) }
     val btPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -423,6 +429,10 @@ fun App() {
             if (btAwaitingPermission) btDoConnect = true else showBtPicker = true
         } else status = L10n.tr("Brak uprawnienia Bluetooth")
     }
+    // Android 13+: notifications for the live-session foreground service
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     fun startBtPermissionThen(quick: Boolean) {
         if (android.os.Build.VERSION.SDK_INT >= 31 &&
             ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
@@ -521,6 +531,7 @@ fun App() {
         val s = liveSession
         liveSession = null
         runCatching { s?.transport?.close() }
+        LiveLinkService.stop(ctx)
         val rec = recorder
         recorder = null
         AppLogger.discardPendingSession()
@@ -531,6 +542,7 @@ fun App() {
         connected = false
         connectedSim = false
         connectedViaBt = false
+        connectedViaWifi = false
         ecuLinkUp = false
         busy = false
         status = endStatus ?: L10n.tr("rozłączono")
@@ -561,24 +573,38 @@ fun App() {
         }
     }
 
-    fun connect(useSim: Boolean, device: UsbDevice?, quiet: Boolean = false, btMac: String? = null) {
+    fun connect(
+        useSim: Boolean,
+        device: UsbDevice?,
+        quiet: Boolean = false,
+        btMac: String? = null,
+        wifi: Boolean = false,
+    ) {
         val isBt = btMac != null
-        if (busy && !isBt) {
-            // USB/sim has priority over a running BT attempt or session:
-            // save + drop it and proceed with the new connect
+        val isBridge = isBt || wifi
+        val sameSession = busy && connected && isBridge &&
+            connectedViaBt == isBt && connectedViaWifi == wifi
+        if (busy && !sameSession) {
+            // USB/sim has priority over a running bridge session; a different
+            // transport (or an in-flight attempt) is dropped and replaced
             disconnect()
         }
         if (busy) return
         connectedViaBt = isBt
+        connectedViaWifi = wifi
         disconnect()
         // connecting (ECU or simulator) ends any running replay — the live view
         // must not mix with the replayed session
         stopReplay()
-        if (isBt) {
+        if (isBridge) {
             // keep retrying the bridge until the ECU answers (ignition ON)
             btAutoArmed = true
+            if (bridgeWifiMode != wifi) {
+                bridgeWifiMode = wifi
+                prefs.edit().putBoolean("bridge_wifi", wifi).apply()
+            }
         } else {
-            // USB/sim priority: stop the BT retry supervisor
+            // USB/sim priority: stop the bridge retry supervisor
             btAutoArmed = false
         }
         if (useSim) {
@@ -600,6 +626,7 @@ fun App() {
         busy = true
         status = when {
             quiet -> L10n.tr("Automatyczne ponawianie połączenia z ECU...")
+            wifi -> L10n.tr("łączę przez Wi-Fi...")
             btMac != null -> L10n.tr("łączę przez Bluetooth...")
             else -> L10n.connecting(useSim)
         }
@@ -607,7 +634,12 @@ fun App() {
             var boundSessionId: Long? = null
             var openedTransport: Transport? = null
             try {
-                AppLogger.log("CONN", "Rozpoczynam połączenie (sim=$useSim, dev=${device?.deviceName ?: btMac ?: "USB"})")
+                AppLogger.log(
+                    "CONN",
+                    "Rozpoczynam połączenie (sim=$useSim, dev=${
+                        device?.deviceName ?: (if (wifi) "WiFi 192.168.4.1:35000" else btMac ?: "USB")
+                    })",
+                )
                 val transport: Transport = when {
                     useSim -> SimTransport(ctx)
                     btMac != null -> {
@@ -615,6 +647,7 @@ fun App() {
                         val btDev = btAdapter.getRemoteDevice(btMac)
                         pl.hvfr.hondadtool.transport.BtSppTransport(btDev)
                     }
+                    wifi -> TcpTransport(TcpTransport.BRIDGE_HOST, TcpTransport.BRIDGE_PORT)
                     else -> {
                         val manager =
                             ctx.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
@@ -623,10 +656,12 @@ fun App() {
                 }.also { openedTransport = it }
                 withContext(Dispatchers.IO) {
                     transport.open()
-                    // visible confirmation that the BT/SPP link itself is up
+                    // visible confirmation that the bridge link itself is up
                     // (before the ECU wake attempt)
                     withContext(Dispatchers.Main) {
-                        if (btMac != null) {
+                        if (wifi) {
+                            status = L10n.tr("Wi-Fi połączony — szukam ECU...")
+                        } else if (btMac != null) {
                             status = L10n.tr("Bluetooth połączony — szukam ECU...")
                         }
                     }
@@ -677,19 +712,28 @@ fun App() {
                     val session = LiveSession(transport, ecu)
                     withContext(Dispatchers.Main) {
                         liveSession = session
+                        // foreground service: keep the session alive while the
+                        // app is backgrounded (screen off, phone call) — not
+                        // for the simulator
+                        if (!useSim) {
+                            LiveLinkService.start(
+                                ctx,
+                                L10n.tr("Nagrywanie danych z ECU (K-Line)"),
+                            )
+                        }
                         recorder = rec
                         if (rec != null) lastLiveSessionId = rec.id
                         connected = true
                         connectedSim = useSim
                         busy = false
                         ecuLinkUp = true
-                        ecuDetectedInfo = (if (isBt) "Bluetooth · " else "") +
+                        ecuDetectedInfo = (if (isBt) "Bluetooth · " else if (wifi) "Wi-Fi · " else "") +
                             (resolved?.name ?: L10n.tr("Nieznany ECU")) +
                             (calId?.let { " · " + L10n.tr("Identyfikator kalibracji: ") + it } ?: "")
                         ecuDetectedTable = table
                         activeProfile = resolved
                         if (!useSim) showEcuDetected = true
-                        status = L10n.connectedStatus(useSim, table, isBt)
+                        status = L10n.connectedStatus(useSim, table, isBt, wifi)
                     }
                     var readErrors = 0
                     var lastOkMs = System.currentTimeMillis()
@@ -776,7 +820,7 @@ fun App() {
                                 withContext(Dispatchers.Main) {
                                     if (sessionToken == token && connected) {
                                         ecuLinkUp = true
-                                        status = L10n.connectedStatus(useSim, table, isBt)
+                                        status = L10n.connectedStatus(useSim, table, isBt, wifi)
                                     }
                                 }
                             }
@@ -905,6 +949,7 @@ fun App() {
                     connectedSim = false
                     ecuLinkUp = false
                     liveSession = null
+                    LiveLinkService.stop(ctx)
                 }
                 // autoconnect: the supervisor loop (independent of this job) will
                 // keep retrying while the cable stays attached and autoc. is on
@@ -921,6 +966,10 @@ fun App() {
     LaunchedEffect(btDoConnect) {
         if (!btDoConnect) return@LaunchedEffect
         btDoConnect = false
+        if (bridgeWifiMode) {
+            connect(false, null, wifi = true)
+            return@LaunchedEffect
+        }
         val saved = btDeviceMac
         if (saved.isBlank()) {
             showBtPicker = true
@@ -942,6 +991,11 @@ fun App() {
                     retryMs = 5000L,
                 )
             ) continue
+            if (bridgeWifiMode) {
+                lastAttemptMs = now
+                connect(false, null, wifi = true, quiet = true)
+                continue
+            }
             val saved = btDeviceMac
             if (saved.isBlank()) continue
             if (android.os.Build.VERSION.SDK_INT >= 31 &&
@@ -2043,6 +2097,14 @@ fun App() {
 
     LaunchedEffect(Unit) {
         AppLogger.log("APP-ID", "ID instalacji: $installId")
+        // Android 13+: ask once for notifications so the foreground-service
+        // notification (live session) is visible
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         if (!connected) status = L10n.tr("rozłączono")
         refreshDevices()
         // bundled demo session (real VFR800F ride): copy once into the history
@@ -2059,11 +2121,15 @@ fun App() {
                 AppLogger.log("HIST", "Sesja przykładowa (PRZYKŁAD) dostępna w historii")
             }
         }
-        // startup auto-connect: a configured BT bridge wins — connect to it
-        // right away (permission was granted when the device was picked);
-        // without a saved BT device keep the USB-cable autoconnect behaviour
+        // startup auto-connect: the last-used bridge wins — connect to it
+        // right away (Wi-Fi needs no permissions; BT's was granted at pick);
+        // without a saved bridge keep the USB-cable autoconnect behaviour
         val savedBt = btDeviceMac
-        if (savedBt.isNotBlank()) {
+        if (bridgeWifiMode) {
+            autoConnectArmed = false
+            delay(1200) // let the Wi-Fi stack settle after app start
+            btDoConnect = true   // the handler connects via Wi-Fi
+        } else if (savedBt.isNotBlank()) {
             autoConnectArmed = false
             if (android.os.Build.VERSION.SDK_INT >= 31 &&
                 ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
@@ -2235,6 +2301,15 @@ fun App() {
                                     onClick = {
                                         menuOpen = false
                                         startBtPermissionThen(quick = false)
+                                    },
+                                )
+                                // 2c. Wi-Fi bridge (ESP32 AP, TCP 192.168.4.1:35000)
+                                DropdownMenuItem(
+                                    text = { Text(L10n.tr("Połącz przez Wi-Fi")) },
+                                    enabled = !busy,
+                                    onClick = {
+                                        menuOpen = false
+                                        connect(false, null, wifi = true)
                                     },
                                 )
                             }

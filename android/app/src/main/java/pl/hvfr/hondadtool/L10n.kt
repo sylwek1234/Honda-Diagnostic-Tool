@@ -32,9 +32,10 @@ object L10n {
         if (isEn) (if (sim) "connecting to simulator..." else "connecting USB...")
         else (if (sim) "łączę z symulatorem..." else "łączę USB...")
 
-    fun connectedStatus(sim: Boolean, table: Int?, bt: Boolean = false): String {
+    fun connectedStatus(sim: Boolean, table: Int?, bt: Boolean = false, wifi: Boolean = false): String {
         val via = when {
             sim -> "SYMULATOR"
+            wifi -> "WI-FI"
             bt -> "BLUETOOTH"
             else -> "USB"
         }
@@ -485,6 +486,10 @@ object L10n {
         "\u0142\u010cz\u0119 przez Bluetooth..." to "connecting Bluetooth...",
         "Bluetooth połączony — szukam ECU..." to
             "Bluetooth connected — searching for ECU...",
+        "Po\u0142\u0105cz przez Wi-Fi" to "Connect via Wi-Fi",
+        "\u0142\u010cz\u0119 przez Wi-Fi..." to "connecting Wi-Fi...",
+        "Wi-Fi po\u0142\u0105czony — szukam ECU..." to
+            "Wi-Fi connected — searching for ECU...",
         "Wybierz urz\u0105dzenie Bluetooth" to "Select Bluetooth device",
         "Zmie\u0144 urz\u0105dzenie Bluetooth\u2026" to "Change Bluetooth device\u2026",
         "Brak sparowanych urz\u0105dze\u0144 Bluetooth." to "No paired Bluetooth devices.",

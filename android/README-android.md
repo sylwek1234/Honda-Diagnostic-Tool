@@ -457,6 +457,21 @@ Uwaga: Gradle nie lubi build-outputów na udziale sieciowym (W:) — buduj z kop
   Profil VT1300CT dodany do „Model ECU…” (rozpoznanie po calid), detektor
   znajduje 0x11 automatycznie. Testy `EcuProfilesTest` (+asercja VT1300CT);
   razem 198/198.
+  FOREGROUND SERVICE + MOSTEK WI-FI (0.9.188-VFR1200X_test):
+  - aktywna sesja żyje we foreground service (`LiveLinkService`, typ
+    connectedDevice) z powiadomieniem i partial wakelockiem — wygaszony
+    ekran, odebrana rozmowa ani inna aplikacja nie przerywają nagrywania
+    (Android 13+ pyta raz o powiadomienia); bez FGS Android 12+ zamraża
+    proces w tle i połączenie K-Line umiera,
+  - nowy transport Wi-Fi: menu ⋮ → „Połącz przez Wi-Fi” — telefon dołącza
+    raz do otwartego AP mostka „HONDA-KLINE”, aplikacja łączy się z
+    192.168.4.1:35000 (TCP, zero-byte wake, TCP_NODELAY); bez parowania
+    i bez uprawnienia BLUETOOTH_CONNECT; ostatnio używany transport
+    (Wi-Fi/BT) jest zapamiętywany i używany przy starcie i w nadzorcy
+    ponawiania; w sesji przez mostek telefon nie ma internetu — wysyłka
+    logów/sesji wraca po rozłączeniu (telefon sam wraca na LTE),
+  - firmware mostka Wi-Fi: tools/esp32_kline_bridge_wifi (AP + TCP,
+    przelot na Serial2 10400 8N1; okablowanie L9637D bez zmian).
   AUTOPOLĄCZENIE BLUETOOTH (0.9.187-VFR1200X_test):
   - po uruchomieniu aplikacja sama łączy się z zapisanym mostkiem BT,
   - nadzorca BT ponawia próbę co 5 s, aż ECU odpowie (włączenie zapłonu),
