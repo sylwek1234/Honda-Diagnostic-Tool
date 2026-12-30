@@ -27,6 +27,14 @@ menu ⋮ → **„Połącz przez Bluetooth"** → wybór sparowanego urządzenia
 (wymagane uprawnienie BLUETOOTH_CONNECT na Androidzie 12+) → połączenie
 działa jak po kablu: wake/init, profile ECU (auto po calid), live, skaner.
 
+## Schemat
+
+![Schemat połączeń mostka ESP32 + L9637D](img/esp32_l9637d_bridge.png)
+
+(Wersja wektorowa do druku: [`img/esp32_l9637d_bridge.svg`](img/esp32_l9637d_bridge.svg))
+Kluczowe punkty: wspólna masa wszystkich elementów, VCC (3) z 3,3 V ESP32
+(nie 5 V), bezpiecznik 0,5 A + TVS na +12 V, LI (8) → VS, LO (2) niepodłączone.
+
 ## Zasilanie mostka
 
 Wariant zalecany dla montażu na stałe: **+12 V i masa z DLC + przetwornica
