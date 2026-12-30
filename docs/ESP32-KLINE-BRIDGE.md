@@ -54,6 +54,30 @@ buck 12 V→5 V podpięta do gniazda USB ESP32** (żadnego powerbanku).
 - L9637D bez zmian: **VS** → +12 V zapłonu (może być pin DLC +12 V),
   **VCC** → 3,3 V z ESP32, **K** → DLC pin 4.
 
+### Adapter DLC → OBD-II (zastosowany montaż)
+
+Mostek jest montowany przez adapter DLC→OBD-II o odwzorowaniu:
+
+| Zacisk adaptera | Sygnał | OBD-II pin |
+|---|---|---|
+| 1 | K-Line (DLC pin 4 / O-W) | 7 |
+| 2 | GND (DLC) | 4 + 5 |
+| 3 | VBAT / +12 V (DLC) | 16 |
+| 4 | GND (DLC) | 4 + 5 |
+
+Okablowanie mostka na zaciskach adaptera:
+
+```
+1 (K-Line)  ──► L9637D K
+2/4 (GND)   ──► L9637D GND + GND ESP32 + IN− przetwornicy (masa wspólna)
+3 (VBAT)    ──► [bezpiecznik 0,5 A + TVS] ──► L9637D VS + IN+ przetwornicy
+przetwornica OUT (5 V, USB) ──► gniazdo USB ESP32
+```
+
+Do sprawdzenia przy montażu: czy OBD-II pin 16 (DLC +12 V) jest po zapłonie,
+czy stały (ryzyko rozładowania przy stałym) i czy K-Line (pin 7) leży na
+~12 V przy zapłonie ON (potwierdzenie ciągłości toru danych).
+
 ## Ograniczenia / uwagi
 
 - **VLinker MC+ / ELM327**: adaptery rodziny ELM przepuszczają tylko
